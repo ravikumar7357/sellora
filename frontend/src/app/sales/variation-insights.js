@@ -252,9 +252,9 @@ function vinsBarHtml(D, ctx) {
 /* ---------- the menu on the left ---------- */
 function vinsSideHtml(D, ctx, E) {
   const F = D ? vinsFacets(D, vinsState()) : null, badge = { colour: F && vinsCount(F.color.length), size: F && vinsCount(F.size.length), inventory: E && E.fc.rows.length ? vinsCount(E.fc.tot.st.out) + ' out' : '' };
-  const item = ([id, t, , d]) => `<button type="button" class="vins-m" data-v="sec|${id}"${VS.sec === id ? ' aria-current="page"' : ''}><svg class="vins-i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${vinsE(t)}</span>${badge[id] ? `<i class="vins-badge${id === 'inventory' && E.fc.tot.st.out ? ' bad' : ''}">${badge[id]}</i>` : ''}</button>`;
+  const item = ([id, t, , d]) => `<button type="button" class="vins-m" data-v="sec|${id}"${VS.sec === id ? ' aria-current="page"' : ''}><svg class="vins-i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span data-t="${vinsE(t)}">${vinsE(t)}</span>${badge[id] ? `<i class="vins-badge${id === 'inventory' && E.fc.tot.st.out ? ' bad' : ''}">${badge[id]}</i>` : ''}</button>`;
   return `<div class="vins-menu">${['Sections', 'Tools'].map(g => `<p class="vins-mcap">${g}</p>${VINS_SECS.filter(x => x[2] === g).map(item).join('')}`).join('')}</div>`
-    + `<div class="vins-read">${F && VINS.L ? `<b>${vinsCount(F.n)}</b> child ASINs · <b>${VS.tagged ? vinsCount(F.parents) : '…'}</b> parents · read ${vinsHm(VINS.L.at)}` : 'Reading the figures…'}</div>`;
+    + `<div class="vins-read">${F && VINS.L ? `<span>${vinsCount(F.n)} child ASINs${VS.tagged ? ' · ' + vinsCount(F.parents) + ' parents' : ''}</span><span>read ${vinsHm(VINS.L.at)}</span>` : 'Reading the figures'}</div>`;
 }
 // On a phone the menu is a row that scrolls sideways: the open section's pill stays in sight
 function vinsSideShow() {

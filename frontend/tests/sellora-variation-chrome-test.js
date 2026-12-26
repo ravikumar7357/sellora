@@ -46,11 +46,11 @@ let H = null;
   await ev(`(() => { const s = document.createElement('style'); s.id = 'wide'; s.textContent = '#paneVins, #paneVins * { letter-spacing: .05em !important }'; document.head.appendChild(s); })()`);
   await sleep(200);
   const wide = await ev(`(() => { const bar = document.getElementById('vinsBar'), rows = [...bar.children], in1 = r => [...r.children].every(c => { const b = c.getBoundingClientRect(), a = r.getBoundingClientRect(); return b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1; });
-    const m = document.getElementById('vinsSide'); return { rows: rows.length, h: bar.offsetHeight, one: rows.every(in1), menu: [...m.querySelectorAll('.vins-m')].every(b => { const s = b.querySelector('span'); return s.scrollWidth <= s.clientWidth + 1 && b.getBoundingClientRect().bottom <= innerHeight; }), n: m.querySelectorAll('.vins-m').length, side: document.documentElement.scrollWidth <= innerWidth + 1,
+    const m = document.getElementById('vinsSide'); return { rows: rows.length, h: bar.offsetHeight, one: rows.every(in1), menu: [...m.querySelectorAll('.vins-m')].every(b => { const s = b.querySelector('span'); const g = document.createRange(); g.selectNodeContents(s); const nm = g.getBoundingClientRect(), in2 = b.getBoundingClientRect(), i = b.querySelector('.vins-badge'); return nm.height < 24 && nm.right <= (i ? i.getBoundingClientRect().left : in2.right) + 1 && [...b.children].every(c => c.getBoundingClientRect().right <= in2.right - 4) && in2.right <= m.getBoundingClientRect().right + 1 && in2.bottom <= innerHeight; }), n: m.querySelectorAll('.vins-m').length, side: document.documentElement.scrollWidth <= innerWidth + 1,
       counts: [...bar.querySelectorAll('.vins-r2 .vins-dt b')].map(b => b.scrollWidth <= b.clientWidth + 1 ? b.textContent : 'CUT ' + b.textContent) }; })()`);
   ok('the bar is two rows, every control inside it', wide.rows === 2 && wide.one && wide.h <= 110, JSON.stringify(wide));
   ok('…every filter shows its whole count', wide.counts.length === 7 && wide.counts.every(c => /^All \(\d+\)$/.test(c)), wide.counts.join(' | '));
-  ok('the menu: 9 sections, every name whole, inside the window; no sideways scrolling', wide.n === 9 && wide.menu && wide.side, JSON.stringify(wide));
+  ok('the menu: 9 sections, every name whole and on one line, clear of its badge, inside the window; no sideways scrolling', wide.n === 9 && wide.menu && wide.side, JSON.stringify(wide));
   await ev('window.scrollTo(0, 700)'); await settle();
   const stick = await ev(`(() => { const top = navT => navT.getBoundingClientRect(), b = top(document.getElementById('vinsBar')), m = top(document.getElementById('vinsSide')); return { y: scrollY, bar: Math.round(b.top), bot: Math.round(b.bottom), menu: Math.round(m.top) }; })()`);
   ok('scrolled down 700 px: the bar is under the top bar, the menu under the bar', stick.y > 300 && stick.bar >= 0 && stick.bar <= 90 && stick.menu >= stick.bot && stick.menu <= stick.bot + 24, JSON.stringify(stick));
@@ -68,13 +68,33 @@ let H = null;
   ok('…one section on screen, its pill filled, its address, one sentence', cards.every((c, i) => c.startsWith('1,') && c.includes('#vins/' + SECS[i]) && c.endsWith('true')), cards.join(' | '));
   eq('…and none of the nine switches asked the backend for anything', LOG.slice(n0).filter(x => x.q.cache || x.q.sales || x.q.ads).length, 0);
   ok('the badges: colours, sizes, how many are out', /^Colour study ?\d+$/.test(await txt('[data-v="sec|colour"]')) && /^Size study ?\d+$/.test(await txt('[data-v="sec|size"]')) && /\d+ out$/.test(await txt('[data-v="sec|inventory"]')));
-  ok('under the menu: products, parents, when it was read', /^11 child ASINs · \d+ parents · read \d\d:\d\d$/.test(await txt('.vins-read')), await txt('.vins-read'));
   await ev('history.back()'); await sleep(300);
   eq('Back opens the section before', await txt('#vinsH'), 'Matrix.');
   await visit('/#vins');
   eq('a new visit opens the last section again', await txt('#vinsH'), 'Matrix.');
   await visit('/#vins/size?b=SP&p=lm&c=prev&r=total&m=u');
   eq('a link opens its section and its choices', [await txt('#vinsH'), await ev(`[...document.querySelectorAll('#vinsBar [aria-pressed="true"]')].map(b => b.textContent).join('|')`), await txt('#vinsBar .vins-r1 .vins-dd b')], ['Size study.', 'Ridhi|vs previous|Total', 'Units']);
+
+  console.log('== the menu\'s look: on the page itself, no box ==');
+  await visit('/#vins/overview?b=ALL&p=lm&c=prev&r=day&m=s'); await still();
+  for (const t of ['light', 'dark']) {
+    await theme(t);
+    const box = await ev(`(() => { const none = e => { const c = getComputedStyle(e); return /, 0\\)$|transparent/.test(c.backgroundColor) && c.backgroundImage === 'none' && c.borderTopWidth === '0px' && c.boxShadow === 'none' && c.borderRadius === '0px'; }, q = s => document.querySelector('#vinsSide ' + s);
+      const on = q('[aria-current]'), off = q('.vins-m:not([aria-current])'), ic = off.querySelector('.vins-i').getBoundingClientRect(), r = q('.vins-read'), b = r.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(r); const w = g.getBoundingClientRect(), a = document.querySelector('#vinsBar > *').getBoundingClientRect();
+      return { bare: ['.vins-menu', '.vins-read'].every(s => none(q(s))) && none(document.getElementById('vinsSide')), off: getComputedStyle(off).backgroundColor, on: getComputedStyle(on).backgroundColor, left: Math.round(on.getBoundingClientRect().left - a.left), icon: [ic.width, ic.height], size: getComputedStyle(off).fontSize, wide: document.getElementById('vinsSide').offsetWidth,
+        tall: [...document.querySelectorAll('#vinsSide .vins-m')].map(x => x.offsetHeight), badge: getComputedStyle(q('.vins-badge')).fontSize, read: [...r.children].map(x => x.textContent), seen: w.right <= b.right + 1 && w.bottom <= b.bottom + 1 && r.scrollWidth <= r.clientWidth && getComputedStyle(r).textOverflow === 'clip' }; })()`);
+    ok(`${t}: no box around the menu or its counts; the items clear, the open one a filled pill, in line with the page's left edge`, box.bare && /, 0\)$|transparent/.test(box.off) && box.on === 'rgb(6, 182, 212)' && Math.abs(box.left) <= 1, JSON.stringify(box));
+    ok('…16 px icons, 14 px names, 11 px badges, every item one line high, the menu 228 px or a little more', box.icon.join() === '16,16' && box.size === '14px' && box.badge === '11px' && box.tall.every(h => h === 36) && box.wide >= 228 && box.wide <= 290, JSON.stringify(box));
+    ok('…under it, whole: products and parents, then when it was read', box.read.length === 2 && /^11 child ASINs · \d+ parents$/.test(box.read[0]) && /^read \d\d:\d\d$/.test(box.read[1]) && box.seen && !box.read.join().includes('…'), JSON.stringify(box));
+  }
+  // a real shop's number, with letters 10% wider: the red badge beside the longest name, both whole; the narrowest window that still has the menu on the left
+  const big = await ev(`(() => { const s = document.createElement('style'); s.textContent = '#paneVins, #paneVins * { letter-spacing: .05em !important }'; document.head.appendChild(s); const b = document.querySelector('#vinsSide [data-v="sec|inventory"]'), i = b.querySelector('.vins-badge'), was = [i.className, i.textContent]; i.className = 'vins-badge bad'; i.textContent = '464 out';
+    const g = document.createRange(); g.selectNodeContents(b.querySelector('span')); const n = g.getBoundingClientRect(), q = i.getBoundingClientRect(), o = b.getBoundingClientRect(), out = { h: b.offsetHeight, line: n.height, gap: Math.round(q.left - n.right), in: q.right <= o.right - 4, one: q.height < 22, red: getComputedStyle(i).color, soft: getComputedStyle(i).backgroundColor }; [i.className, i.textContent] = was; s.remove(); return out; })()`);
+  ok('"Inventory & forecast" and a red "464 out" on one line, soft', big.h === 36 && big.line < 24 && big.gap >= 4 && big.in && big.one && big.red === 'rgb(255, 107, 107)' && big.soft === 'rgba(255, 107, 107, 0.14)', JSON.stringify(big));
+  await size(800, 900); await settle();
+  eq('800 px: no sideways scrolling', await ev('document.documentElement.scrollWidth <= innerWidth'), true);
+  await size(1240, 900); await settle();
+  await theme('light');
 
   console.log('== the dates, compared with, change basis, metric ==');
   await visit('/#vins/overview?b=ALL&p=lm&c=prev&r=day&m=s'); await still();

@@ -71,8 +71,8 @@ let H = null;
   await visit('/#vins/colour');
   for (const t of ['light', 'dark']) {
     await theme(t);
-    const p = await ev(`(() => { const m = document.querySelector('.vins-menu'), on = m.querySelector('[aria-current]').getBoundingClientRect(), s = document.getElementById('vinsSec').getBoundingClientRect(); return { w: document.documentElement.scrollWidth, row: getComputedStyle(m).display === 'flex' && m.getBoundingClientRect().height < 70, seen: on.left >= 0 && on.right <= 392, above: m.getBoundingClientRect().bottom <= s.top + 1, bar: getComputedStyle(document.getElementById('vinsBar')).position, bg: getComputedStyle(document.getElementById('vinsDots')).display }; })()`);
-    ok(`${t}: no sideways scrolling; the menu is a pill row over the section, the open one in sight; the bar scrolls away; a still background`, p.w <= 392 && p.row && p.seen && p.above && p.bar === 'relative' && p.bg === 'none', JSON.stringify(p));
+    const p = await ev(`(() => { const m = document.querySelector('.vins-menu'), on = m.querySelector('[aria-current]').getBoundingClientRect(), s = document.getElementById('vinsSec').getBoundingClientRect(); const mc = getComputedStyle(m); return { w: document.documentElement.scrollWidth, bare: /, 0\\)$|transparent/.test(mc.backgroundColor) && mc.borderTopWidth === '0px' && mc.boxShadow === 'none' && getComputedStyle(m.parentNode).borderTopWidth === '0px', row: getComputedStyle(m).display === 'flex' && m.getBoundingClientRect().height < 70, seen: on.left >= 0 && on.right <= 392, above: m.getBoundingClientRect().bottom <= s.top + 1, bar: getComputedStyle(document.getElementById('vinsBar')).position, bg: getComputedStyle(document.getElementById('vinsDots')).display }; })()`);
+    ok(`${t}: no sideways scrolling; the menu is a pill row with no box over the section, the open one in sight; the bar scrolls away; a still background`, p.w <= 392 && p.row && p.bare && p.seen && p.above && p.bar === 'relative' && p.bg === 'none', JSON.stringify(p));
     await shot('6-phone-' + t, true);
   }
   const wide = [];

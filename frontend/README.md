@@ -67,7 +67,7 @@ screenshots (else a temp folder). Both are for test runs only, not droplet setti
 and `core/reveal.js` (`rvCount`, `rvAnim`). No library is loaded for it.
 
 - **The page:** a header (Last refreshed, with every source and the data checks · row height · Refresh · Download Excel), a sticky bar of two rows
-  (brand, dates, compared with, change basis, metric; then the filters with their counts), a menu on the left (sticky; a row of pills on a phone)
+  (brand, dates, compared with, change basis, metric; then the filters with their counts), a menu on the left (sticky, on the page itself with no box, its counts under it; a row of pills on a phone)
   and ONE section beside it. A switch draws from what is already read, no request.
 - **The address:** `#vins/<section>?b=&p=&from=&to=&c=&r=&m=&cat=&sub=…` (`pkHashPart`, `pkHref` in `core/page-kit.js`). The section, brand, dates,
   comparison, basis, metric and row height are kept per person in the browser; the filters are in the address only.
