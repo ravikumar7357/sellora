@@ -2460,10 +2460,10 @@ function pxDrOpen(fid, idx) {
     + pkFigTiles([['FBA stock', st.known ? pkUnits(st.qty) : pkNa('Not in Listing Health\'s snapshot')], ['Units a day, 30 days', pkHas(st.u30) ? (st.u30 / 30).toFixed(1) : PK_NA],
       ['Days of stock', st.cover != null ? pkDays(st.cover) : pkNa('Pace or stock not known')], ['Sizes at 0 (selling)', `${st.out} of ${st.sold}`]]
       .concat(st.fc > 0 ? [['In FC transfer', pkUnits(st.fc) + ', counted in the days']] : []));
-  // (its changes are kept in the review list, which this page reads only here: the history is drawn again once it is in)
-  if (!ST_RL.where) staRlLoad().then(() => { if (pkDrawerIsOpen(`px:${fid}|${idx}`)) pxDrOpen(fid, idx); }, () => { /* the button says it */ });
   const keys = new Set(asins);
-  const history = pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.');
+  const past = () => pkHistoryHtml(x => x.brand === b && x.stock && keys.has(String(x.stock.asin || '').toUpperCase()), 'No change by Sellora for this product yet.'), history = past();
+  // (its changes are kept in the review list, which this page reads only here: the history alone is drawn again once it is in, no tick or choice is touched)
+  staRlHave().then(late => { if (late && pkDrawerIsOpen(`px:${fid}|${idx}`)) pkDrawerSet('history', past()); });
   const why = `<p><b>${pxEsc(f.title)}</b></p><p>${pxEsc(f.act)}</p><p class="pk-dim">${pxEsc(f.why)}</p>`
     + (f.cat === 'Ads' ? '<p><a class="sta-linkbtn" href="#st" data-pkgo="st">Open Search Term Analysis → keyword bids and negatives</a></p>' : '');
   // the product's full listing title (Listing Health's; a family: its first size's). A family's own name (typed in Sellora, e.g.

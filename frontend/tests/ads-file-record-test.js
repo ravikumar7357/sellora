@@ -70,6 +70,24 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     await Promise.all([a, b]);
     ok('two quick presses: one file, one change', P.sheets.length === 1 && P.items().length === 1, [P.sheets.length, P.items().length]);
 
+    // two changes in one panel, one of them taken off by hand; and two presses for different changes while the first is still being saved
+    const T = mk(), tid = T.C.staDrOpen(T.row.key), own = () => T.C.PK_REC[tid].own;
+    own().push(Object.assign({}, own()[0], { on: false, item: Object.assign({}, own()[0].item, { term: 'another word', key: own()[0].item.key + 'x' }) }));
+    T.refuse = true;
+    await T.C.pkRun(tid, 'bulk');
+    ok('a save that fails leaves the ticks as the person set them', own().map(c => !!c.on).join() === 'true,false', own().map(c => c.on));
+    T.refuse = false;
+    T.gate = new Promise(r => { go = r; });
+    const one = T.C.pkRun(tid, 'bulk');
+    await settle();
+    own().forEach(c => { c.on = !c.on; });
+    const two = T.C.pkRun(tid, 'bulk');
+    await settle();
+    go();
+    await Promise.all([one, two]);
+    ok('a press for another change meanwhile: a file of its own, and both are kept', T.sheets.length === 2 && /plastic table runner/.test(T.sheets[0]) && !/another word/.test(T.sheets[0]) && /another word/.test(T.sheets[1]) && !/plastic table runner/.test(T.sheets[1])
+      && T.items().map(x => x.term).sort().join() === 'another word,plastic table runner' && new Set(T.items().map(x => x.batch)).size === 2, [T.sheets.length, T.items().map(x => [x.term, x.batch])]);
+
     const N = mk({ me: { email: 'it@example.com' } }), nid = N.C.staDrOpen(N.row.key), run = N.C.pkRun(nid, 'bulk');
     await settle();
     ok('a shared login: the name is asked first', !N.S.$('ppchDlg').classList.contains('hide') && N.sheets.length === 0);
@@ -126,6 +144,29 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('…sent again by hand: the file comes, and the change stays one, "downloaded again"', W.J('FILES').length === 2 && W.J('FILES[1].rows').length === 1 && W.mine().length === n && acts(cp) === 'added,approved,downloaded,downloaded-again' && cp.status === 'exported', [acts(cp), W.mine().length, n]);
   }
   {
+    // from its own details panel: drawn again by itself, so the same change is not offered twice
+    const W = guard(), cid = W.J(`Object.values(IG_M.cards).flat().flatMap(c => c.rows).find(r => r.act === 'pause-cp').cid`), id = `dr:ig:cp:${cid}`;
+    W.run(`igDrawerOpen('cp:${cid}')`);
+    same('a campaign\'s own panel offers its pause', W.J(`PK_REC['${id}'].own.map(c => c.on)`), [true]);
+    await W.run(`pkRun('${id}', 'bulk')`);
+    same('…after "Add to bulk file" it is said there, and not ticked', W.J(`PK_REC['${id}'].own.map(c => [c.on, c.note])`), [[false, 'Already in the review list']]);
+    // a campaign paused in another page's details: no word of a pause for stock here
+    const over = W.J(`(p => p && { asin: p.asin, why: p.why })(IG_M.products.find(p => p.card === 'over'))`);
+    W.run(`ST_RL.items.push(Object.assign(pkStateItem('SP', { cid: 'CPX', cn: 'x', ag: '', sku: 'S', asin: '${over.asin}' }, 'pause-cp', { reason: 'overview' }), { status: 'exported' })); IG_M = null; renderInvGuard();`);
+    same('a campaign that somebody paused on another page is not called a pause for stock', W.J(`(p => [p.card, p.why])(IG_M.products.find(p => p.asin === '${over.asin}'))`), ['over', over.why]);
+  }
+  {
+    // "Both brands", the page as it opens: the button above the page holds both brands' changes
+    const W = guard();
+    W.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); STS.CPC = Object.assign({}, STS.SP);
+      ST_RL.items = []; IG.brand = 'ALL'; IG.ticks = {}; renderInvGuard(); __real = staBulkFiles; staBulkFiles = async (pairs, tag) => { await __real(pairs, tag); return new Set(pairs.map(p => p.x.brand)).size; };`);
+    Object.keys(W.docs).forEach(k => delete W.docs[k]);
+    const msg = await W.run('igBulk(igTicked())'), by = b => W.items().filter(x => x.brand === b).map(x => x.key.replace(':' + b + ':', ':')).sort();
+    ok('both brands on screen: each change is kept under its own brand, and goes in that brand\'s file', by('SP').length > 0 && JSON.stringify(by('SP')) === JSON.stringify(by('CPC')) && W.items().every(x => ['SP', 'CPC'].includes(x.brand))
+      && W.J('FILES[0].brands').every(b => ['SP', 'CPC'].includes(b)), [W.items().map(x => [x.brand, x.key]), W.J('FILES[0].brands')]);
+    ok('…and it says there are two files', /^\d+ rows in 2 bulk files, one for each brand( · .*)?\. Kept in the review list, under Downloaded and done\.$/.test(msg), msg);
+  }
+  {
     // on the list already: waiting, approved, ticked as done by hand; and somebody quicker
     const W = guard();
     pick(W, `o.r.act === 'pause-cp'`);
@@ -139,9 +180,11 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
       return { msg, x: W.docs.wait, n: W.items().length, files: W.J('FILES.map(f => f.rows.length)') };
     };
     let r = await again({});
-    ok('it waits in the review list: that one goes out, no second one', r.n === 1 && r.x.status === 'exported' && acts(r.x) === 'added,approved,downloaded' && r.files.join() === '1' && r.x.bulk.State === 'paused', r);
+    ok('it waits in the review list: that one goes out, no second one', r.n === 1 && r.x.status === 'exported' && acts(r.x) === 'added,downloaded' && r.x.approvedBy && r.files.join() === '1' && r.x.bulk.State === 'paused', r);
     r = await again({ status: 'approved', approvedBy: 'ravi@example.com', approvedAt: 5 });
     ok('…approved by somebody: it goes out, still approved by them', r.n === 1 && r.x.status === 'exported' && r.x.approvedBy === 'ravi@example.com' && acts(r.x) === 'added,downloaded', r);
+    r = await again({ status: 'failed', err: 'x' });
+    ok('…Apply failed for it: it goes out in the file, still one', r.n === 1 && r.x.status === 'exported' && acts(r.x) === 'added,downloaded', r);
     r = await again({ status: 'exported', hand: 1, live: 1, exportedAt: 7, batch: 'h1', batchAt: 7 });
     ok('…ticked as done by hand: it is a downloaded one from now on', r.n === 1 && r.x.status === 'exported' && !r.x.hand && /^f/.test(r.x.batch) && r.x.exportedAt > 7 && r.x.trail[1].act === 'downloaded' && r.x.trail[1].batch === r.x.batch, r);
     // the shared list has moved on: somebody removed it a second ago, this page does not know yet

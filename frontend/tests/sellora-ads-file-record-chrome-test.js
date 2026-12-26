@@ -3,7 +3,7 @@
  *   (a) Search Term Analysis, a row's details, "Add to bulk file": the file comes, the panel says where the change is, the review list has it under Downloaded and done with Download
  *       again and Undo this file, PPC History has its line and its three steps; on a phone the words are whole;
  *   (b) a save that fails: no file, and it says so;
- *   (c) Inventory Guard, "Download bulk file": the same, and its rows are not ticked again.
+ *   (c) Inventory Guard, "Download bulk file" with both brands on screen: a file for each brand, the same record, and a campaign's own panel does not tick it again.
  * What is kept, change by change, and what Amazon's record then shows: ads-file-record-test.js.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-file-record-chrome-test.js */
@@ -103,29 +103,32 @@ let H = null;
   await theme('light');
   ok('…readable', !pale.length, pale);
 
-  console.log('\n== (c) "Download bulk file" on Inventory Guard ==');
-  MODE.store = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0] }, at: new Date().toISOString(), n: 3 } };
+  console.log('\n== (c) "Download bulk file" on Inventory Guard, as the page opens: both brands ==');
+  const at = new Date().toISOString(), none = { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0], 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] };
+  MODE.store = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 9000, 'MAT-01': 900 }, rsv: none, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 900 }, rsv: none, at } };
   await H.fresh();
   await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   await open('invguard', 20000);
   await watch();
-  await Hm(`IG.brand = 'SP'; renderInvGuard(); 1`);
-  await sleep(300);
-  // tick, as a person can, what a file can carry
-  const n = await Hm(`(() => { let n = 0; Object.values(IG_M.cards).flat().forEach(c => c.rows.forEach(r => { const can = !r.blocked && !igBulkRow(igItem('SP', r, c.p || null, 'x')).skip; IG.ticks[r.key] = can; if (can) n++; })); IG.touched = true; IG.every = true; IG.box = ''; IG.q = ''; renderInvGuard(); return n; })()`);
-  ok('this made-up account has something a file can carry', n > 0 && await Hm('igTicked().length') > 0, [n, await J('IG_M.boxes')]);
-  const m = await Hm('igTicked().length');
+  // a campaign of each brand whose only product is out of stock: ticked by the page itself
+  await until(`window.__H("IG.brand === 'ALL' && !!IG_M && !!IG_M.cards && IG_M.cards.camp.length === 2 && ST_RL.where === 'fs'")`, 30000, 'both brands\' stock and ads');
+  await H.settle();
   await click('#igBulkBtn');
-  await until(`/in the bulk file|Not downloaded/.test(document.getElementById('igSel').innerText)`, 8000, 'what it says after it').catch(() => { /* said below */ });
-  const t3 = await ev(`document.getElementById('igSel').innerText`), k3 = await kept();
-  ok('one file, every change in it kept, and the page says where', (await files()).length === 1 && k3.length === m && k3.every(x => x.status === 'exported' && x.kind === 'stock') && /Kept in the review list, under Downloaded and done\./.test(t3), [await files(), k3.length, m, t3]);
-  ok('…and none of them is ticked any more', await Hm('igTicked().length') === 0, await J('igTicked().map(o => o.r.key)'));
+  await until(`/bulk file.*Kept|Not downloaded/.test(document.getElementById('igSel').innerText)`, 9000, 'what it says after it').catch(() => { /* said below */ });
+  const t3 = await ev(`document.getElementById('igSel').innerText`), k3 = await J(`ST_RL.items.filter(x => x.batch).map(x => [x.brand, x.cid, x.stock.act, x.status]).sort()`), f3 = await files();
+  ok('a file for each brand', f3.length === 2 && /Ridhi/.test(f3[0]) && /Cotton-Print-Club/.test(f3[1]), f3);
+  ok('…each change kept as downloaded, under its own brand', JSON.stringify(k3) === JSON.stringify([['CPC', 'c1p', 'pause-cp', 'exported'], ['SP', 'c1', 'pause-cp', 'exported']]), k3);
+  ok('…and the page says so', /2 rows in 2 bulk files, one for each brand.*Kept in the review list, under Downloaded and done\./.test(t3), t3);
   await shot('file-record-inventory-guard');
   await size(390, 844, true);
   await sleep(500);
   ok('…whole on a phone', await ev(`(() => { const r = document.getElementById('igSel').getBoundingClientRect(), W = document.documentElement; return r.left >= 0 && r.right <= W.clientWidth + 1 && W.scrollWidth <= W.clientWidth + 1; })()`));
   await shot('file-record-inventory-guard-phone');
   await size(1440, 900);
+  await Hm(`IG.brand = 'SP'; renderInvGuard(); igDrawerOpen('cp:c1'); 1`);
+  await sleep(300);
+  ok('the campaign\'s own panel says it is in the review list, and does not tick it', await ev(`(d => /Already in the review list/.test(d.innerText) && !d.querySelector('input[data-pkown]').checked)(document.getElementById('pkDrawer'))`), await txt('#pkDrawer .pk-own'));
+  await shot('file-record-inventory-guard-panel');
 
   ok('no error in the page\'s console', errs.length === 0, errs.slice(0, 3));
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -947,7 +947,8 @@ async function pkRun(id, what) {
   if (what === 'apply') return pkConfOpen(id, list);
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
-    if (s.done) s.done(what);
+    // (no file: nothing has changed, so what the person ticked stays as it is)
+    if (s.done && !/^Not downloaded/.test(msg || '')) s.done(what);
     return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review' : 'write the bulk file') + ': ' + (e.message || e), true); }
 }

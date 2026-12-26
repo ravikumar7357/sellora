@@ -4123,6 +4123,13 @@ async function staRlLoad() {
   }
   ST_RL.stamp++;
 }
+// The list for a page that does not read it by itself: read once, however often it is asked for meanwhile. → was it read only now?
+let STA_RL_READ = null;
+function staRlHave() {
+  if (ST_RL.where) return Promise.resolve(false);
+  if (!STA_RL_READ) STA_RL_READ = staRlLoad().then(() => true, () => false).finally(() => { STA_RL_READ = null; });
+  return STA_RL_READ;
+}
 // Live: what anyone else adds, approves, downloads or removes shows here within seconds.
 let STA_RL_LIVE = null, STA_RL_LIVE_T = 0;
 function staRlListen() {
@@ -5231,10 +5238,13 @@ async function staDownload() {
  *   A change that is on the list already (the same rows in a file) is moved there, never kept twice: one that waited goes out, one that is out is "downloaded again".
  * Main functions: staFileNow, staFileKeep. */
 let STA_FILING = null;
-/** items: new review items; tag: for the file's name. → what to tell the person. (A second press while the first is saving is the same press.) */
+/** items: new review items; tag: for the file's name. → what to tell the person. While one file is being saved, a second press for the same changes is that press; one for others waits for it. */
 function staFileNow(items, tag) {
-  if (!STA_FILING) STA_FILING = staFileMake(items, tag).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { STA_FILING = null; });
-  return STA_FILING;
+  const same = JSON.stringify(items.map(x => [x.brand, staRlBulk(x)])), was = STA_FILING;
+  if (was && was.same === same) return was.run;
+  const F = STA_FILING = { same };
+  F.run = (was ? was.run : Promise.resolve()).then(() => staFileMake(items, tag)).catch(e => `Not downloaded: ${saveErrWhy(e).replace(/^not saved: /, '')}.`).finally(() => { if (STA_FILING === F) STA_FILING = null; });
+  return F.run;
 }
 async function staFileMake(items, tag) {
   const left = [], go = [], name = x => x.what || x.term || x.cn;
@@ -5249,10 +5259,11 @@ async function staFileMake(items, tag) {
   const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = pairs.length;
   if (lost.length && !n) return `Not downloaded: ${lost[0].no}.`;
   lost.forEach(y => left.push(`${name(y.x)}: ${y.no}`));
+  let files = 1;
   if (n) {
-    try { await staBulkFiles(pairs, tag); } catch (e) { return `The file could not be made (${(e && e.message) || e}). Its changes are in the review list, under Downloaded and done: use Download again there.`; }
+    try { files = await staBulkFiles(pairs, tag); } catch (e) { return `The file could not be made (${(e && e.message) || e}). Its changes are in the review list, under Downloaded and done: use Download again there.`; }
   }
-  return `${n} row${n === 1 ? '' : 's'} in the bulk file${left.length ? ` · ${left.length} left out (${left.slice(0, 2).join('; ')}${left.length > 2 ? '…' : ''})` : ''}.`
+  return `${n} row${n === 1 ? '' : 's'} in ${files > 1 ? files + ' bulk files, one for each brand' : 'the bulk file'}${left.length ? ` · ${left.length} left out (${left.slice(0, 2).join('; ')}${left.length > 2 ? '…' : ''})` : ''}.`
     + (n ? ` Kept in the review list${ST_RL.where === 'fs' ? '' : ' (in this browser only)'}, under Downloaded and done.` : '');
 }
 // Keep the changes of a file as downloaded. y.no: why one could not be.
@@ -5262,7 +5273,7 @@ async function staFileKeep(go) {
   // the same change: the same rows for the same brand (a new campaign's first day moves on by itself)
   const key = (x, b) => x.brand + JSON.stringify(staRowsOf(b).map(r => Object.assign({}, r, { 'Start Date': '' })));
   ST_RL.items.forEach(x => {
-    if (!x || x.kind === 'launch' || !['review', 'approved', 'exported'].includes(x.status)) return;
+    if (!x || x.kind === 'launch' || !['review', 'approved', 'exported', 'failed'].includes(x.status)) return;
     const b = staRlBulk(x);
     if (!b.skip) open.set(key(x, b), { had: x });
   });
@@ -5271,9 +5282,9 @@ async function staFileKeep(go) {
     if (o && !o.had) { y.as = o; continue; }               // twice in this file: one change
     open.set(k, y);
     if (!o) { fresh.push(y); continue; }
-    const x = o.had, out = x.status === 'exported';
-    if (out && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
-    else y.no = (x.status === 'review' && await staRlMove(x, ['review'], yes)) || await staRlMove(x, [out ? 'exported' : 'approved'], Object.assign({}, staHandOff(x), sent(y.b)), { act: 'downloaded' });
+    const x = o.had, ok = ['approved', 'exported'].includes(x.status);
+    if (x.status === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
+    else y.no = await staRlMove(x, [x.status], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
   }
   for (let i = 0; i < fresh.length; i += 150) {
     const part = fresh.slice(i, i + 150), its = part.map(y => {

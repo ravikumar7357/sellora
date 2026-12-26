@@ -321,7 +321,8 @@ function igStockPauses(S, b) {
   const out = new Map();
   S.rl.filter(x => x.kind === 'stock' && x.brand === b && x.stock).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach(x => {
     if (!['applied', 'done', 'exported'].includes(x.status)) return;
-    if (/^pause/.test(x.stock.act)) out.set(x.stock.asin, x);
+    // (a whole campaign that somebody paused in another page's details is not a pause for stock)
+    if (/^pause/.test(x.stock.act)) { if (x.stock.act === 'pause-ad' || x.reason === 'stock') out.set(x.stock.asin, x); }
     else if (/^enable/.test(x.stock.act)) out.delete(x.stock.asin);
   });
   return out;
@@ -359,10 +360,11 @@ function igForecast(S, products, n) {
 
 /* ---------- the actions: review items (kind 'stock'), Apply calls, bulk rows ---------- */
 function igItem(b, r, p, card, status) {
+  const M = (IG_M && IG_M.models && IG_M.models.find(m => m.b === b)) || IG_M;      // (both brands on screen: its own brand's settings)
   const sk = { act: r.act, card, asin: r.asin, sku: r.sku || '', ful: p ? p.ful : null, fc: p ? p.fc : null, inb: p ? p.inb : null, v: p ? p.v : null,
-    cover: p && p.cover != null && isFinite(p.cover) ? Math.round(p.cover * 10) / 10 : null, stockAt: (IG_M && IG_M.stockAt) || '', resume: '' };
+    cover: p && p.cover != null && isFinite(p.cover) ? Math.round(p.cover * 10) / 10 : null, stockAt: (M && M.stockAt) || '', resume: '' };
   if (r.bid) sk.bid = Object.assign({}, r.bid, { kw: r.kw, mt: r.mt });
-  if (r.act === 'create') sk.create = { name: r.cn, budget: IG_M ? IG_M.set.budget : IG_DEF.budget, bid: IG_M ? IG_M.set.bid : IG_DEF.bid, sku: r.sku };
+  if (r.act === 'create') sk.create = { name: r.cn, budget: M ? M.set.budget : IG_DEF.budget, bid: M ? M.set.bid : IG_DEF.bid, sku: r.sku };
   const words = { 'pause-ad': 'Pause product ad', 'enable-ad': 'Enable product ad', 'pause-cp': 'Pause campaign', 'enable-cp': 'Enable campaign', bid: 'Change bid', create: 'Create auto campaign' };
   return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: 'stock', key: r.key,
     term: r.sku || r.asin || r.cn, target: r.cn || '', cid: r.cid || '', ag: r.ag || '', cn: r.cn || '', agn: r.agn || '', stock: sk,
@@ -425,7 +427,7 @@ function igUndoRow(x, E) {
   if (s.bid) return s.bid.from > 0 ? as({ bid: Object.assign({}, s.bid, { to: s.bid.from }) }) : { skip: 'the old bid is not on record' };
   return back ? as({ act: back }) : { skip: 'no undo for this kind' };
 }
-// The ticked rows, as { card, r, p }: of the recommendations the filters show (k: one card; id: one recommendation of it).
+// The ticked rows, as { card, r, p, b: its brand }: of the recommendations the filters show (k: one card; id: one recommendation of it).
 function igTicked(k, id) {
   const out = [];
   if (!IG_M) return out;
@@ -435,7 +437,7 @@ function igTicked(k, id) {
     // one recommendation: also those folded for no recent spend (their own bar); a card or the page: what is on show
     (id ? v.items.concat(v.nospend || []) : v.items).forEach(c => {
       if (id && (c.p ? c.p.asin : c.cid) !== id) return;
-      c.rows.forEach(r => { if (!r.blocked && igOn(r)) out.push({ card: key, r, p: c.p || null }); });
+      c.rows.forEach(r => { if (!r.blocked && igOn(r)) out.push({ card: key, r, p: c.p || null, b: c.b || IG.brand }); });
     });
   });
   return out;
@@ -462,7 +464,8 @@ async function igBulk(list) {
   if (IG.demo) return igDemoRefuse('The bulk file');
   IG.msg = 'Saving…';
   igActBar();
-  const msg = await staFileNow(list.map(o => igItem(IG.brand, o.r, o.p, o.card, 'review')), 'stock');
+  // (each change in its own brand's file: with "Both brands" on screen the button above holds both, and each brand's ads are in an account of its own)
+  const msg = await staFileNow(list.map(o => igItem(o.b || IG.brand, o.r, o.p, o.card, 'review')), 'stock');
   IG.msg = '';
   list.forEach(o => { if (staRlOpenFor(x => x.key === o.r.key)) delete IG.ticks[o.r.key]; });
   return msg;
@@ -1102,7 +1105,7 @@ function igDrawerOpen(asin) {
   const S = igSources(), b = IG.brand, M = IG_M;
   // Demo data: Where it runs reads the demo's own product ads and campaign record (the caches hold the real account's)
   const src = S.demo ? { pack: (S.ag || {})[b] || null, ent: S.ent(b) } : {};
-  IG.sel = asin;       // (drawn again with the page: a change that was sent is not offered twice)
+  const again = { done: () => { IG_M = null; renderInvGuard(); }, reopen: () => igDrawerOpen(asin) };      // (a change that was sent is not offered twice)
   if (String(asin).startsWith('cp:')) {
     const cid = asin.slice(3), c = M.cards.camp.find(x => x.cid === cid);
     if (!c) return;
@@ -1111,11 +1114,12 @@ function igDrawerOpen(asin) {
       why: `<p><b>Campaign safety</b> — every product in it is out of stock or paused for stock: ${c.ps.map(p => staEsc(p.skus[0] || p.asin)).join(', ')}.</p>${r.note ? `<p class="pk-rnote">${staEsc(r.note)}</p>` : ''}`,
       own: c.block ? [] : [Object.assign(igChange({ card: 'camp', r, p: null }), { on: !!r.tick && !r.blocked, note: r.note })],
       where: Object.assign({ cids: [cid] }, src), win: 'Window (advertised-product report, 30 d)', d7: 'Last 7 days (search terms)', advertised: [cid], winShort: '30 d',
-      history: pkHistoryHtml(x => x.kind === 'stock' && x.cid === cid, 'No stock change by Sellora on this campaign yet.'), done: () => { IG_M = null; renderInvGuard(); } });
+      history: pkHistoryHtml(x => x.kind === 'stock' && x.cid === cid, 'No stock change by Sellora on this campaign yet.'), ...again });
     return;
   }
   const p = M.products.find(x => x.asin === asin);
   if (!p) return;
+  IG.sel = asin;
   const days = [];
   for (let i = 60; i >= 1; i--) { const d = sdShift(S.today, -i), x = S.day(asin, d); days.push({ d, u: x ? x.u || 0 : null }); }
   const mx = Math.max(1, ...days.map(x => x.u || 0));
@@ -1148,7 +1152,7 @@ function igDrawerOpen(asin) {
       // where to act on the stock itself: its forecast (reorder, lead time) and, overstocked, a deal
       + (IG.demo ? '' : `<p class="ig-dract">${typeof foDrawerOpen === 'function' ? `<button type="button" class="sta-linkbtn" data-igfo="${staEsc(asin)}">Open its forecast (reorder, lead time) →</button>` : ''}${p.card === 'over' ? ' <a class="sta-linkbtn" href="#deals" data-pkgo="deals">Plan a deal →</a>' : ''}</p>`),
     history: pkHistoryHtml(x => x.kind === 'stock' && x.stock && x.stock.asin === asin, 'No stock change by Sellora for it yet.'),
-    done: () => { IG_M = null; renderInvGuard(); } });
+    ...again });
 }
 
 /* ---------- demo data (Dayparting's pattern: made-up stores, nothing saved, sent or applied) ---------- */
