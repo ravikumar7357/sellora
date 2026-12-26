@@ -391,9 +391,44 @@ function atgWords(brands) {
 const atgEach = brands => (brands.some(b => atgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${atgOf(b).high}%${atgOf(b).set ? '' : ', none saved'}`).join(', ') : '');
 // Why the saved targets are not here: this account may not see them (nothing is broken), or the read failed.
 const atgLostTxt = () => (/permission/i.test(STS.err || '') ? 'Your account can\'t see the brands\' target ACoS' : 'The saved targets could not be read just now');
-/* The line that says which target a page went by, and the way to change it: Lists & settings on that brand (data-settgt, search-terms.js), for
+/* ---------- TARGET TACoS: ad spend held against ALL sales, per brand ---------- */
+/* THE RULE (26 Dec 2026, step 1 of the final Advertising plan; the only place it is written): TACoS, ad spend ÷ all sales, is good up to the brand's
+ * own target TACoS and too high above it. It is typed in the Targets box (ads/targets-box.js) and kept beside the target ACoS, in the same shared
+ * document (adsSettings/{brand}.fallbackTacos).
+ * A BRAND WITH NONE TYPED IN keeps TTG_OLD, the 20% that stood in the code for both brands: its pages say and colour exactly what they did
+ * before, down to the last digit (set: false; each place keeps its own old shades for it).
+ * For totals and products only: a keyword, a search term or a bid has no sales of its own beside the ads', so those stay with the target ACoS.
+ *   one brand                   ttgOf(brand)            { top, set: was it typed in }
+ *   a figure over both brands   ttgBand(brands, salesOf)  the two weighted by each brand's sales in that figure, which is the TACoS the two would
+ *                                                       have together with each exactly on its own target
+ *   the Overview's periods      ttgPer(brands, periods, cut)  the same, over the very days its TACoS adds up
+ * Unread lists, or an old copy in this browser (staFbLost): none typed in. */
+const TTG_OLD = 20;
+function ttgOf(b) {
+  let v = 0;
+  try { v = staFbLost() ? 0 : Number(staSet(b).fallbackTacos); } catch (e) { v = 0; }       // the lists are not on this page
+  return v > 0 ? { top: atgR(v), set: true } : { top: TTG_OLD, set: false };
+}
+function ttgBand(brands, salesOf) {
+  const bs = brands && brands.length ? brands : ['SP', 'CPC'], T = bs.map(ttgOf), set = T.some(x => x.set);
+  if (T.every(x => x.top === T[0].top)) return { top: T[0].top, set };
+  const w = bs.map(b => Math.max(0, Number(salesOf && salesOf(b)) || 0)), all = w.reduce((t, x) => t + x, 0);
+  return { top: atgR(T.reduce((t, x, i) => t + x.top * (all > 0 ? w[i] / all : 1 / bs.length), 0)), set, mixed: true };
+}
+// periods: those of tSeries (placement.js) that have ad figures, days, weeks, months or quarters as T_GRAN stands now; cut: { from, to }, own dates, which
+// cut the first and the last of them. Never today, as there.
+function ttgPer(brands, periods, cut) {
+  const on = new Set(periods), { from, to } = cut || {}, today = sdToday();
+  return ttgBand(brands, b => Object.entries((TREND.d || {})[b] || {}).reduce((t, [day, v]) => t + (v && day < today && !(from && (day < from || day > to)) && on.has(tPeriodKey(day)) ? v[T_I.sales] || 0 : 0), 0));
+}
+// Is a TACoS over it? A typed one is held to a tenth of a percent, which is what the pages show then (atgIs); the old 20 as before.
+const ttgHigh = (v, g) => v != null && isFinite(v) && (g.set ? atgR(v) : v) > g.top;
+// "Ridhi 12%, Cotton Print Club 15%"; a brand without one beside a brand with one: "Cotton Print Club 20%, none saved". '' when none has one.
+const ttgEach = brands => (brands.some(b => ttgOf(b).set) ? brands.map(b => `${adsBrandName(b)} ${ttgOf(b).top}%${ttgOf(b).set ? '' : ', none saved'}`).join(', ') : '');
+
+/* The line that says which target a page went by, and the way to change it: the Targets box (data-settgt, ads/targets-box.js), for
  * whoever may open Search Term Analysis. '' until the targets are read. It also says when a break-even was never typed in; o.be false: not on
- * this page, which goes by the target alone. */
+ * this page, which goes by the target alone. o.tacos: a page that holds a TACoS against its target says that one too, once one is typed in. */
 function atgLine(brands, o) {
   const bs = brands || [];
   if (!atgReady() || !bs.length) return '';
@@ -404,9 +439,9 @@ function atgLine(brands, o) {
   const said = on.length ? `<b>Target ACoS:</b> ${adsEsc(atgEach(on))}${none ? '. ' : ''}` : '';
   const tip = on.length ? `Good: from ${Math.round(ATG.GROW * 100)}% of the target up to the target (${on.map(b => `${adsBrandName(b)} ${atgTxt(atgOf(b))}`).join(', ')}). Above it: too high. Under it: room to grow.`
     + (bs.length > 1 && !atgSame(bs) ? ' Totals of both brands: the two targets, weighted by each brand\'s ad sales.' : '') : '';
-  const noBe = o && o.be === false ? '' : staBeOffHtml(bs);
-  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}${noBe ? '. ' + noBe : ''}`
-    + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Lists &amp; settings: one target for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
+  const noBe = o && o.be === false ? '' : staBeOffHtml(bs), tac = o && o.tacos ? ttgEach(bs) : '';
+  return `<span class="atg"${tip ? ` title="${adsEsc(tip)}"` : ''}>${said}${adsEsc(none)}${tac ? `. <b>Target TACoS:</b> ${adsEsc(tac)}` : ''}${noBe ? '. ' + noBe : ''}`
+    + (adsCanSt() && !lost ? `<span class="atg-sp"> </span><button type="button" class="atg-set" data-settgt="${off.length ? off[0] : on[0]}" title="Targets: one of each for each brand, for every Advertising page">${on.length ? 'Change' : 'Set it'}</button>` : '') + '</span>';
 }
 // The same line in its own place on a page (index.html).
 function atgPaint(id, brands, o) {
