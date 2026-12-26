@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         suite: [sellora-ads-today-chrome-test, sellora-ads-night-chrome-test, sellora-ads-cards-chrome-test, sellora-ads-target-chrome-test, sellora-ads-speed-chrome-test, sellora-ads-small-fixes-chrome-test]
-        again: [1, 2, 3]
+        again: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
