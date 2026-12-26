@@ -319,6 +319,7 @@ function tdyStakeWhy() {
  * { go: [{ it: the review item, on }], no: [[why, how many]], left: rows no change was found for } — each made by the page whose suggestion
  * it is, with all of that page's checks (already waiting, changed lately, protected, the day's limit of negatives). */
 async function tdyChanges(a) {
+  if (/^(scale|combine|burn)$/.test(a.id)) await staSellsIn();      // new keywords among them: each goes to a campaign that sells what it names
   const M = staModel('ALL', '30'), go = [], no = new Map(), have = new Set(), used = {};
   const skip = (w, n) => { if (w) no.set(w, (no.get(w) || 0) + (n || 1)); };
   const put = items => items.forEach(it => {
