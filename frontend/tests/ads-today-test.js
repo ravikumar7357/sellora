@@ -187,6 +187,20 @@ if (require.main === module) (async () => {
     const P2 = app({ store: st2, ls: ls2 });
     await P2.run('mkLoad()');
     ok('an Undo kept in this browser goes before the older shared mark', !!st2['history/adsmarks'] && P2.run(`!mkOf('st', 'four')`), [st2, ls2]);
+    // until another day, and why (26 Dec 2026)
+    const W = app({ store: {} }), dayIn = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); }, iso = t => { const d = new Date(t); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+    await W.run('mkLoad()');
+    ok('a day that can be picked: from tomorrow to 90 days on, as its first moment here', J(W, `['${iso(dayIn(1))}', '${iso(dayIn(90))}', '${iso(dayIn(0))}', '${iso(dayIn(91))}', '', '2026-13-45x', null].map(mkFrom)`).join() === [dayIn(1), dayIn(90), 0, 0, 0, 0, 0].join());
+    W.run(`mkAsk('snooze', [{ page: 'st', key: 'six', brand: 'SP', label: 'six' }]); MK.ask.day = '${iso(dayIn(12))}'; MK.ask.why = '  a deal until then, ${'x'.repeat(200)}'; mkAskOk()`);
+    const six = J(W, `mkOf('st', 'six')`);
+    ok('postponed until the day picked, with the reason, kept short', six[2] === dayIn(12) && /^a deal until then, x+$/.test(six[8]) && six[8].length === 120 && six.length === 9 && W.run(`!MK.ask`), six);
+    ok('…said in the list, not beside the keyword', /^Postponed until \d+ \w+ by \w+ · a deal until then/.test(W.run(`mkTxtWhy(mkOf('st', 'six'))`)) && !/a deal/.test(W.run(`mkTxt(mkOf('st', 'six'))`)));
+    W.run(`mkAsk('snooze', [{ page: 'st', key: 'seven', brand: 'SP', label: 'seven' }]); MK.ask.day = '${iso(dayIn(0))}'; mkAskOk()`);
+    ok('a day that has passed: nothing is put away, the window stays', W.run(`!mkOf('st', 'seven') && !!MK.ask`));
+    W.run(`MK.ask.day = '${iso(dayIn(1))}'; mkAskOk()`);
+    ok('…with no reason: saved as it always was', J(W, `mkOf('st', 'seven')`).length === 8);
+    W.run(`mkUndo([mkId('st', 'six')])`);
+    ok('…Undo: back, and its reason gone with it', W.run(`!mkOf('st', 'six') && MK.m.get(mkId('st', 'six')).length === 8`));
     // pressed while the marks are still being read
     const Q = app({ store: {} });
     await Q.run(`(() => { const p = mkLoad(); mkPut('dismiss', [{ page: 'st', key: 'five', brand: 'SP', label: 'five' }]); return p; })()`);
@@ -390,20 +404,33 @@ if (require.main === module) (async () => {
   {
     const S = await start({ store }), was = S.run('TDY.T.stake'), burn = act(S, 'burn'), toast = () => strip(S.els.pkToast.innerHTML);
     const btn = a => (S.els.tdyMain.innerHTML.match(new RegExp(`<button[^>]*data-tdyoff="${a}"[^>]*>[^<]*<`)) || [''])[0];
-    ok('the two buttons: Postpone, and Remove, which says on hover and to a screen reader that only the suggestion goes', />Postpone<$/.test(btn('snooze')) && />Remove<$/.test(btn('dismiss')) && /aria-label="Postpone this suggestion for 7 days: /.test(btn('snooze'))
+    ok('the two buttons: Postpone, and Remove, which says on hover and to a screen reader that only the suggestion goes', />Postpone<$/.test(btn('snooze')) && />Remove<$/.test(btn('dismiss')) && /aria-label="Postpone this suggestion: /.test(btn('snooze')) && /title="Leaves this list until the day you pick"/.test(btn('snooze'))
       && /aria-label="Remove this suggestion: /.test(btn('dismiss')) && /title="Only leaves this list, until it has something new\. Nothing is deleted at Amazon"/.test(btn('dismiss')), [btn('snooze'), btn('dismiss')]);
     press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'snooze', id: 'lower' });
+    await settle(20);
+    const askd = strip(S.els.mkAsk.innerHTML);
+    ok('Postpone asks first: until which day, 7 days on unless another is picked, and why, which can stay empty', /^Postpone “Bids on 1 campaign” It leaves the list, and comes back by itself on the day you pick\./.test(askd) && /Until when Tomorrow 3 days 7 days 14 days 30 days or on/.test(askd)
+      && /aria-pressed="true">7 days</.test(S.els.mkAsk.innerHTML) && /Why \(can stay empty\)/.test(askd) && new RegExp('Cancel Postpone until ' + S.run('mkDay(mkIn(7))') + '$').test(askd) && ids(S).includes('lower'), askd);
+    S.run('mkAskOk()');
     await settle(20);
     ok('…said at the foot of the screen', /^“[^”]+” postponed until \d+ \w+\./.test(toast()), toast());
     ok('Postpone: gone from the list, 8 left, its money no longer in the headline, the menu\'s count too', !ids(S).includes('lower') && ids(S).length === 8 && S.run('TDY.T.stake') < was - 400 && S.badge.n === 8, [ids(S), S.run('TDY.T.stake'), S.badge]);
     press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'dismiss', id: 'burn' });
     await settle(20);
+    const askr = strip(S.els.mkAsk.innerHTML);
+    ok('Remove asks only why, and says when it comes back and that nothing is deleted', /^Remove “Check \d+ search terms” It leaves this list until it has something new\. Nothing is deleted at Amazon\./.test(askr) && !/Until when/.test(askr) && /Cancel Remove$/.test(askr), askr);
+    S.run('mkAskClose()');
+    ok('…Cancel: nothing happened', S.run('MK.ask') === null && ids(S).includes('burn'));
+    press(S, 'tdyMain', '[data-tdyoff]', { tdyoff: 'dismiss', id: 'burn' });
+    S.run(`MK.ask.why = 'Already handled'`);
+    S.run('mkAskOk()');
+    await settle(20);
     ok('…said too: the suggestion is removed, nothing else', /^Suggestion “[^”]+” removed\./.test(toast()), toast());
     ok('Remove: gone too, on both brands', !ids(S).includes('burn') && burn.brands.length === 2 && J(S, 'TDY.T.away.map(y => y.id + y.b)').join() === 'lowerSP,burnSP,burnCPC', J(S, 'TDY.T.away.map(y => y.id + y.b)'));
     press(S, 'tdyMain', '[data-tdychip]', { tdychip: 'away' });
     const aw = strip(S.els.tdyMain.innerHTML);
-    ok('the Postponed chip lists them, with who and until when, each with Undo', /Postponed 3/.test(aw) && /Bids on 1 campaign Ridhi · Postponed until \d+ \w+ by Asha Undo/.test(aw) && /Check \d+ search terms? Cotton Print Club · Removed on/.test(aw), aw);
-    ok('no Snooze and no Dismiss left in what the page says: the list, the two put away, the help text', !OLD.test(said(S.els.tdyMain.innerHTML)) && !OLD.test(S.run('PK_PAGES.today.how')) && /Postpone takes an action off this list for 7 days\. Remove takes it off this list until it has something new; nothing is deleted\./.test(S.run('PK_PAGES.today.how')), said(S.els.tdyMain.innerHTML));
+    ok('the Postponed chip lists them, with who and until when, each with Undo', /Postponed 3/.test(aw) && /Bids on 1 campaign Ridhi · Postponed until \d+ \w+ by Asha Undo/.test(aw) && /Check \d+ search terms? Cotton Print Club · Removed on \d+ \w+ by Asha · Already handled/.test(aw), aw);
+    ok('no Snooze and no Dismiss left in what the page says: the list, the two put away, the help text', !OLD.test(said(S.els.tdyMain.innerHTML)) && !OLD.test(S.run('PK_PAGES.today.how')) && /Postpone takes an action off this list until the day you pick\. Remove takes it off this list until it has something new; nothing is deleted\./.test(S.run('PK_PAGES.today.how')), said(S.els.tdyMain.innerHTML));
     // tomorrow, another person: the same, and a new search term with no order brings the removed action back with that one alone
     const cache = richer();
     cache.srchTerm.d.SP.rows.push({ t: 'runner for cats', cid: 'c5', ag: 'a5', c: 95, sp: 51, o: 0, s: 0, i: 1900, kw: 'runner costly', mt: 'EXACT' });
@@ -419,17 +446,21 @@ if (require.main === module) (async () => {
     const box = strip(Q.els.stBoxes.innerHTML), list = Q.run('ST_LAST.length'), key = Q.run('ST_LAST[0].key'), term = Q.run('ST_LAST[0].term');
     ok('Search Term Analysis: Postpone and Remove under each next step', (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length === list && list > 0, [list, (Q.els.stTable.innerHTML.match(/data-act="mk-snooze"/g) || []).length]);
     const pair = (Q.els.stTable.innerHTML.match(/<div class="mk-btns">.*?<\/div>/) || [''])[0];
-    ok('…only pictures in the table, so the hover text starts with the word, and Remove says that nothing is deleted at Amazon', /title="Postpone: the suggestion leaves its list for 7 days" aria-label="Postpone this suggestion for 7 days"/.test(pair)
+    ok('…only pictures in the table, so the hover text starts with the word, and Remove says that nothing is deleted at Amazon', /title="Postpone: the suggestion leaves its list until the day you pick" aria-label="Postpone this suggestion"/.test(pair)
       && /title="Remove: only the suggestion leaves its list, nothing is deleted at Amazon\. Undo it under “postponed or removed”" aria-label="Remove this suggestion"/.test(pair), pair);
-    Q.run(`staMarkRows([ST_LAST[0]], 'dismiss')`);
+    Q.run(`ST_SEL.set(ST_LAST[0].key, ST_LAST[0]); staMarkRows([ST_LAST[0]], 'dismiss')`);
     await settle(20);
+    ok('…it asks first: until then the row stays, and stays ticked', Q.run(`ST_LAST.length === ${list} && ST_SEL.size === 1`) && /^Remove “/.test(strip(Q.els.mkAsk.innerHTML)), strip(Q.els.mkAsk.innerHTML));
+    Q.run(`MK.ask.why = 'a <b>rival</b> name'; mkAskOk()`);
+    await settle(20);
+    ok('…then it is ticked no more', Q.run('ST_SEL.size') === 0);
     ok('…removed: one row fewer, "1 postponed or removed · Show", the boxes unchanged', Q.run('ST_LAST.length') === list - 1 && !Q.run(`ST_LAST.some(r => r.key === ${JSON.stringify(key)})`)
       && /1 postponed or removed Show/.test(strip(Object.values(Q.els).map(e => e.innerHTML).join(' '))) && strip(Q.els.stBoxes.innerHTML) === box, [Q.run('ST_LAST.length'), list]);
     Q.run(`ST_VIEW = 'all'; renderSt();`);
     const all = Q.run(`staNextCell(ST_LAST.find(r => r.key === ${JSON.stringify(key)}) || staModel('ALL').rows.find(r => r.key === ${JSON.stringify(key)}))`);
-    ok('…under All it stands beside the search term, so it says that the suggestion went: "Suggestion removed on 24 Dec by Asha", with Undo', /^Suggestion removed on \d+ \w+ by Asha Undo$/.test(strip(all)) && /title="Suggestion removed on [^"]*\. Only the suggestion left its list, nothing was deleted at Amazon"/.test(all), all);
+    ok('…under All it stands beside the search term, so it says that the suggestion went: "Suggestion removed on 24 Dec by Asha", with Undo', /^Suggestion removed on \d+ \w+ by Asha Undo$/.test(strip(all)) && /title="Suggestion removed on [^"]*: a &lt;b&gt;rival&lt;\/b&gt; name\. Only the suggestion left its list, nothing was deleted at Amazon"/.test(all), all);
     Q.run(`ST_VIEW = 'burn'; renderSt(); mkOpen('st')`);
-    ok('…Show lists it, in the same words', /Postponed and removed/.test(strip(Q.els.mkDlg.innerHTML)) && /Removed on \d+ \w+ by Asha Undo/.test(strip(Q.els.mkDlg.innerHTML)) && /Nothing was deleted at Amazon/.test(strip(Q.els.mkDlg.innerHTML)), strip(Q.els.mkDlg.innerHTML));
+    ok('…Show lists it, in the same words', /Postponed and removed/.test(strip(Q.els.mkDlg.innerHTML)) && /Removed on \d+ \w+ by Asha · a &lt;b&gt;rival&lt;\/b&gt; name/.test(Q.els.mkDlg.innerHTML) && /come back by themselves on their day/.test(strip(Q.els.mkDlg.innerHTML)) && /Nothing was deleted at Amazon/.test(strip(Q.els.mkDlg.innerHTML)), strip(Q.els.mkDlg.innerHTML));
     const spoke = Object.entries(Q.els).filter(([, e]) => OLD.test(said(e.innerHTML))).map(([id]) => id), bar = (fs.readFileSync(path.join(APP, '..', 'index.html'), 'utf8').match(/<div id="stSelBar".*<\/div>/) || [''])[0];
     ok('…no Snooze and no Dismiss left on the page, nor on the bar of the ticked rows', !spoke.length && /id="stSelSnooze"[^>]*>Postpone</.test(bar) && /id="stSelDismiss"[^>]*>Remove</.test(bar) && !OLD.test(said(bar)), [spoke, bar]);
     ok('its two Remove buttons say what they remove: the ticked suggestions, or changes out of the review list', /id="stSelDismiss"[^>]*title="Only the ticked suggestions leave their list, nothing is deleted at Amazon[^>]*aria-label="Remove the ticked suggestions"/.test(bar)
@@ -454,13 +485,13 @@ if (require.main === module) (async () => {
     const seen = () => J(G, `(v => ({ on: v.items.concat(v.nospend).map(c => c.p.asin), off: v.off.map(c => c.p.asin) }))(igVisible(IG_M).oos)`);
     const a = seen();
     ok('its cards as before: nothing put away', a.on.length === oos && !a.off.length, a);
-    G.run(`igMark('oos|SP|B0A1', 'snooze')`);
+    G.run(`igMark('oos|SP|B0A1', 'snooze'); mkAskOk()`);
     const b = seen();
     ok('Postpone: the product leaves the card, and waits under "postponed or removed"', !b.on.includes('B0A1') && b.off.join() === 'B0A1' && b.on.length === oos - 1, b);
     ok('…the boxes still count it', J(G, 'IG_M.boxes') && JSON.stringify(IG.model(G).boxes) === boxes);
     ok('…its changes leave the page\'s file and its bars', !G.run(`igTicked(IG_M).some(x => JSON.stringify(x).includes('"B0A1"') && x.card === 'oos')`));
     ok('…with who and until when, and an Undo; the others have both buttons', /Suggestion postponed until \d+ \w+ by Asha.*data-igmark="undo"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A1'))`)) && /data-igmark="snooze".*data-igmark="dismiss"/.test(G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9'))`)));
-    G.run(`igMark('camp|SP|CP1', 'dismiss')`);
+    G.run(`igMark('camp|SP|CP1', 'dismiss'); mkAskOk()`);
     ok('a whole campaign (Campaign safety) can be removed too', J(G, `igVisible(IG_M).camp.off.map(c => c.cid)`).join() === 'CP1');
     const out = G.run(`igMarkBtns('oos', IG_M.cards.oos.find(c => c.p.asin === 'B0A9')) + igMarkBtns('camp', IG_M.cards.camp.find(c => c.cid === 'CP1')) + igCardsHtml(IG_M, 'oos')`);
     ok('…it says that only the suggestion went, and Remove beside the others says the same on hover and to a screen reader; no Snooze and no Dismiss', /Suggestion removed on \d+ \w+ by Asha/.test(strip(out)) && /title="Suggestion removed on [^"]*\. Only the suggestion left its list, nothing was deleted at Amazon"/.test(out)

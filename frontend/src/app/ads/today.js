@@ -16,7 +16,7 @@
  *   Done               for what somebody changed in Amazon without the file (26 Dec 2026): the same window with nothing ticked. What is ticked is saved to the
  *                      review list as made by that person on the day picked, looked for in Amazon's record, and compared 14 days before and after like a
  *                      change from the file (search-terms.js, DONE BY HAND). It also lists what no file can do: a product ad paused or turned back on.
- *   Postpone, Remove   ads/ads-marks.js: away for 7 days, or for good (back when it has new rows). Under the Postponed chip, with Undo.
+ *   Postpone, Remove   ads/ads-marks.js: away until the day picked, or for good (back when it has new rows), with a reason if one was given. Under the Postponed chip, with Undo.
  * NOTHING GOES TO AMAZON from here: the file is uploaded by a person, as today.
  *
  * THE DAY'S LIST is kept for everybody (history/adstoday: { when, day, by, data, from, to, na, u: 0 (1: judged by unit costs, by the page of before 24 Dec 2026), s: made with the FBA stock, stake, list }), so the page opens on it at once
@@ -35,7 +35,7 @@ PK_PAGES.today = { t: 'Today', q: 'What should I do first?', soon: [],
   how: 'Up to 15 actions, the most money first. Each is a suggestion another page makes, with that page\'s own rows: the Overview\'s Recommendation (ads on products out of stock, ad spend above sales, campaigns above their brand\'s target ACoS, search terms and campaigns with no order, listings out of search, stock running low, campaigns with room to grow, paused ads that were selling), Search Term Analysis\'s Competing Paths and Worth Scaling, N-Gram Analysis\'s Burning Money words, and Placement\'s changes. '
     + 'The money at stake is the Overview\'s "Spend by Opportunity": what the Recommendation\'s waste suggestions name over the last 30 days, each campaign counted once. The search-term, word and placement actions show their own money over 30 days with final figures (every sale in) and are not added in, because they look at the same spend again. '
     + 'An action is titled by the changes that are ready for the bulk file now, and the small line under it says how much of what it found is left out, and why. Its money is always that of everything it found. '
-    + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Postpone takes an action off this list for 7 days. Remove takes it off this list until it has something new; nothing is deleted. Nothing changes at Amazon until someone uploads the file. '
+    + 'Add to bulk file shows the changes first; you tick the ones you want, and they wait in the review list, approved, until you download the file. Postpone takes an action off this list until the day you pick. Remove takes it off this list until it has something new; nothing is deleted. Both can keep a short reason, which everybody sees under Postponed. Nothing changes at Amazon until someone uploads the file. '
     + `Done is for what you changed in Amazon yourself: tick it, and Sellora keeps your name and the day, looks for the change in Amazon\'s record (read twice a day) and compares the 14 days before it with the 14 days after, on PPC History. A change that is not in the record ${STA_HAND_DAYS} days later is suggested again.` };
 $('tabToday').onclick = e => { navClick(e, () => showTab('today')); };
 
@@ -375,7 +375,7 @@ const tdyInFile = id => ST_RL.items.filter(x => x.tdy === id && x.status === 'ap
 function tdyBtns(a, live) {
   const d = live ? '' : ' disabled', nm = staEsc(a.title);
   return `<div class="tdy-btns">${tdyGoBtn(a, live)}${tdyHandable(a) ? `<button type="button" class="tdy-soft${tdyCanHand(a) ? '' : ' hide'}" data-tdyhand="${a.id}"${d} title="Changed it in Amazon yourself? Tick what you did, and Sellora follows it" aria-label="Done: tick what you changed in Amazon yourself. ${nm}">Done</button>` : ''}`
-    + `<button type="button" class="tdy-soft" data-tdyoff="snooze" data-id="${a.id}"${d} title="Leaves this list for ${MK_DAYS} days" aria-label="Postpone this suggestion for ${MK_DAYS} days: ${nm}">Postpone</button>`
+    + `<button type="button" class="tdy-soft" data-tdyoff="snooze" data-id="${a.id}"${d} title="Leaves this list until the day you pick" aria-label="Postpone this suggestion: ${nm}">Postpone</button>`
     + `<button type="button" class="tdy-soft" data-tdyoff="dismiss" data-id="${a.id}"${d} title="Only leaves this list, until it has something new. Nothing is deleted at Amazon" aria-label="Remove this suggestion: ${nm}">Remove</button></div>`;
 }
 // (named by what was found, as Postpone and Remove are: those stand for all of it)
@@ -411,7 +411,7 @@ function tdyRow(a, live) {
 function tdyAwayHtml(T) {
   if (!T.away.length) return pkEmpty({ title: 'Nothing is postponed or removed', why: 'An action you postpone or remove waits here, with an Undo.' });
   return `<div class="tdy-sec"><h3>Postponed and removed</h3><small>Postponed ones come back by themselves</small></div><div class="card tdy-rows">`
-    + T.away.map(y => `<div class="tdy-row is-away"><span class="tdy-hex">${tdyIc(y.K.ic)}</span><div class="tdy-rt"><span class="tdy-name">${staEsc(y.title)}</span><small>${staEsc(staBrandName(y.b))} · ${staEsc(mkTxt(y.x))}</small></div>`
+    + T.away.map(y => `<div class="tdy-row is-away"><span class="tdy-hex">${tdyIc(y.K.ic)}</span><div class="tdy-rt"><span class="tdy-name">${staEsc(y.title)}</span><small>${staEsc(staBrandName(y.b))} · ${staEsc(mkTxtWhy(y.x))}</small></div>`
       + `<div class="tdy-btns"><button type="button" class="tdy-soft" data-tdyundo="${staEsc(mkId('today', y.b + '|' + y.id))}">Undo</button></div></div>`).join('') + '</div>';
 }
 function tdyStakeWhy() {
@@ -692,13 +692,15 @@ async function tdyFile() {
 }
 
 /* ---------- the buttons ---------- */
-function tdyOff(id, act) {
+// Postpone or remove an action, once the day and the reason are given. from: the button pressed; none: for MK_DAYS days, at once.
+function tdyOff(id, act, from) {
   const a = TDY.T && TDY.T.list.find(x => x.id === id);
   if (!a) return;
-  mkPut(act, a.brands.map(b => {
+  const list = a.brands.map(b => {
     const mine = a.rows.filter(r => r.b === b);
     return { page: 'today', key: b + '|' + id, brand: b, label: a.K.t(mine.length), say: a.title, rows: act === 'dismiss' ? mine.map(r => mkHash(r.k)).join(',') : '' };
-  }));
+  });
+  if (from) mkAsk(act, list, { from, note: 'It leaves this list until it has something new. Nothing is deleted at Amazon.' }); else mkPut(act, list);
 }
 const TDY_F = (typeof pkFilters === 'function') ? pkFilters('today', {
   form: { brand: 'tdyBrand' }, get: () => ({ show: TDY.chip }),
@@ -715,7 +717,7 @@ function tdyWire() {
   $('tdyMain').addEventListener('click', e => {
     const at = s => e.target.closest(s);
     let b;
-    if ((b = at('[data-tdyoff]'))) tdyOff(b.dataset.id, b.dataset.tdyoff);
+    if ((b = at('[data-tdyoff]'))) tdyOff(b.dataset.id, b.dataset.tdyoff, b);
     else if ((b = at('[data-tdyhand]'))) tdyDlgOpen(b.dataset.tdyhand, b, true);
     else if ((b = at('[data-tdyadd]'))) tdyDlgOpen(b.dataset.tdyadd, b);
     else if ((b = at('[data-tdychip]'))) { TDY.chip = TDY.chip === b.dataset.tdychip ? '' : b.dataset.tdychip; TDY.all = false; renderToday(); tdyFocus(`[data-tdychip="${b.dataset.tdychip}"]`); }

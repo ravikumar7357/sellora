@@ -625,8 +625,9 @@ do · $981 at stake", with its count beside its name.
   there, and PPC History compares the 14 days before with the 14 after. Not in the record 7 days later: it is off again by itself and
   suggested again. Product ads to pause or turn on are listed there too, which Amazon's file cannot do. The review list has the same for
   changes that wait there ("Done by hand"). `search-terms.js`, DONE BY HAND; tests: `tests/ads-done-by-hand-test.js`.
-- **Postpone** (7 days) and **Remove** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
-  Analysis and Inventory Guard. Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take
+- **Postpone** (7 days, or until the day picked) and **Remove** (until there is something new) are one file, `src/app/ads/ads-marks.js`, for Today, Search Term
+  Analysis and Inventory Guard. Both ask first in a small window (26 Dec 2026): until which day, and why, which can stay empty.
+  Kept in `history/adsmarks`, so everybody sees the same and no new permission was needed. They take
   a suggestion off a list, never out of a figure. A suggestion put away on one of those pages leaves its action on Today too.
   Until 24 Dec 2026 the buttons said Snooze and Dismiss (Sales Alerts' still do). Only the words changed: the marks are still saved as
   `snooze` and `dismiss`, so everything put away before stays away. Remove says on hover and to a screen reader that only the

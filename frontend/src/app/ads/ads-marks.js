@@ -4,7 +4,9 @@
  * THE WORDS (24 Dec 2026): the two buttons said Snooze and Dismiss, as Sales Alerts' still do. Only what people read changed: the
  * marks are saved as 'snooze' and 'dismiss' as before, and the code keeps those names, so what was put away before stays put away.
  *
- * WHAT THEY DO. Postpone: the suggestion leaves its list for MK_DAYS days, then comes back by itself. Remove: it leaves for good.
+ * WHAT THEY DO. Both ask first, in a small window (mkAsk, 26 Dec 2026): Postpone until which day, and either one why, in a few words
+ * that can stay empty. Postpone: the suggestion leaves its list, then comes back by itself on that day (MK_DAYS days on, unless another
+ * is picked). Remove: it leaves for good.
  * Both only put a suggestion away: no figure changes, nothing goes to Amazon, and every one can be brought back ("n postponed or
  * removed · Show", or the Postponed chip on Today). Remove stands beside keywords, products and campaigns, so its hover text and its
  * name for a screen reader say that it only leaves the list. Who did it and when is kept with it, and everybody sees the same.
@@ -12,20 +14,25 @@
  * WHERE THEY ARE KEPT. One document of the shared store, history/adsmarks, which every signed-in account may read and write (the
  * "history" documents: Sales Alerts keeps its own the same way), so no new table and no new permission. When it cannot be written
  * the marks stay in this browser, and the page says so.
- *   { marks: { <id>: [act, at, until, by, page, brand, label, rows] }, up }
+ *   { marks: { <id>: [act, at, until, by, page, brand, label, rows, why] }, up }
  *   id     the page and a short hash of what is put away (mkId): the hash keeps names out of the keys
  *   act    'snooze' | 'dismiss' | '' (undone); at, until: ms (until: 0 for dismiss); by: the person's first name
  *   page   'today' | 'st' | 'ig'; brand 'SP' | 'CPC'; label: what it was, for the list
  *   rows   Today only: the rows an action had when it was removed (mkHash of each, joined by a comma): it comes back when it
  *          has new ones
- * Main functions: mkLoad, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkTxtHtml, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
+ *   why    the reason given ('' or not there: none; a page still open with the older code reads the rest as before)
+ * Main functions: mkLoad, mkAsk, mkPut, mkUndo, mkOf, mkAny, mkId, mkTxt, mkTxtHtml, mkBtnsHtml, mkOpen (the list with its Undo buttons), mkOn. */
 
-const MK_DAYS = 7;                              // how long Postpone lasts, as Snooze on Sales Alerts
+const MK_DAYS = 7;                              // how long Postpone lasts unless another day is picked, as Snooze on Sales Alerts
+const MK_PICKS = [[1, 'Tomorrow'], [3, '3 days'], [7, '7 days'], [14, '14 days'], [30, '30 days']];      // the days offered at once
+const MK_FAR = 90;                              // … and the furthest one that can be picked
+const MK_WHY = { snooze: ['Waiting for stock', 'A deal is running', 'Just changed it', 'Too early to judge'], dismiss: ['Already handled', 'Wanted this way', 'Does not fit this product'] };
+const MK_WHY_LEN = 120;
 const MK_DOC = ['history', 'adsmarks'];
 const MK_LS = 'adsMarks';                       // this browser's copy: only the marks the shared store did not take
-const MK_KEEP = 45 * 86400000;                  // a mark that is over (undone, or its 7 days ended) is cleared after this long
+const MK_KEEP = 45 * 86400000;                  // a mark that is over (undone, or its day has come) is cleared after this long
 const MK_TIDY = 300;                            // … once there are this many of them
-const MK = { m: new Map(), st: 'idle', p: null, where: '', subs: [], back: null };
+const MK = { m: new Map(), st: 'idle', p: null, where: '', subs: [], back: null, ask: null };
 
 /* ---------- pure (tests/ads-today-test.js) ---------- */
 // A short, stable id for any text (cyrb53): the same text always gives the same one.
@@ -49,10 +56,12 @@ const mkTidy = (marks, now) => Object.fromEntries(Object.entries(marks || {}).fi
 // "Postponed until 30 Dec" · "Removed on 23 Dec", with who.
 const mkDay = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 const mkTxt = x => (x[0] === 'snooze' ? 'Postponed until ' + mkDay(x[2]) : 'Removed on ' + mkDay(x[1])) + (x[3] ? ' by ' + x[3] : '');
+// … and why, where there is room for it.
+const mkTxtWhy = x => mkTxt(x) + (x[8] ? ' · ' + x[8] : '');
 // The same where it stands beside the keyword, product or campaign itself: "Suggestion removed on 23 Dec by Ravi", so that nobody reads it as deleted.
 function mkTxtHtml(x, tag, cls) {
   const t = staEsc('Suggestion ' + mkTxt(x).replace(/^./, c => c.toLowerCase()));
-  return `<${tag}${cls ? ` class="${cls}"` : ''} title="${t}. Only the suggestion left its list, nothing was deleted at Amazon">${t}</${tag}>`;
+  return `<${tag}${cls ? ` class="${cls}"` : ''} title="${t}${x[8] ? ': ' + staEsc(x[8]) : ''}. Only the suggestion left its list, nothing was deleted at Amazon">${t}</${tag}>`;
 }
 
 /* ---------- reading ---------- */
@@ -119,17 +128,22 @@ async function mkSave(patch) {
     pkMsg('Kept in this browser only: the shared copy could not be saved (' + saveErrWhy(e) + ').', true);
   }
 }
-/** Put suggestions away. act: 'snooze' | 'dismiss'; list: [{ page, key, brand, label, rows? }]. Says it, with an Undo. */
-function mkPut(act, list) {
+/** Put suggestions away. act: 'snooze' | 'dismiss'; list: [{ page, key, brand, label, rows? }]; o: { until (ms, for snooze; none: MK_DAYS days on), why }. Says it, with an Undo. */
+function mkPut(act, list, o) {
   if (!list.length) return Promise.resolve();
-  const now = Date.now(), by = mkWho(), patch = {};
+  const now = Date.now(), by = mkWho(), patch = {}, until = (o && o.until) || now + MK_DAYS * 86400000, why = String((o && o.why) || '').trim().slice(0, MK_WHY_LEN);
   list.forEach(x => {
-    patch[mkId(x.page, x.key)] = [act, now, act === 'snooze' ? now + MK_DAYS * 86400000 : 0, by, x.page, x.brand || '', String(x.label || '').slice(0, 140), x.rows || ''];
+    patch[mkId(x.page, x.key)] = [act, now, act === 'snooze' ? until : 0, by, x.page, x.brand || '', String(x.label || '').slice(0, 140), x.rows || ''].concat(why ? [why] : []);
   });
   // (one action of Today is put away once per brand: still one thing to the person)
-  const p = mkSave(patch), names = [...new Set(list.map(x => String(x.say || x.label || '')))], what = names.length === 1 ? `“${names[0].slice(0, 60)}”` : `${names.length} suggestions`;
-  mkToast(act === 'snooze' ? `${what} postponed until ${mkDay(now + MK_DAYS * 86400000)}.` : `${names.length === 1 ? 'Suggestion ' : ''}${what} removed.`, Object.keys(patch));
+  const p = mkSave(patch), [what, one] = mkWhat(list);
+  mkToast(act === 'snooze' ? `${what} postponed until ${mkDay(until)}.` : `${one ? 'Suggestion ' : ''}${what} removed.`, Object.keys(patch));
   return p;
+}
+// What is put away, in words: [“its name” or "5 suggestions", is it one?].
+function mkWhat(list) {
+  const names = [...new Set(list.map(x => String(x.say || x.label || '')))];
+  return names.length === 1 ? [`“${names[0].slice(0, 60)}”`, true] : [`${names.length} suggestions`, false];
 }
 function mkUndo(ids) {
   const now = Date.now(), patch = {};
@@ -156,9 +170,90 @@ function mkToast(text, ids) {
  * at: the attributes that tell the page's own click handler what was pressed (act → text). In a table's narrow cell only the two
  * pictures show (styles.css, .pkg .mk-btn), the words on hover and to a screen reader (its name: aria-label, then the hover text). */
 const MK_IC = { snooze: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2.5 5.5M19 3l2.5 2.5"/>', dismiss: '<path d="m6 6 12 12M18 6 6 18"/>' };
-const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Postpone', ` for ${MK_DAYS} days`, `Postpone: the suggestion leaves its list for ${MK_DAYS} days`],
-  ['dismiss', 'Remove', '', 'Remove: only the suggestion leaves its list, nothing is deleted at Amazon. Undo it under “postponed or removed”']]
-  .map(([k, t, more, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}" aria-label="${t} this suggestion${more}"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
+const mkBtnsHtml = at => `<div class="mk-btns">${[['snooze', 'Postpone', 'Postpone: the suggestion leaves its list until the day you pick'],
+  ['dismiss', 'Remove', 'Remove: only the suggestion leaves its list, nothing is deleted at Amazon. Undo it under “postponed or removed”']]
+  .map(([k, t, tip]) => `<button type="button" class="mk-btn" ${at(k)} title="${tip}" aria-label="${t} this suggestion"><svg viewBox="0 0 24 24" aria-hidden="true">${MK_IC[k]}</svg><span>${t}</span></button>`).join('')}</div>`;
+
+/* ---------- the small window that asks: until which day, and why ----------
+ * MK.ask: { act, list, from: the button pressed, go: run once it is put away, note: what Remove means on that page, day: 'YYYY-MM-DD' of this computer, why }. */
+const mkIso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const mkIn = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+// The start of a day as it was typed or picked, in ms; 0: not a day from tomorrow to MK_FAR days on.
+function mkFrom(day) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(day || '')), t = m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : 0;
+  return t >= mkIn(1).getTime() && t <= mkIn(MK_FAR).getTime() ? t : 0;
+}
+function mkAsk(act, list, o) {
+  if (!list.length) return;
+  const el = mkAskEl();
+  MK.ask = Object.assign({ act, list, day: mkIso(mkIn(MK_DAYS)), why: '' }, o || {});
+  mkAskDraw();
+  el.classList.remove('hide');
+  setTimeout(() => { try { el.querySelector('[data-mkok]').focus(); } catch (e) { /* no focus in a test */ } }, 0);
+}
+function mkAskEl() {
+  let el = $('mkAsk');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'mkAsk';
+  el.className = 'modal sta-modal mk-ask hide';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'mkAskT');
+  ($('staModals') || document.body).appendChild(el);
+  el.addEventListener('click', e => {
+    const at = s => e.target.closest(s);
+    let b;
+    if (e.target === el || at('[data-mkno]')) mkAskClose();
+    else if (at('[data-mkok]')) mkAskOk();
+    else if ((b = at('[data-mkpick]'))) { MK.ask.day = b.dataset.mkpick; mkAskSync(); }
+    else if ((b = at('[data-mkwhy]'))) { MK.ask.why = MK.ask.why === b.dataset.mkwhy ? '' : b.dataset.mkwhy; mkAskSync(); }
+  });
+  el.addEventListener('input', e => {
+    const d = e.target.closest('[data-mkday]'), w = d ? null : e.target.closest('[data-mkreason]');
+    if (d) { MK.ask.day = d.value; mkAskSync(true); }
+    if (w) { MK.ask.why = w.value; mkAskSync(true); }
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('input')) { e.preventDefault(); mkAskOk(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.contains('hide')) mkAskClose(); });
+  return el;
+}
+const mkAskBtn = A => (A.act === 'dismiss' ? 'Remove' : mkFrom(A.day) ? 'Postpone until ' + mkDay(mkFrom(A.day)) : 'Postpone');
+function mkAskDraw() {
+  const A = MK.ask, sn = A.act === 'snooze', chip = (at, v, t, on) => `<button type="button" class="mk-pick" ${at}="${staEsc(v)}" aria-pressed="${on}">${staEsc(t)}</button>`;
+  $('mkAsk').innerHTML = `<div class="modalbox"><div class="sta-mh"><div><b id="mkAskT">${sn ? 'Postpone' : 'Remove'} ${staEsc(mkWhat(A.list)[0])}</b>`
+    + `<small>${sn ? 'It leaves the list, and comes back by itself on the day you pick.' : staEsc(A.note || 'Only the suggestion leaves its list. Nothing is deleted at Amazon.')}</small></div>`
+    + '<button type="button" class="sta-x" data-mkno="1" title="Close" aria-label="Close">✕</button></div><div class="sta-mb">'
+    + (!sn ? '' : `<div class="mk-q" role="group" aria-label="Until when"><b>Until when</b><div class="mk-picks">${MK_PICKS.map(([n, t]) => chip('data-mkpick', mkIso(mkIn(n)), t, A.day === mkIso(mkIn(n)))).join('')}</div>`
+      + `<label class="mk-day">or on <input type="date" data-mkday="1" value="${staEsc(A.day)}" min="${mkIso(mkIn(1))}" max="${mkIso(mkIn(MK_FAR))}"></label></div>`)
+    + `<div class="mk-q" role="group" aria-label="Why"><b>Why <span>(can stay empty)</span></b><div class="mk-picks">${MK_WHY[A.act].map(t => chip('data-mkwhy', t, t, A.why === t)).join('')}</div>`
+    + `<input type="text" data-mkreason="1" maxlength="${MK_WHY_LEN}" value="${staEsc(A.why)}" placeholder="Or a few words of your own" aria-label="Why, in a few words"></div></div>`
+    + `<div class="sta-mf"><small>Everybody on the team sees it, and can bring it back.</small><div class="btns"><button type="button" class="ghost" data-mkno="1">Cancel</button><button type="button" data-mkok="1">${mkAskBtn(A)}</button></div></div></div>`;
+}
+// The window as it is after a press: what is picked, and the words on the button. typed: leave the field that is being typed in alone.
+function mkAskSync(typed) {
+  const A = MK.ask, el = $('mkAsk');
+  if (!A || !el.querySelectorAll) return;
+  el.querySelectorAll('[data-mkpick]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mkpick === A.day)));
+  el.querySelectorAll('[data-mkwhy]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mkwhy === A.why)));
+  const d = el.querySelector('[data-mkday]'), w = el.querySelector('[data-mkreason]'), ok = el.querySelector('[data-mkok]');
+  if (d && !typed) d.value = A.day;
+  if (w && !typed) w.value = A.why;
+  if (ok) { ok.textContent = mkAskBtn(A); ok.disabled = A.act === 'snooze' && !mkFrom(A.day); }
+}
+function mkAskOk() {
+  const A = MK.ask, until = A && A.act === 'snooze' ? mkFrom(A.day) : 0;
+  if (!A || (A.act === 'snooze' && !until)) return;
+  mkAskClose(true);
+  if (A.go) A.go();
+  mkPut(A.act, A.list, { until, why: A.why });
+}
+function mkAskClose(done) {
+  const A = MK.ask;
+  MK.ask = null;
+  $('mkAsk').classList.add('hide');
+  try { if (!done && A && A.from && A.from.isConnected) A.from.focus(); } catch (e) { /* drawn anew */ }
+}
 
 /* ---------- "n postponed or removed · Show": the list, each with its Undo ---------- */
 const mkShowBtn = (page, n) => `<span class="mk-hid">${staInt(n)} postponed or removed <button type="button" class="sta-linkbtn" data-mkshow="${page}">Show</button></span>`;
@@ -189,10 +284,10 @@ function mkDraw() {
   el.innerHTML = '<div class="modalbox"><div class="sta-mh"><div><b id="mkDlgT">Postponed and removed</b>'
     + `<small>${MK_PAGE[el.dataset.page] || ''} · everybody sees the same list${MK.where === 'local' ? ' · kept in this browser only for now' : ''}</small></div>`
     + '<button type="button" class="sta-x" data-mkx="1" title="Close" aria-label="Close">✕</button></div>'
-    + `<div class="sta-mb">${list.length ? `<ul class="mk-list">${shown.map(({ id, x }) => `<li><div><b>${staEsc(x[6] || 'Suggestion')}</b><small>${staEsc((x[5] ? staBrandName(x[5]) + ' · ' : '') + mkTxt(x))}</small></div>`
+    + `<div class="sta-mb">${list.length ? `<ul class="mk-list">${shown.map(({ id, x }) => `<li><div><b>${staEsc(x[6] || 'Suggestion')}</b><small>${staEsc((x[5] ? staBrandName(x[5]) + ' · ' : '') + mkTxtWhy(x))}</small></div>`
       + `<button type="button" class="ghost sm" data-mkundo="${staEsc(id)}">Undo</button></li>`).join('')}</ul>${list.length > shown.length ? `<p class="sta-dash">${staInt(list.length - shown.length)} more, older.</p>` : ''}`
       : '<p class="muted">Nothing is postponed or removed.</p>'}</div>`
-    + `<div class="sta-mf"><small>Postponed ones come back by themselves after ${MK_DAYS} days. Nothing was deleted at Amazon.</small><div class="btns">${list.length > 1 ? '<button type="button" class="ghost" data-mkundo="all">Undo all</button>' : ''}<button type="button" class="ghost" data-mkx="1">Close</button></div></div></div>`;
+    + `<div class="sta-mf"><small>Postponed ones come back by themselves on their day. Nothing was deleted at Amazon.</small><div class="btns">${list.length > 1 ? '<button type="button" class="ghost" data-mkundo="all">Undo all</button>' : ''}<button type="button" class="ghost" data-mkx="1">Close</button></div></div></div>`;
 }
 function mkOpen(page, from) {
   const el = mkDlgEl();
