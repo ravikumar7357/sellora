@@ -841,9 +841,9 @@ function ngLinkClick(e) {
   return true;
 }
 
-// Lists & settings, on the brand given (a pattern's, or the one picked here), on its target ACoS field.
+// The Targets box (ads/targets-box.js), on the target ACoS of the brand given (a pattern's, or the one picked here).
 function ngSetTarget(brand) {
-  staSetOpen(brand === 'SP' || brand === 'CPC' ? brand : $('ngBrand').value, 'tgt');
+  tgbOpen(brand === 'SP' || brand === 'CPC' ? brand : $('ngBrand').value);
 }
 
 /* ---------- export ---------- */

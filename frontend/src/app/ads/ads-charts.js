@@ -30,8 +30,9 @@ const ADSX = (() => {
   // allows. No unit cost is read here (24 Dec 2026): "left after ads" and the products' own break-even, which only a cost can give, are gone.
   // A figure over the brands in view from one day to another: their ranges, weighted by the ad sales of those days.
   const bandIn = (from, to) => atgBand(brandsInView(), b => trendSum([b], from, to).adSales);
-  // TACoS at or under this is the account's goal: the dashed line on the ACoS & TACoS chart and the TACOS box's red line.
-  const TACOS_T = 20;
+  // The TACoS goal of the brands in view over some days: each brand's own target TACoS, weighted by their sales (ttgDays, ads/ads-numbers.js); 20% until
+  // one is typed in. The TACoS box is red above it, and the ACoS & TACoS chart marks it.
+  const goalIn = (from, to) => ttgDays(brandsInView(), from, to);
   // A chart narrower than this is hidden or still being laid out (a side panel opening, the window resizing): it waits for
   // the ResizeObserver rather than drawing with a negative plot width.
   const MIN_W = 160;
@@ -96,7 +97,7 @@ const ADSX = (() => {
     { k: 'sales', n: 'All sales', c: 'sales', up: true, tip: 'Ordered Product Sales from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, come from the Orders workbooks.' },
     { k: 'organicPct', n: 'Organic share', c: 'org', up: true, tip: 'The sales NOT credited to ads ÷ all the sales of the same days. Higher is better.' },
     { k: 'acos', n: 'ACoS', c: 'acos', up: false, tip: 'Ad spend ÷ ad sales, against the target ACoS in Lists & settings.' },
-    { k: 'tacos', n: 'TACoS', c: 'tacos', up: false, bad: TACOS_T, tip: `Ad spend ÷ ALL the sales of the same days. ${TACOS_T}% or under is the goal.` },
+    { k: 'tacos', n: 'TACoS', c: 'tacos', up: false, tip: 'Ad spend ÷ ALL the sales of the same days.' },      // its goal: goalTip
     { k: 'roas', n: 'ROAS', c: 'roas', up: true, more: 1, tip: 'Ad sales ÷ ad spend: what one dollar of ads brings back.' },
     { k: 'orders', n: 'Order items', c: 'orders', up: true, more: 1, tip: 'Total Order Items from Seller Central\'s Business Reports, over all the periods in view. The newest day or two, which Amazon has not published yet, count this app\'s own orders instead.' },
     { k: 'sessions', n: 'Sessions', c: 'sessions', up: true, more: 1, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
@@ -108,6 +109,8 @@ const ADSX = (() => {
   // then: a red or green there would judge a figure that is not there yet. The rule is adsFinalTxt's (ads/ads-dates.js). No sum changes.
   // TACoS, ad spend and all sales need no ad sales, so nothing is said about them.
   const LATE = { adSales: '', acos: 'too high: it comes down', organicPct: 'too high: it comes down', roas: 'too low: it goes up' };
+  // The TACoS box's tip ends in its goal, and says whose it is once a target TACoS is typed in.
+  const goalTip = g => ` ${g.top}% or under is the goal${g.set ? `: the target TACoS${g.mixed ? ' of both brands, weighted by their sales' : ''} (${ttgEach(brandsInView())})` : ''}.`;
   // Are the boxes under More open? Kept for the visit.
   let MORE = false;
   // A box's name as people read it: ACoS and TACoS so spelled (UI review, 21 Dec 2026); the rows' own names (placement.js
@@ -367,7 +370,8 @@ const ADSX = (() => {
         ? `<span class="adx-chip adx-chip-soft" title="${adds} still reads ${LATE[b.k]} as they arrive">not final</span>`
         : `<span class="adx-chip" title="${adds} still grows (and ACoS still falls)">still coming in</span>`}</div>`;
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
-      const hot = v != null && (band ? atgIs(v, band) === 'high' : !!b.bad && v > b.bad);
+      const goal = b.k === 'tacos' ? goalIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null, tip = b.tip + (goal ? goalTip(goal) : '');
+      const hot = v != null && (band ? atgIs(v, band) === 'high' : !!goal && ttgHigh(v, goal));
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
       const line = pts.map(k => [k, r.get(agg[k])]).filter(x => x[1] != null);
       // (looked for from the newest day back, so a year of days asks about the last week of them only)
@@ -377,7 +381,7 @@ const ADSX = (() => {
       const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(line.map(x => x[1]), soft);
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
-        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(b.tip)}">i</span></div>`
+        + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(tip)}">i</span></div>`
         + `<div class="adx-v"><b${grey ? ' class="adx-late"' : hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
         + `<div class="adx-note${pill && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(note)}">${cap}</div>${soon}${foot}</div>`;
     };
@@ -759,15 +763,16 @@ const ADSX = (() => {
 
   // The good range over a chart's periods.
   const bandOfChart = keys => (keys.length ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : bandIn('', ''));
+  const goalOfChart = keys => (keys.length ? goalIn(keys[0], tKeyEnd(keys[keys.length - 1])) : goalIn('', ''));
   // The two line charts' cards, then each one's plot.
   function drawCharts() {
     if (adsLeft('trends')) return;
     chFollow();
     const el = $('tCharts');
-    const pctBand = atgReady() ? bandOfChart(seriesOf(CH.pct).keys) : null;
+    const pctKeys = seriesOf(CH.pct).keys, pctBand = atgReady() ? bandOfChart(pctKeys) : null;
     const pctKey = legendBtn('pct', 'acos', 'ACoS') + legendBtn('pct', 'tacos', 'TACoS')
       + (pctBand ? `<span><i class="ck-band-key ck-band-good"></i>Good ACoS ${atgTxt(pctBand)}</span>` : '')
-      + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${TACOS_T}%</span>`;
+      + `<span><i class="ck-band-key ck-band-tacos"></i>TACoS goal under ${goalOfChart(pctKeys).top}%</span>`;
     el.innerHTML = `<div class="card adx-chart">${chartHead('money', 'Spend &amp; ad sales', legendBtn('money', 'spend', 'Ad spend') + legendBtn('money', 'adsales', 'Ad sales'))}`
       + `<div class="adx-plot" id="${PLOT.money}"></div></div>`
       + `<div class="card adx-chart">${chartHead('pct', 'ACoS &amp; TACoS', pctKey)}<div class="adx-plot" id="${PLOT.pct}"></div></div>`;
@@ -820,7 +825,7 @@ const ADSX = (() => {
       return;
     }
     if (sub) sub.textContent = `${many} · ${whole}`;
-    const band = atgReady() ? bandOfChart(a.keys) : null;
+    const band = atgReady() ? bandOfChart(a.keys) : null, goal = goalOfChart(a.keys).top;
     lineChart(el, keys, on([
       { c: 'acos', t: 'ACoS', v: vals('acos') },
       { c: 'tacos', t: 'TACoS', v: vals('tacos') }]),
@@ -828,7 +833,7 @@ const ADSX = (() => {
     // dashed lines there were before (over the range, under it, the TACoS goal). A gap still breaks a line.
     Object.assign(opt, {
       bands: (band ? [{ lo: band.low, hi: band.high, t: `Good ${atgTxt(band)}`, cls: 'ck-band-good' }] : []).concat([
-        { lo: 0, hi: TACOS_T, t: `TACoS goal under ${TACOS_T}%`, cls: 'ck-band-tacos' }]),
+        { lo: 0, hi: goal, t: `TACoS goal under ${goal}%`, cls: 'ck-band-tacos' }]),
       label: `ACoS and TACoS per ${st.g}, ${first} to ${last}` }));
   }
 
@@ -1360,8 +1365,8 @@ const ADSX = (() => {
       startLoad();
       drawCamp();
     } catch (e) { fail('tCamp', e); }
-    // --- the boxes, and the target their ACoS is held against ---
-    atgPaint('tTgt', brandsInView());
+    // --- the boxes, and the targets their ACoS and TACoS are held against ---
+    atgPaint('tTgt', brandsInView(), { tacos: true });
     paintBoxes(a);
     // --- Recommendation (ads/ads-health.js): ACoS and stock suggestions on the same 30 days, ranked ---
     try { ADSH.draw(); } catch (e) { fail('tHealth', e); }
@@ -1432,7 +1437,7 @@ const ADSX = (() => {
   function targets() {
     if (!LAST || (typeof T_WAIT !== 'undefined' && T_WAIT)) return;      // under the loading screen: drawn with the figures
     CAMP.sig = '';
-    atgPaint('tTgt', brandsInView());
+    atgPaint('tTgt', brandsInView(), { tacos: true });
     try { drawCamp(); } catch (e) { fail('tCamp', e); }
     paintBoxes(LAST);
     try { ADSH.draw(); } catch (e) { fail('tHealth', e); }

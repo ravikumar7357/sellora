@@ -1506,7 +1506,16 @@ let PX_REVMAX = 0;
 const pxRevBar = o => (o.has && adsKit(() => adsSaleBar(o.rev, o.op == null ? null : o.rev * (1 - o.op / 100), o.spend, PX_REVMAX))) || '';
 const pxSbar = v => (v == null ? '<span class="px-dim">—</span>'
   : `<span class="px-obar px-shbar"><span>${pxPct(v)}</span><i style="--p:${PX_SHMAX ? Math.min(100, v / PX_SHMAX * 100).toFixed(0) : 0}%"></i></span>`);
-const pxTacC = v => (v == null ? 'px-dim' : v >= 30 ? 'px-neg' : v <= 15 ? 'px-pos' : '');
+// The TACoS colour class: by its brand's target TACoS (ttgOf, ads/ads-numbers.js), green up to it, red above it; none typed in: green at 15% or less, red
+// at 30% or more, as before. pxTacSay: the same in words, for the brands in view.
+function pxTacC(v, b) {
+  const g = ttgOf(b);
+  return v == null ? 'px-dim' : g.set ? (ttgHigh(v, g) ? 'px-neg' : 'px-pos') : v >= 30 ? 'px-neg' : v <= 15 ? 'px-pos' : '';
+}
+function pxTacSay() {
+  const on = pxBrands().filter(b => ttgOf(b).set), off = pxBrands().filter(b => !ttgOf(b).set), old = 'green at 15% or less, red at 30% or more';
+  return !on.length ? `TACoS ${old}` : `TACoS green up to the brand’s target TACoS (${pxEsc(ttgEach(on))}), red above it${off.length ? `; ${pxEsc(off.map(adsBrandName).join(' and '))}, with none typed in: ${old}` : ''}`;
+}
 
 // A product's ASIN as a link to its Amazon page (the page kit's; plain text where the kit is not loaded), then its SKU when given.
 function pxAsinTxt(a, sku) {
@@ -1574,7 +1583,7 @@ function pxRangeCells(o, tot, e) {
     os: `<td>${pxMoney(o.os)}</td>`,
     op: `<td>${tot ? pct(o.op) : pxObar(o.op)}</td>`,
     acos: `<td>${tot ? pxPct(o.acos) : pxAcos(o.acos, o.brand)}</td>`,
-    tacos: `<td class="${tot ? '' : pxTacC(o.tacos)}">${pxPct(o.tacos)}</td>`,
+    tacos: `<td class="${tot ? '' : pxTacC(o.tacos, o.brand)}">${pxPct(o.tacos)}</td>`,
     // the change columns: a pill coloured good or bad, against the same number of days just before; "—" when nothing to compare
     vp: `<td class="px-chg${tot ? '' : o.vp == null ? ' px-dim' : ' px-vp'}">${o.vp == null ? '—' : pkMove(o.vp, { good: 'up', cls: PX_DL })}${why}</td>`,
     vpO: `<td class="px-chg">${pxChgPill(o, 'vpO')}</td>`, vpSp: `<td class="px-chg">${pxChgPill(o, 'vpSp')}</td>`,
@@ -2192,7 +2201,7 @@ function pxTableInfo(ctx, tot) {
     + `<p>A parent is an Amazon family (a parent with sizes), from Amazon's catalogue. Stand-alone listings have their own rows, tagged; inactive or deleted listings are gathered in one row per brand. Both are in the totals and neither is in the count.${out ? ` Now: ${out}.` : ''}</p>`
     + (pxAdEndView() && cmpI2(ctx) ? `<p>The ad report runs a day behind sales: it reaches <b>${pxEsc(pxDM(pxAdEndView()))}</b>. Ad figures stop there, and organic and TACoS are worked out on sales up to that day only.</p>` : '')
     + '<p>The bar under Sales: the dark part is sales through Sponsored Products ads, the light part sales without them, and the mark on it is the ad spend. The longest bar is the biggest seller in the table.</p>'
-    + '<p>Colours: ACoS and ROAS green up to the brand’s target ACoS, red above it; TACoS green at 15% or less, red at 30% or more. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
+    + '<p>Colours: ACoS and ROAS green up to the brand’s target ACoS, red above it; ' + pxTacSay() + '. The bar beside Organic share fills with the organic part of sales. Sessions and Unit session % exist only for whole Sunday–Saturday weeks.</p>'
     + '<p>Nothing scrolls sideways: when a window has no room for every column picked, the arrows over the table (‹ ›) show the others. The downloads always hold every column.</p>'
     + `<p>Click a column's title to sort by it (again to reverse); hover it for the sum behind it. Click <b>sizes ▸</b> to open a parent's sizes, and a product's name for <b>Why did it move?</b> right under its row.</p>`;
 }
@@ -2229,6 +2238,8 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
     + `<span class="px-st-big"><b>${big}</b>${dl}</span><em class="px-dim">${sub}</em>${spark}</div>`;
   const band = atgBand(pxBrands(), b => ctx.found.reduce((t, e) => t + (e.brand === b ? e.st.adSales || 0 : 0), 0));
   const all = pxOrgAll(tot), live = ctx.span.hi >= pxToday(), pu = pxOrderPair(tot, live);
+  // the target TACoS of the brands in view, weighted by their sales of these dates: said and coloured once one is typed in
+  const goal = ttgBand(pxBrands(), b => ctx.found.reduce((t, e) => t + (e.brand === b ? e.st.revA || 0 : 0), 0));
   return `<div class="px-card px-clip px-boxes">${pxWhen(ctx, tot, pp)}<div class="px-strip px-strip6">`
     + box('All sales', tot.has ? pxMoney(tot.rev) : '—', prv && prv.has ? `was ${pxMoney(prv.rev)}` : live ? (tot.has ? 'so far today' : 'no orders in yet') : 'every order, with and without ads',
       pxDelta(tot.has ? tot.rev : null, P('rev'), '', 'up'), pxSpark(line(x => x.rev), 'px-sp-brand'),
@@ -2247,10 +2258,10 @@ function pxBoxes(ctx, tot, prv, pp, ser) {
     + box('ACoS', pxPct(tot.acos), 'ad spend ÷ ad sales',
       pxDelta(tot.acos, P('acos'), 'pt', 'down'), adsKit(() => adsRange(tot.acos, { band, box: true })) || pxSpark(line(x => x.acos), 'px-sp-act'),
       `<p>Ad spend ÷ ad sales of Sponsored Products, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${pxMoney(tot.adSales)}. Lower is better. The line marks the good range, ${atgTxt(band)}. In the table, a product is green up to its brand’s target and red above it.</p>`, true)
-    + box('TACoS', pxPct(tot.tacos), 'ad spend ÷ all sales',
+    + box('TACoS', goal.set && ttgHigh(tot.tacos, goal) ? `<span class="px-neg">${pxPct(tot.tacos)}</span>` : pxPct(tot.tacos), goal.set ? `target: ${goal.top}% or under` : 'ad spend ÷ all sales',
       pxDelta(tot.tacos, P('tacos'), 'pt', 'down'), pxSpark(line(x => x.tacos), 'px-sp-act'),
-      `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${adTo}`, true)
-    + `</div><p class="atg-line">${atgLine(pxBrands(), { be: false })}</p></div>`;
+      `<p>Sponsored Products spend ÷ ALL sales, ${forTxt}: ${pxMoney(tot.spend)} ÷ ${tot.has ? pxMoney(tot.revA != null ? tot.revA : tot.rev) : '—'}. Lower is better.</p>${goal.set ? `<p>The target TACoS${goal.mixed ? ' of both brands, weighted by their sales of these dates' : ''}: ${pxEsc(ttgEach(pxBrands()))}.</p>` : ''}${adTo}`, true)
+    + `</div><p class="atg-line">${atgLine(pxBrands(), { be: false, tacos: true })}</p></div>`;
 }
 // The note of the date row and the custom dates.
 function pxDatesNote(ctx) {
@@ -2454,7 +2465,7 @@ function pxDrOpen(fid, idx) {
   const W = pkWinBlocks(pkAgPack(b) ? rows : null, pkAgSpan(b), { src: DAY, what: `${R.dTxt} · ${all ? 'these products' : 'this product'}`, from: R.plan.lo, to: upTo(o, R.plan.hi), m: o.spend == null && o.cl == null ? null : figs(o), why: 'No ad report for these dates', na });
   const numbers = pkNumbersHtml(W.win,
     { label: `Last 7 days, ${pxFmtRange(p7.lo, upTo(o7, p7.hi))} · ${DAY}`, m: o7.spend == null ? null : figs(o7), why: 'No ad report for these days yet', na },
-    Object.assign([['Total sales', pkMoney(o.rev)], ['Units (ads + organic)', pkUnits(o.u)], ['TACoS', o.spend != null && o.rev > 0 ? pkPct(o.spend / o.rev * 100) : o.spend > 0 ? 'no sales' : pkNa('No ad spend read')]],
+    Object.assign([['Total sales', pkMoney(o.rev)], ['Units (ads + organic)', pkUnits(o.u)], ['TACoS', o.spend != null && o.rev > 0 ? pkPct(o.spend / o.rev * 100) + (ttgOf(b).set ? ` · target ${ttgOf(b).top}%` : '') : o.spend > 0 ? 'no sales' : pkNa('No ad spend read')]],
       { label: `${R.dTxt} · ads + organic · PPC & Organic's daily figures` }), W.note);
   const product = (list.length > 1 ? list.slice(0, 8).map(e => pkProduct(e.key, e.sku || '', String(e.title || '').replace(/^~\s*/, ''), '', { small: true })).join('') : '')
     + pkFigTiles([['FBA stock', st.known ? pkUnits(st.qty) : pkNa('Not in Listing Health\'s snapshot')], ['Units a day, 30 days', pkHas(st.u30) ? (st.u30 / 30).toFixed(1) : PK_NA],

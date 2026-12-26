@@ -50,7 +50,7 @@
  *   is judged against no target: no Winner, no "under target", Campaign × Product says "no target", and Plan my moves
  *   neither sends nor writes a target or break-even that is not set (r.tgtSet: the 100% loss line is not a target).
  *   THE NO-TARGET WARNING (staTgtWarn): per brand, at the top of the page (not inside the notes), one piece shared with
- *   N-Gram and Placement; "Set a target ACoS" opens Lists & settings on that brand, on its target field (staSetOpen).
+ *   N-Gram and Placement; "Set a target ACoS" opens the Targets box on that brand (tgbOpen, ads/targets-box.js).
  *   COUNTS IN ONE UNIT: "search terms" (one term per brand), "term rows" (a term × its ad group), "patterns" (N-Gram).
  *   Burning money's box, its next-step chips (with their $) and Plan my moves' first line are one sum (staBurnSum) over the
  *   same rows, window and filters; each plan move counts only its rows ready now, and says so.
@@ -466,13 +466,13 @@ function staSetMerge(cur, was, now) {
     const gone = new Set(a.filter(x => !z.includes(x))), there = (cur[k] || []).filter(x => !gone.has(x));
     out[k] = there.concat(z.filter(x => !a.includes(x) && !there.includes(x)));
   });
-  ['fallbackTgt', 'fallbackBe'].forEach(k => { if (!same(was[k], now[k])) out[k] = now[k]; });
+  ['fallbackTgt', 'fallbackBe', 'fallbackTacos'].forEach(k => { if (!same(was[k], now[k])) out[k] = now[k]; });      // (the last: only the Targets box holds it, ads/targets-box.js)
   const wi = was.ig || {}, ni = now.ig || {}, ch = Object.keys(ni).filter(k => !same(wi[k], ni[k]));
   if (ch.length) out.ig = Object.assign({}, cur.ig || {}, Object.fromEntries(ch.map(k => [k, ni[k]])));
   return out;
 }
 async function staSetSaveOver(b, was, now) {
-  if (STS.where !== 'fs') { await staSetSave(b, now); return; }
+  if (STS.where !== 'fs') { await staSetSave(b, Object.assign({}, staSet(b).fallbackTacos > 0 ? { fallbackTacos: staSet(b).fallbackTacos } : {}, now)); return; }      // (Lists & settings does not hold the target TACoS)
   const ref = doc(db, 'adsSettings', b), mine = staMyBrands().includes(b);
   let clean = null, bad = false, shut = false;
   await runTransaction(db, async tx => {
@@ -2862,8 +2862,8 @@ function staSummary(L) {
 }
 
 /* THE NO-TARGET WARNING, one piece for Search Term Analysis, N-Gram and Placement: per brand with no
- * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening Lists &
- * settings on that brand, scrolled to its target field and focused (staSetOpen). what: the page's own words for what stays
+ * target ACoS, a banner at the top of the page (never inside the notes), each with "Set a target ACoS" opening the
+ * Targets box on that brand, on its target ACoS (tgbOpen, ads/targets-box.js). what: the page's own words for what stays
  * off without it (they follow "Until one is set in Lists & settings, "). */
 // unjudged (Search Term Analysis): brand → how many term rows it leaves unjudged ("1,234 term rows not judged: no target"),
 // counted over the whole window (staNoTgtCount); left out on the pages that do not count them.
@@ -5523,8 +5523,10 @@ function staSetShut() {
 }
 // Tab and Shift+Tab stay inside the open window (24 Dec 2026: they walked out of it, into the page underneath).
 function staSetTab(e) {
-  const box = $('stSet');
-  if (e.key !== 'Tab' || box.classList.contains('hide')) return;
+  if (!$('stSet').classList.contains('hide')) staTabIn($('stSet'), e);
+}
+function staTabIn(box, e) {
+  if (e.key !== 'Tab') return;
   const f = [...box.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(x => x.getClientRects().length);
   if (!f.length) return;
   const first = f[0], last = f[f.length - 1], at = document.activeElement;
@@ -5552,12 +5554,12 @@ function staSetForm() {
     fallbackTgt: tgt > 0 ? tgt : null, fallbackBe: be > 0 ? be : null,
     ig: typeof igSetRead === 'function' ? igSetRead(staSet(STS_B)) : (staSet(STS_B).ig || null) };     // Inventory Guard's thresholds from their fields
 }
-// Any "Set a target ACoS" button on any page (data-settgt="SP" / "CPC", or "1" for the brand picked).
+// Any "Change" or "Set a target ACoS" button on any page (data-settgt="SP" / "CPC", or "1" for the brand picked): the Targets box (ads/targets-box.js).
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-settgt]');
   if (!b) return;
   e.preventDefault();
-  staSetOpen(b.dataset.settgt, 'tgt');
+  tgbOpen(b.dataset.settgt);
 });
 // The target ACoS choices (UI review, 21 Dec 2026: a typed-in number was hard to get right, so a pick of 14 / 16 / 18 / 20 %).
 // Blank stays the first choice (from break-even); a target saved earlier that is not one of them stays offered, so a save
@@ -5618,6 +5620,13 @@ function staSetBeSay() {
   el.innerHTML = off ? `<span class="atg-nobe">Break-even not set.</span> ${atgR(tgt + STA_BE_GAP)}% is used until it is typed in: the target + ${STA_BE_GAP} points.` : '';
   el.classList.toggle('hide', !off);
 }
+// Lists or targets were saved: every page goes by them now. (atgRedraw: the pages of Advertising that renderSt does not draw)
+function staSetSaved() {
+  STS.stamp = (STS.stamp || 0) + 1;
+  STM = null;
+  renderSt();
+  atgRedraw();
+}
 // Save: the brand on view (as before, also with nothing changed in it), then the other one when something was changed for it. A break-even that is
 // not above its target stops everything before the first save, on the brand it is in. A save that fails: said, with what was saved before it.
 async function staSetOk() {
@@ -5631,7 +5640,7 @@ async function staSetOk() {
     $('stSetBe').focus();
     return;
   }
-  const done = [], after = () => { STS.stamp = (STS.stamp || 0) + 1; STM = null; renderSt(); atgRedraw(); };     // atgRedraw: the pages of Advertising that renderSt does not draw
+  const done = [];
   STS_BUSY = true;
   try {
     for (const x of todo) {
@@ -5641,7 +5650,7 @@ async function staSetOk() {
         if (x.b !== STS_B) STS_B = x.b;
         if (e.shut) delete STS_DRAFT[x.b];
         if (done.length || e.shut) staSetDraw();
-        if (done.length) after();
+        if (done.length) staSetSaved();
         $('stSetNote').innerHTML = `<span class="sta-bad">${staEsc(e.said || saveErrWords(e))} ${done.length ? `${staEsc(done.map(staBrandName).join(' and '))}'s lists are saved, ${staEsc(staBrandName(x.b))}'s are not.` : 'Nothing changed.'}</span>`;
         return;
       }
@@ -5650,7 +5659,7 @@ async function staSetOk() {
     }
   } finally { STS_BUSY = false; }
   $('stSet').classList.add('hide');
-  after();
+  staSetSaved();
   stFoot(`<span>Lists for ${done.map(staBrandName).join(' and ')} saved${STS.where === 'local' ? ' in this browser' : ''}.</span>`);
   staSetShut();
 }
@@ -5716,8 +5725,8 @@ try {
   const z = Number(localStorage.getItem('stSize'));
   if ([25, 50, 100, 250].includes(z)) { ST_SIZE = z; $('stSize').value = String(z); }
 } catch (e) { /* no storage */ }
-// Campaign × Product's target: where it comes from, and Lists & settings on the brand picked (never a typed-in target).
-$('stCpTarget').addEventListener('click', () => staSetOpen($('stBrand').value, 'tgt'));
+// Campaign × Product's target: where it comes from, and the Targets box on the brand picked (never a target typed in on the page).
+$('stCpTarget').addEventListener('click', () => tgbOpen($('stBrand').value));
 ['stFilter', 'stMinSpend'].forEach(id => $(id).addEventListener('input', () => {
   clearTimeout(ST_FT);
   ST_PG = 0;
@@ -5748,7 +5757,7 @@ staBarWire({ pg: 'st', win: 'stWin', pf: 'stPf', chips: 'stChips', note: 'stWinN
   else return false;
   return true;
 } });
-// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, with staSetOpen.)
+// ("Set a target ACoS" buttons anywhere: the one data-settgt handler, with staSetBack.)
 $('stMsg').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });
 // "Try again" after a load that failed every try.
 $('stTable').addEventListener('click', e => { if (e.target.closest('[data-staretry]')) ensureSt(); });

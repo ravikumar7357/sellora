@@ -97,6 +97,7 @@ ads/completed-deals.js
 ads/hda.js
 ads/account-trends.js
 ads/search-terms.js
+ads/targets-box.js
 ads/launch-file.js
 ads/ngram.js
 ads/small-terms.js

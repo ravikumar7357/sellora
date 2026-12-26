@@ -975,6 +975,7 @@ function renderTrends() {
   const kpi = (label, val, colour) =>
     `<div class="metric"><div class="v" style="font-size:15px${colour ? ';color:' + colour : ''}">${val}</div><div class="l">${label}</div></div>`;
   const tac = adAny && adTot[T_I.sales] ? adTot[T_I.spend] / adTot[T_I.sales] * 100 : null;
+  const tacHot = tac != null && ttgHigh(tac, ttgDays($('tBrand').value === 'ALL' ? tBrands() : [$('tBrand').value], keys[0], tKeyEnd(keys[keys.length - 1])));
   const aco = adAny && adTot[T_I.adSales] ? adTot[T_I.spend] / adTot[T_I.adSales] * 100 : null;
   const ctr = adAny && adTot[T_I.impr] ? adTot[T_I.clicks] / adTot[T_I.impr] * 100 : null;
   const money = v => (v == null ? '—' : '$' + Math.round(v).toLocaleString('en-US'));
@@ -1001,7 +1002,7 @@ function renderTrends() {
     <div class="metrics">
       ${kpi('Sales', money(total[T_I.sales]))}
       ${kpi(adLbl('Ad Spend'), money(adAny ? adTot[T_I.spend] : null))}
-      ${kpi(adLbl('TACOS'), tac == null ? '—' : tac.toFixed(1) + '%', tac != null && tac > 20 ? 'var(--bad-ink)' : '')}
+      ${kpi(adLbl('TACOS'), tac == null ? '—' : tac.toFixed(1) + '%', tacHot ? 'var(--bad-ink)' : '')}
       ${kpi(adLbl('Ad Sales'), money(adAny ? adTot[T_I.adSales] : null))}
       ${kpi(adLbl('ACOS'), aco == null ? '—' : aco.toFixed(1) + '%', aco != null && aco > 60 ? 'var(--bad-ink)' : '')}
       ${kpi(adLbl('Organic %'), adAny && adTot[T_I.sales] ? (Math.max(0, adTot[T_I.sales] - adTot[T_I.adSales]) / adTot[T_I.sales] * 100).toFixed(1) + '%' : '—')}
