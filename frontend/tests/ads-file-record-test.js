@@ -226,7 +226,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('somebody removed it meanwhile: theirs stands, no file, and why', W.docs.wait.status === 'removed' && W.J('FILES').length === 0 && msg === 'Not downloaded: someone made it removed meanwhile.', msg);
     // two that wait, and the second is taken back while the first is being saved
     Object.keys(W.docs).forEach(k => delete W.docs[k]);
-    W.run(`ST_RL.items = ['C1', 'C2'].map(c => Object.assign(pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }), { id: c })); FILES = []; __two = ['C1', 'C2'].map(c => pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }));`);
+    W.run(`['C1', 'C2'].forEach(c => { ST.pf.d.SP.end[c] = ''; }); ST_RL.items = ['C1', 'C2'].map(c => Object.assign(pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }), { id: c })); FILES = []; __two = ['C1', 'C2'].map(c => pkStateItem('SP', { cid: c, cn: c }, 'pause-cp', { reason: 'stock' }));`);
     W.J('ST_RL.items').forEach(x => { W.docs[x.id] = x; });
     W.refuse = () => { W.docs.C2.status = 'removed'; W.run(`ST_RL.items.find(x => x.id === 'C2').status = 'removed'`); return false; };
     const back = await W.run(`staFileNow(__two, 'stock')`);
