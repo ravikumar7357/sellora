@@ -608,7 +608,7 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
 |---|---|
 | a job the server runs by itself fails | New Sellora: the job ent failed |
 | it fails again at its next run | New Sellora: the job ent failed twice in a row |
-| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries; changes: a brand whose change history could not be read) | New Sellora: the job dec could not finish everything |
+| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries; changes: a brand whose change history could not be read; adids: a brand whose product ads could not be listed) | New Sellora: the job dec could not finish everything |
 | the nightly, AmazonMatch, ListingMatch or the ERP copy gives up (as before) | New Sellora: job failed: AmazonMatch |
 | Amazon answers "slow down" (429) more than 10 times in an hour | New Sellora: Amazon said "slow down" 11 times in an hour |
 
