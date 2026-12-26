@@ -9,7 +9,7 @@ import {
   formatDate, computeDigest, DigestAlgorithm, base64Encode, base64EncodeWebSafe, base64Decode, newBlob, ungzip,
 } from '../src/core/gas/utilities.ts';
 import { createSession } from '../src/core/gas/session.ts';
-import { urlFetch, retryOn429, HttpResponse } from '../src/core/gas/url-fetch.ts';
+import { urlFetch } from '../src/core/gas/url-fetch.ts';
 import { ScriptCache } from '../src/core/gas/script-cache.ts';
 import { MemoryPropertyStore, SupabasePropertyStore, getJson, setJson, propTrimmed } from '../src/core/gas/properties.ts';
 import { MemoryLeaseStore, SupabaseLeaseStore } from '../src/core/gas/lock.ts';
@@ -104,18 +104,6 @@ test('UrlFetchApp: payload as a form, Apps Script\'s error text, muteHttpExcepti
 
   const down = async () => { throw new TypeError('fetch failed'); };
   await assert.rejects(urlFetch('https://h.example/a', {}, down), { message: 'Address unavailable: https://h.example/a' });
-});
-
-test('retryOn429: 1.5 s, 3 s, 4.5 s, then the last answer whatever it is', async () => {
-  const run = async (codes: number[]) => {
-    const waits: number[] = [];
-    let n = 0;
-    const r = await retryOn429(async () => { n++; return new HttpResponse(codes.shift() ?? 200, Buffer.from(''), {}); }, 3, async ms => { waits.push(ms); });
-    return { code: r.getResponseCode(), n, waits };
-  };
-  assert.deepEqual(await run([429, 429, 200]), { code: 200, n: 3, waits: [1500, 3000] });
-  assert.deepEqual(await run([429, 429, 429, 429, 429]), { code: 429, n: 4, waits: [1500, 3000, 4500] });
-  assert.deepEqual(await run([400]), { code: 400, n: 1, waits: [] });
 });
 
 /* ---------------- CacheService ---------------- */

@@ -187,7 +187,7 @@ test('listing:review GET: errors — Amazon 404 / 500 as spRetry_ throws them (c
   same(await s.get('listing=review&brand=SP'), { ok: false, error: 'That is not an ASIN: "undefined"' });
   same(await s.get('listing=review&brand=SP&asin=12345'), { ok: false, error: 'That is not an ASIN: "12345"' });
   same(await s.get('listing=review&brand=SP&asin='), { ok: false, error: 'That is not an ASIN: ""' });
-  assert.equal(s.calls.length, 2, 'a bad ASIN never reaches Amazon');
+  assert.equal(s.calls.length, 5, 'the 404 once, the 500 four times; a bad ASIN never reaches Amazon');
   await s.app.close();
   const nocreds = await server(() => undefined, { env: { CPC_CLIENT_ID: '' } });
   same(await nocreds.get(`listing=review&brand=CPC&asin=${ASIN}`), { ok: false, error: 'CPC credentials missing in Script Properties.' });

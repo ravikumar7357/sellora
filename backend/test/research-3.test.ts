@@ -173,7 +173,7 @@ test('children: a child\'s link → its parent\'s family; colour / size / BSR, p
   const s = await server(amazon(familyTable()), { orders: await ordersOf(FAMILY_ORDERS) });
   same(await s.get('children=' + encodeURIComponent(`https://www.amazon.com/dp/${K1}?th=1`)), FAMILY);
   same(s.calls.map(c => c.path), [ONE(K1, 'relationships,summaries'), ONE(PARENT, 'relationships'), MANY([K1, K2, K3], 'summaries,attributes,salesRanks'),
-    OFFERS(K1), OFFERS(K2), OFFERS(K3)]);
+    OFFERS(K1), OFFERS(K2), ...Array(4).fill(OFFERS(K3))]);   // K3 answers 500: 4 tries
   await s.app.close();
 });
 

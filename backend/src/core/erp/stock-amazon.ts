@@ -208,9 +208,7 @@ export async function readFba(d: StockAmazonDeps, b: Brand): Promise<{ rows: Rec
     const path = '/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=' + mp + '&marketplaceIds=' + mp
       + (token ? '&nextToken=' + encodeURIComponent(token) : '');
     let res: J = null, lastErr = '';
-    for (let a = 0; a < 4 && !res; a++) {
-      try { res = await d.sp.spRetry_<J>(b, path, 'get'); } catch (e) { lastErr = msg(e); await d.sleep(3000 * (a + 1)); }
-    }
+    try { res = await d.sp.spRetry_<J>(b, path, 'get'); } catch (e) { lastErr = msg(e); }   // spRetry_ makes the 4 tries: none are added here
     if (!res && token && / 400 /.test(lastErr) && !restarted) {   // an expired page token → the list again from page 1, once
       rows = {}; pages = 0; token = null; restarted = true;
       continue;

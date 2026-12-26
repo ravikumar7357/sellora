@@ -85,12 +85,12 @@ test('normal: the listings → one row per SKU by SKU; an old value always wins;
 test('look-ups go 8 ASINs a call; a failed call gives those ASINs nothing (the listing\'s own name is the Title)', async () => {
   const amz = new StockAmazon();
   amz.data.CPC!.listings = Array.from({ length: 10 }, (_, i) => ({ sku: 'C-' + String(i).padStart(2, '0'), asin: 'B0C' + i, name: 'Listing ' + i }));
-  amz.fail('/catalog/2022-04-01/items', 500, 1);
+  amz.fail('/catalog/2022-04-01/items', 500, 4);
   const r = stockRig(amz, NOW);
   await r.catalog.replaceAll('CPC', [cat('C-00', { asin: 'B0C0' })]);
   await r.catalog_('CPC');
   const calls = amz.calls.filter(c => c.includes('/catalog/2022-04-01/items'));
-  assert.deepEqual(calls.map(c => /identifiers=([^&]*)$/.exec(c)![1]!.split(',').length), [8, 2]);
+  assert.deepEqual(calls.map(c => /identifiers=([^&]*)$/.exec(c)![1]!.split(',').length), [8, 8, 8, 8, 2], 'the first look-up: 4 tries, then left');
   const rows = await r.catalog.rows('CPC');
   assert.equal(rows.length, 10);
   assert.equal(rows[0]!.title, 'Listing 0');

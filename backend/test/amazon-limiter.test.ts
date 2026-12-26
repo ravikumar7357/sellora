@@ -35,7 +35,7 @@ function world(mode: string | undefined, statuses: number[] = []) {
     return new Response(s === 200 ? '{"ok":1}' : 'no', { status: s });
   };
   const waits: number[] = [];
-  const sp = new SpApi({ config: cfg(mode === undefined ? {} : { AMAZON_LIMITER: mode }), fetch: f, calls, sleep: async ms => { waits.push(ms); }, log: { warn: o => { warned.push(o); } } });
+  const sp = new SpApi({ config: cfg(mode === undefined ? {} : { AMAZON_LIMITER: mode }), fetch: f, calls, sleep: async ms => { waits.push(ms); }, random: () => 0.5, log: { warn: o => { warned.push(o); } } });
   return { sp, sent, store, calls, warned, waits };
 }
 

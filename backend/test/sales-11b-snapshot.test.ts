@@ -16,10 +16,12 @@ import { liveRecentTick_ } from '../src/modules/sales/timers/snapshot.ts';
 import { same } from './ads-standin.ts';
 import { MIN, T0, type J } from './ads-13-standin.ts';
 import { Amazon11, liveRows, metricOf, shopOrder, timers11, withParts } from './sales-11-standin.ts';
+import './try-again-standin.ts';   // the waits between tries without chance: 2 s, 4 s, 8 s
 
 // T0 = 2026-12-08 00:00 UTC = 7 Dec 16:00 Pacific
 const DAY = '2026-12-07', LY = '2025-12-08', LW = '2026-11-30', YEST = '2026-12-06';
-const AT0 = new Date(T0).toISOString(), AT15 = new Date(T0 + 15 * MIN).toISOString();
+const AT0 = new Date(T0).toISOString(), TRIED = 14_000,   // a 500 is tried 4 times: 2 + 4 + 8 s on the clock
+  AT15 = new Date(T0 + 15 * MIN + TRIED).toISOString();
 const WEEK = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'];
 /** The 11b-4 parts: left out of this file's job runs (their own tests: sales-11b-months, sales-11b-msi). */
 const STILL = ['liveMonthsTick_', 'liveAmzTick_', 'liveMonthsPublish_ (the months copy)'];
@@ -96,7 +98,7 @@ test('liveRecentTick_: a brand that fails (its error, 120 characters) or answers
   amazon.shop.fails = s => (s === 'ridhi' ? 503 : undefined);
   await liveRecentTick_(ctx());
   let got: J = await docs.read('main', 'side_recent');
-  same([got.at, got.to, got.d], [AT0, YEST, { SP: mirrored.d.SP, CPC: mirrored.d.CPC }]);
+  same([got.at, got.to, got.d], [new Date(T0 + TRIED).toISOString(), YEST, { SP: mirrored.d.SP, CPC: mirrored.d.CPC }]);
   const [spErr, more] = String(got.err).split(' · ');
   assert.match(spErr!, /^SP: SP-API 500 on \/sales\/v1\/orderMetrics\?marketplaceIds=/);
   same([spErr!.length, more, amazon.shop.calls.length], [4 + 120, undefined, 0]);
@@ -138,7 +140,7 @@ test('the job with every snapshot part (the 11b-4 parts left out here): a side r
   const res = await liveTick(t.deps(false));
   same(res, { rows: 2, details: { day: DAY, wrote: ['recent', 'live_snapshot.snapshot'], snapshot: AT15, note: 'not in Sellora yet: ' + STILL.join(', ') } });
   const row = (await t.services.liveSnapshot!.read('snapshot'))!, data: J = row.data;
-  same([row.asOf, data.asOf, Object.keys(data.brands.SP), Object.keys(data.brands.CPC)], [AT15, AT15, ['yoy', 'range'], ['yoyErr', 'range']]);
+  same([row.asOf, data.asOf, Object.keys(data.brands.SP), Object.keys(data.brands.CPC)], [new Date(T0 + 15 * MIN + 2 * TRIED).toISOString(), AT15, ['yoy', 'range'], ['yoyErr', 'range']]);
   assert.match(data.brands.CPC.yoyErr, /^SP-API 500 on \/sales\/v1\/orderMetrics\?/);   // its last year and range: the six-hour cache
   const rec: J = await docs.read('main', 'recent');
   same([Object.keys(rec.d), rec.err.slice(0, 18)], [['SP'], 'CPC: SP-API 500 on']);

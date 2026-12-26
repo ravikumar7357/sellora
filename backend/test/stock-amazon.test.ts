@@ -151,14 +151,14 @@ test('error: an FBA page that fails 4 times fails the part and the old stock sta
   amz.fail('/fba/inventory/v1/summaries', 500, 4, 'InternalFailure');
   await assert.rejects(r.stock_('SP', true), /^Error: FBA inventory page 1 failed 4 times — old inventory kept\. SP-API 500/);
   assert.deepEqual(await r.stock.get('SP'), old);
-  // page 2's token expired: 400 four times → page 1 again → done
+  // page 2's token expired: a 400 (asked once) → page 1 again → done
   const amz2 = new StockAmazon(); spWorld(amz2);
   const r2 = stockRig(amz2, NOW); await spTables(r2);
-  amz2.fail('/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=ATVPDKIKX0DER&marketplaceIds=ATVPDKIKX0DER&nextToken=', 400, 4, 'InvalidInput');
+  amz2.fail('/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=ATVPDKIKX0DER&marketplaceIds=ATVPDKIKX0DER&nextToken=', 400, 1, 'InvalidInput');
   const res = await r2.stock_('SP');
   assert.equal(res.rows, 3);
   assert.equal(amz2.calls.filter(c => c.includes('/fba/inventory/') && !c.includes('nextToken')).length, 2, 'page 1 read twice');
-  amz2.fail('/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=ATVPDKIKX0DER&marketplaceIds=ATVPDKIKX0DER&nextToken=', 400, 8, 'InvalidInput');
+  amz2.fail('/fba/inventory/v1/summaries?details=true&granularityType=Marketplace&granularityId=ATVPDKIKX0DER&marketplaceIds=ATVPDKIKX0DER&nextToken=', 400, 2, 'InvalidInput');
   await assert.rejects(r2.stock_('SP', true), /FBA inventory page 2 failed 4 times/, 'restarted only once');
 });
 
