@@ -188,6 +188,14 @@ html.sx-on .sx-help-sec ul{margin:0;padding-left:18px;font-size:13px;line-height
 html.sx-on .sx-help-sec .sx-copy>*{margin:0 0 10px;max-width:100%}
 html.sx-on .sx-help-sec .sx-copy small{display:block;font-size:12.5px;color:var(--muted)}
 
+/* ---- the details panel (core/page-kit.js #pkDrawer) stands over the page's top bar (26 Dec 2026) ----
+ * It was made to lie under it (45 against the bar's 50), so the bar, 92px high on these pages, covered the panel's name and its Close button.
+ * Over the bar and under the menu of a phone (its shade is 55, the menu 60), which still opens over everything; the box that confirms an Apply comes from
+ * the panel, so it stands one over it. On a computer the panel also ends where the left menu begins, in place of going under it in a small window. */
+html.sx-on body.sx-ads #pkDrawer{z-index:52}
+html.sx-on body.sx-ads #pkConf{z-index:53}
+@media (min-width:861px){html.sx-on body.sx-ads #pkDrPanel{width:min(980px,calc(100vw - var(--side-w) - 24px))}}
+
 /* ================================================================ 2. only the page scrolls; column headers pinned under the bar */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-wrap,.xlwrap,.px-tw,.ag-wrap){max-height:none}
 html.sx-on body.sx-ads .main>[id^="pane"] table.sx-pinned>thead{position:relative;z-index:8;transform:translateY(var(--sx-ty,0px))}
