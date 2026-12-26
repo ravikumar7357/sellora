@@ -11,7 +11,8 @@
  *   the same change = the same campaign and ad group, the same thing (by its number, else by its words), the same new value, and at the
  *   right time: from the moment it was downloaded or applied (what was there before is another change) until ACH.NEAR days after Sellora saw
  *   it at Amazon; a downloaded file may be uploaded any time after. One done by hand: ACH.NEAR days either side of the day that was ticked
- *   the nearest in time is taken, and each of Amazon's changes only once: a bid raised twice to the same figure is two changes
+ *   the pairs nearest in time come first, and each of Amazon's changes is used once: a bid raised twice to the same figure is two changes.
+ *   What is known to have reached Amazon chooses before what is only out in a file
  *   an item that never left Sellora (waiting, approved, removed) explains nothing
  *   an item older than the range that Amazon made inside it is shown, or the change would stand nowhere
  * A row Amazon made of many (a hundred negatives put in together) loses only the words Sellora has.
@@ -153,7 +154,6 @@ function achJoin(o) {
   };
   const more = o.more || [];
   o.own.concat(more).forEach(ask);
-  asks.sort((p, q) => p.when.made.ref - q.when.made.ref);
   // 2. Amazon's changes in those campaigns, by campaign
   const by = new Map();
   asks.forEach(a => a.cids.forEach(c => by.set(a.x.brand + ':' + c, [])));
@@ -173,24 +173,30 @@ function achJoin(o) {
     if (Array.isArray(r[6])) return r[6].findIndex((l, i) => achLabelKey(l) === w.l && free(r, i));
     return free(r) && (same || achLabelKey(r[6]) === w.l) ? 0 : -1;
   };
-  const nearest = (a, c, to, win) => {
-    let best = null;
-    a.cids.forEach(cid => by.get(a.x.brand + ':' + cid).forEach(r => {
-      const ms = r[0] * 1000, far = Math.abs(ms - win.ref);
-      if (ms < win.a || ms > win.z || (best && far >= best.far)) return;
-      const i = fits(r, a, c, to);
-      if (i >= 0) best = { r, i, far };
-    }));
-    if (best) take(best.r, best.i);
-    return best && best.r;
+  // some asks and what they look for (c, to, win) → each ask's row, the nearest pairs first
+  const pair = (list, look) => {
+    const all = [], out = new Map();
+    list.forEach(a => {
+      const [c, to, win] = look(a);
+      a.cids.forEach(cid => by.get(a.x.brand + ':' + cid).forEach(r => {
+        const ms = r[0] * 1000;
+        if (ms >= win.a && ms <= win.z && fits(r, a, c, to) >= 0) all.push({ a, r, c, to, far: Math.abs(ms - win.ref) });
+      }));
+    });
+    all.sort((p, q) => p.far - q.far).forEach(p => {
+      const i = out.has(p.a) ? -1 : fits(p.r, p.a, p.c, p.to);
+      if (i < 0) return;
+      out.set(p.a, p.r);
+      take(p.r, i);
+      if (p.a.w.born) by.get(p.a.x.brand + ':' + p.r[3]).forEach(q => { if (q[2] === 'new' && Math.abs(q[0] - p.r[0]) <= ACH_BORN_S) used.set(q, true); });
+    });
+    return out;
   };
+  const sure = a => ['done', 'applied', 'undone'].includes(a.x.status), made = a => [a.w.c, a.w.to, a.when.made];
+  const m1 = pair(asks.filter(sure), made), m2 = pair(asks.filter(a => !sure(a)), made);
+  const backs = pair(asks.filter(a => a.when.back && a.w.back != null), a => [a.w.c === 'new' ? 'st' : a.w.c, a.w.back, a.when.back]);
   asks.forEach(a => {
-    const got = [], r = nearest(a, a.w.c, a.w.to, a.when.made);
-    if (r) {
-      got.push(r);
-      if (a.w.born) by.get(a.x.brand + ':' + r[3]).forEach(q => { if (q[2] === 'new' && Math.abs(q[0] - r[0]) <= ACH_BORN_S) used.set(q, true); });
-    }
-    if (a.when.back && a.w.back != null) { const u = nearest(a, a.w.c === 'new' ? 'st' : a.w.c, a.w.back, a.when.back); if (u) got.push(u); }
+    const r = m1.get(a) || m2.get(a), got = [r, backs.get(a)].filter(Boolean);
     if (!got.length) return;
     const s = steps.get(a.x) || steps.set(a.x, { t: new Set(), made: 0, all: a.all }).get(a.x);
     if (r) s.made++;

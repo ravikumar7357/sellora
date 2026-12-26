@@ -28,7 +28,7 @@
  * minutes at most, saves and goes on at the next one; it ends at Amazon's first "slow down", and the other brand is asked first after it.
  * AN ANSWER CUT OFF (slow down, no time left, an error on its third page) is not thrown away: it comes oldest first, so what came is kept and
  * the next question starts there. A request that fails is asked again in halves until the one campaign that fails is alone; after three tries
- * that campaign is left for the next pass (due) and the others go on. Three of those one after the other, or a login that may not read the
+ * that campaign is left for the next pass (due) and the others go on. Three of those before anything was read, or a login that may not read the
  * history (401, 403), and the brand is given up for the night: it keeps what it has (stale), the reason in err. Nothing is missed. State
  * AD_CHANGES_STATE, lease job:changes. No mail of its own. */
 import type { JobResult } from '../../../core/jobs/runner.ts';
@@ -49,7 +49,10 @@ export const CH_BACK = 89;               // days, a campaign's first time: Amazo
 export const CH_AGAIN = 2;               // days read again every night, for what came in late
 export const CH_KEEP = 400;              // days kept (the page shows up to 365)
 export const CH_TOGETHER = 600;          // seconds: things added together
-export const CH_LOST = 3;                // campaigns that fail one after the other: then it is not the campaign
+export const CH_LOST = 3;                // campaigns that fail one after the other: then it is not the campaign, and nothing is tried three times any more
+export const CH_REST = 20;               // …and after so many the rest is left for the next pass
+export const CH_DROP = 14;               // days a campaign that has left Amazon's list is still asked about when it cannot be read
+export const CH_ROWS = 60000;            // rows kept a brand, the newest: the page loads them all
 const DAY = 86400;
 
 export type Row = [number, string, string, string, string, string, string | string[], string | number, string | number];
@@ -127,10 +130,11 @@ export function chRows_(events: J[], ids: string[], campOf: (ag: string) => stri
   return { rows, lost, other };
 }
 
-/** These campaigns' rows from `from` on, laid over the pack: read again they replace, they are never added twice. */
-export function chFold_(pack: J, ids: string[], from: number, rows: Row[], oldest: number): void {
+/** These campaigns' rows of from…upto (not itself), laid over the pack: read again they replace, they are never added twice. What the pack
+ *  holds after `upto` stays: an answer that was cut off says nothing about it. */
+export function chFold_(pack: J, ids: string[], from: number, upto: number, rows: Row[], oldest: number): void {
   const mine = new Set(ids);
-  pack.e = (pack.e as Row[]).filter(r => r[0] >= oldest && !(mine.has(r[3]) && r[0] >= from)).concat(rows).sort((a, b) => b[0] - a[0]);
+  pack.e = (pack.e as Row[]).filter(r => r[0] >= oldest && !(mine.has(r[3]) && r[0] >= from && r[0] < upto)).concat(rows).sort((a, b) => b[0] - a[0]);
 }
 
 /* ---------- the timer ---------- */
@@ -172,7 +176,7 @@ export async function chTick(d: TimerDeps): Promise<JobResult> {
         if (code === 401 || code === 403) { chGive_(d, st, c, j, 'REFUSED: Amazon does not let this login read the change history (' + m.slice(0, 160) + ')'); touched.add(j.b); break; }
         if (!wrong && upto > from) {
           const rows = got.rows.filter(r => r[0] >= from && r[0] < upto);
-          chFold_(pack, ids, from, rows, j.till - CH_KEEP * DAY);
+          chFold_(pack, ids, from, upto, rows, j.till - CH_KEEP * DAY);
           for (const id of ids) {
             if (whole) due_[id] = j.till; else due_[id] ??= id in pack.cp ? pack.till || 0 : 0;
             // the names the page shows; a campaign that has left the list keeps the one it had
@@ -180,6 +184,7 @@ export async function chTick(d: TimerDeps): Promise<JobResult> {
           }
           for (const r of rows) if (r[4]) pack.ag[r[4]] = S((mine.ag || {})[r[4]]?.[1]) || pack.ag[r[4]] || '';
           pack.low = Math.min(pack.low || j.from, j.from);
+          if (pack.e.length > CH_ROWS) { pack.e.length = CH_ROWS; pack.low = pack.e[CH_ROWS - 1][0]; }
           Object.assign(j, { got: j.got + rows.reduce((n, r) => n + (Array.isArray(r[6]) ? r[6].length : 1), 0), lost: j.lost + (whole ? got.lost : 0), t: 0 });
           touched.add(j.b);
           if (whole) { Object.assign(j, { done: j.done + ids.length, skips: 0, on: null, size: Math.min(CH_ASK, (j.size || CH_ASK) * 2) }); j.ids.splice(0, ids.length); }
@@ -193,12 +198,12 @@ export async function chTick(d: TimerDeps): Promise<JobResult> {
         if (ids.length > 1) { const n = Math.floor(ids.length / 2); j.size = n; if (j.on) j.on.n = n; if (a.e instanceof NoTime) break; continue; }
         // one campaign alone: again at the next tick, the other brand now; the third time it waits for the next pass
         j.t++;
-        if (j.t < DEC_TRIES && !wrong) break;
-        due_[ids[0]!] ??= ids[0]! in pack.cp ? pack.till || 0 : 0;
-        Object.assign(j, { t: 0, on: null, skips: j.skips + 1, bad: j.bad + 1, m: m.slice(0, 200) });
-        j.ids.splice(0, 1);
+        if (j.t < DEC_TRIES && j.skips < CH_LOST && !wrong) break;
+        const rest = j.ids.splice(0, j.skips + 1 >= CH_REST ? j.ids.length : 1);
+        for (const id of rest) due_[id] ??= id in pack.cp ? pack.till || 0 : 0;
+        Object.assign(j, { t: 0, on: null, skips: j.skips + 1, bad: j.bad + rest.length, m: m.slice(0, 200) });
         touched.add(j.b);
-        if (j.skips >= CH_LOST || (!j.got && j.bad >= CH_ASK)) chGive_(d, st, c, j, m.slice(0, 200));
+        if (j.skips >= CH_LOST && !st.jobs.some((x: J) => x.b === j.b && x.done)) chGive_(d, st, c, j, m.slice(0, 200));
       }
       if (open_(j) && !j.ids.length) {
         j.st = 'done';
@@ -217,8 +222,9 @@ export async function chTick(d: TimerDeps): Promise<JobResult> {
     ...(gave.length ? { failedParts: [...new Set(gave.map((j: J) => j.b + ': ' + (j.st === 'gave' ? j.m : chSome_(j))))] as string[] } : {}) };
 }
 
-/** Tonight's work, a brand: its campaigns that were never read whole (89 days), those left over from another night (from where they stopped),
- *  then the others (since the last whole pass). ent, bud: the brands' adEntities and adBudgets (which still names a campaign archived lately). */
+/** Tonight's work, a brand: its campaigns that were read before (since the last whole pass), those left over from another night (from where they
+ *  stopped), then those never read whole (89 days), the ones that failed before at the very end. So what cannot be read holds up nobody.
+ *  ent, bud: the brands' adEntities and adBudgets (which still names a campaign archived lately). */
 export function chPlan_(d: Pick<TimerDeps, 'now' | 'tz'>, old: J, c: J, ent: J, bud: J, today: string): J {
   const till = Math.floor(d.now() / 1000), jobs: J[] = [];
   const at = (t: number) => Math.floor(t / CH_TOGETHER) * CH_TOGETHER;        // things added together are never cut in two
@@ -228,10 +234,11 @@ export function chPlan_(d: Pick<TimerDeps, 'now' | 'tz'>, old: J, c: J, ent: J, 
     const job = (ids: string[], from: number): J => ({ b, from, till, ids, n: ids.length, done: 0, got: 0, lost: 0, bad: 0, skips: 0, t: 0, st: 'run' });
     if (!Object.keys(now).length) { jobs.push({ ...job([], back), st: 'gave', m: 'no campaign list yet (adEntities)' }); continue; }
     const all = [...new Set([...Object.keys(now), ...Object.keys((bud[b] || {}).cp || {}), ...Object.keys(seen)])].filter(x => now[x] || !gone[x] || x in left).sort();
-    const fresh = all.filter(x => !(x in seen) || left[x] === 0), late = all.filter(x => x in seen && left[x]), known = all.filter(x => x in seen && !(x in left));
-    if (fresh.length) jobs.push(job(fresh, back));
-    if (late.length) jobs.push(job(late, from(Math.min(...late.map(x => left[x])))));
+    const isNew = (x: string) => !(x in seen) || left[x] === 0 || (now[x] && gone[x]);                 // (gone, and back on the list: what came between is not known)
+    const fresh = all.filter(isNew).sort((x, y) => Number(x in left) - Number(y in left)), late = all.filter(x => !isNew(x) && left[x]), known = all.filter(x => !isNew(x) && !left[x]);
     if (known.length) jobs.push(job(known, from(held.till || 0)));
+    if (late.length) jobs.push(job(late, from(Math.min(...late.map(x => left[x])))));
+    if (fresh.length) jobs.push(job(fresh, back));
   }
   return { day: today, phase: 'running', jobs, startedAt: nowStamp_(d), startedMs: d.now(), errors: (old.errors || []).slice(-3) };
 }
@@ -249,7 +256,7 @@ async function chAsk_(d: TimerDeps, brand: Brand, ids: string[], from: number, t
       const r: J = await d.ads.adsCall_<J>(brand, '/history', 'post', chBody_(ids, from, till, token), profile), next = S(r.nextToken);
       for (const e of r.events || []) events.push(e);
       empty = (r.events || []).length ? 0 : empty + 1;
-      if (!next || next === token || empty > 1) return { events, pages: n + 1, upto: 0 };
+      if (!next || next === token || empty > 5) return { events, pages: n + 1, upto: 0 };
       token = next;
     }
   } catch (e) {
@@ -267,7 +274,7 @@ function chWhole_(d: TimerDeps, c: J, j: J, ent: J, some: J[]): void {
   delete p.stale;
   if (some.length) c.err[j.b] = some.map(chSome_).join('; ').slice(0, 300); else delete c.err[j.b];
   p.gone = Object.fromEntries([...Object.keys(p.gone || {}), ...Object.keys(p.cp)].filter(id => !now[id]).map(id => [id, 1]));
-  for (const id of Object.keys(p.due || {})) if (p.due[id] >= j.till || !(now[id] || id in p.cp)) delete p.due[id];
+  for (const id of Object.keys(p.due || {})) if (p.due[id] >= j.till || !(now[id] || p.due[id] > j.till - CH_DROP * DAY)) delete p.due[id];
   for (const id of Object.keys(p.cp)) if (!now[id] && !camps.has(id) && !(id in (p.due || {}))) delete p.cp[id];
   for (const id of Object.keys(p.ag)) if (!groups.has(id)) delete p.ag[id];
 }

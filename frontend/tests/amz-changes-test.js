@@ -107,6 +107,10 @@ console.log('== 2. one change in both records is one row ==');
   const twice = [row('kw', 'bid', { l: 'blue napkins|E', from: 0.5, to: 0.6, t: T + 86400 }), bidRow];
   same('the same bid set twice: Sellora\'s takes the nearer one, the other stays', join([item(Object.assign({}, bid, { exportedAt: ms, doneAt: ms }))], twice).items.map(x => (x.amz ? x.at / 1000 : 'own')), ['own', T + 86400]);
   same('two items, one change at Amazon: it is given once', join([item(Object.assign({ id: 'a' }, bid)), item(Object.assign({ id: 'b' }, bid))], [bidRow]).items.map(x => x.trail.length), [2, 1]);
+  // two items that look for the same change: the nearer one has it, and one known to be at Amazon goes before a file that may never have been uploaded
+  const which = (a, b) => join([item(Object.assign({ id: 'a' }, bid, a)), item(Object.assign({ id: 'b' }, bid, b))], [bidRow]).items.map(x => [x.status, x.trail.length]);
+  same('…the one that was sent nearest to it', which({ exportedAt: ms - 2 * D, doneAt: ms + D }, { exportedAt: ms - 3600000, doneAt: ms + D }), [['done', 1], ['done', 2]]);
+  same('…not a file that was never uploaded', which({ status: 'exported', exportedAt: ms - 60000, doneAt: 0 }, { status: 'applied', exportedAt: 0, doneAt: 0, applyAt: ms - 9 * 60000, appliedAt: ms }), [['exported', 1], ['applied', 2]]);
   const list = join([item({ kind: 'neg', term: 'b', neg: { type: 'negativeExact', level: 'ag' } })], [row('nk', 'new', { l: ['a|E', 'b|E', 'c|E'] })]);
   same('a row of many loses only the word Sellora has', [list.items.length, list.items[1].target, list.items[1].what, list.n], [2, 'a (exact), c (exact)', '2 negative keywords · ad-group level', 1]);
   // older than the range

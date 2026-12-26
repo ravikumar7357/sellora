@@ -157,9 +157,11 @@ test('the next nights read the days since the last whole pass and two more: noth
   await y.ticks();
   same((await y.read()).d.SP.e.map((z: Row) => [z[1], z[2]]), [['kw', 'new']]);
   const p: J = { e: [[1000, 'cp', 'bud', 'A', '', 'A', '', 1, 2], [9000, 'cp', 'bud', 'B', '', 'B', '', 1, 2]] };
-  chFold_(p, ['A'], 500, [[1500, 'cp', 'bud', 'A', '', 'A', '', 2, 3]], 0);
+  chFold_(p, ['A'], 500, 9999, [[1500, 'cp', 'bud', 'A', '', 'A', '', 2, 3]], 0);
   same(p.e.map((r: Row) => r[0]), [9000, 1500]);                                     // B was not asked about: it stays
-  chFold_(p, [], 0, [], 2000);
+  chFold_(p, ['B'], 500, 9000, [], 0);
+  same(p.e.map((r: Row) => r[0]), [9000, 1500]);                                     // an answer cut off at 9000 says nothing about what is held from there on
+  chFold_(p, [], 0, 0, [], 2000);
   same([p.e.length, CH_KEEP], [1, 400]);
 });
 
@@ -174,7 +176,7 @@ test('a campaign that is new to Sellora is read from its first day; one that lef
   x.t.clock.set('2026-12-09T15:00:00Z');
   let n = x.amazon.asked.length;
   await x.ticks();
-  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds, Math.round((a.toDate - a.fromDate) / 86400000)]), [[[cid('SP', 3)], 89], [[C1, cid('SP', 2)], 3]]);
+  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds, Math.round((a.toDate - a.fromDate) / 86400000)]), [[[C1, cid('SP', 2)], 3], [[cid('SP', 3)], 89]]);
   const p = (await x.read()).d.SP;
   same([p.e.map((r: Row) => [r[3], r[2], r[8]]), p.cp[cid('SP', 2)], p.gone], [[[cid('SP', 2), 'st', 'ARCHIVED'], [cid('SP', 2), 'bud', 8], [cid('SP', 3), 'bud', 4]], 'SP campaign 2', { [cid('SP', 2)]: 1 }]);
   x.t.clock.set('2026-12-10T15:00:00Z');
@@ -182,6 +184,12 @@ test('a campaign that is new to Sellora is read from its first day; one that lef
   await x.ticks();
   same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => a.eventTypes.CAMPAIGN.eventTypeIds), [[C1, cid('SP', 3)]]);
   same((await x.read()).d.SP.cp[cid('SP', 2)], 'SP campaign 2');
+  // back on the list after some nights: what came between is asked for too
+  await x.write('adEntities', x.ent(3));
+  x.t.clock.set('2026-12-15T15:00:00Z');
+  n = x.amazon.asked.length;
+  await x.ticks();
+  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds, Math.round((a.toDate - a.fromDate) / 86400000)]), [[[C1, cid('SP', 3)], 7], [[cid('SP', 2)], 89]]);
 });
 
 test('a campaign archived before the first pass still has its changes, named from the saved budgets', async () => {
@@ -294,13 +302,46 @@ test('a campaign that Amazon cannot answer for is found and left for the next ni
   const n = x.amazon.asked.length;
   await x.ticks();
   c = await x.read();
-  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds.length, Math.round((a.toDate - a.fromDate) / 86400000)]), [[2, 89], [10, 3], [10, 3], [10, 3], [10, 3], [3, 3]]);
+  same(x.amazon.asked.slice(n).filter(a => a.brand === 'SP').map(a => [a.eventTypes.CAMPAIGN.eventTypeIds.length, Math.round((a.toDate - a.fromDate) / 86400000)]), [[10, 3], [10, 3], [10, 3], [10, 3], [3, 3], [2, 89]]);
   same([c.err, c.d.SP.due, c.d.SP.e.length, Object.keys(c.d.SP.cp).length], [{}, {}, 5, 45]);
   // one that was read before goes on from where it stopped
   x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.includes(no[0]) ? { status: 500, json: {} } : undefined);
   x.t.clock.set('2026-12-10T15:00:00Z');
   await x.ticks(20);
   same((await x.read()).d.SP.due, { [no[0]!]: s('2026-12-09T15:00:00Z') });
+});
+
+test('campaigns that never can be read hold up nobody, however many nights; one that has also left the list is let go after two weeks', async () => {
+  const x = await setup({ live: true, n: 30 }), no = [1, 2, 3].map(n => cid('SP', n)), nights: string[] = [];
+  x.amazon.special = (b, body) => (b === 'SP' && body.eventTypes.CAMPAIGN.eventTypeIds.some((y: string) => no.includes(y)) ? { status: 400, json: {} } : undefined);
+  for (let i = 0; i < 18; i++) {
+    const day = Date.parse(AT) + i * 86400000;
+    x.t.clock.t = day;
+    x.amazon.events.SP.push(ev(new Date(day - 3600000).toISOString(), 'CAMPAIGN', cid('SP', 30), 'BUDGET_AMOUNT', i, i + 1));
+    if (i === 2) { const e = x.ent(30) as J, gone = cid('SP', 4); no.push(gone); delete e.d.SP.cp[gone]; await x.write('adEntities', e); }
+    await x.ticks(30);
+    const p = (await x.read()).d.SP;
+    nights.push([p.till === Math.floor(day / 1000), p.stale, p.e.length === i + 1, Object.keys(p.due).length].join());
+  }
+  // the first night begins with the three, so it gives up; from the second on they come last. The fourth, read until then, leaves the list and fails
+  same(nights.map(y => y.replace('true,,true,', '')).join(' '), 'false,true,false,3 3' + ' 4'.repeat(13) + ' 3 3 3');
+});
+
+test('the server stops between saving the changes and saving how far it got: nothing is lost', async () => {
+  const x = await setup({ live: true });
+  x.amazon.page = 5;
+  x.amazon.events.SP = Array.from({ length: 40 }, (_, i) => ev(new Date(Date.parse('2026-11-01T00:00:00Z') + i * 11 * 3600000).toISOString(), 'CAMPAIGN', C1, 'BUDGET_AMOUNT', i, i + 1));
+  const props = x.d.props, saves = { n: 0 };
+  x.d.props = new Proxy(props, { get: (o, k) => (k === 'setProperty' ? (...a: [string, string]) => { if (++saves.n === 2) throw new Error('stopped'); return props.setProperty(...a); } : Reflect.get(o, k).bind?.(o) ?? Reflect.get(o, k)) });
+  await assert.rejects(chTick(x.d), /stopped/);
+  same((await x.read()).d.SP.e.length, 40);
+  let pages = 0;                                                                     // done again, and now Amazon stops after one page, for good
+  x.amazon.special = b => (b === 'SP' && ++pages > 1 ? { status: 500, json: {} } : undefined);
+  await x.ticks(20);
+  x.amazon.special = () => undefined;
+  x.t.clock.set('2026-12-09T15:00:00Z');
+  await x.ticks();
+  same([(await x.read()).d.SP.e.length, (await x.read()).d.SP.due], [40, {}]);
 });
 
 test('Amazon fails for everything, or answers with ids Sellora does not know: the brand is given up for the night, soon', async () => {

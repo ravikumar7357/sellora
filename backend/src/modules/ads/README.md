@@ -422,7 +422,8 @@ Cache `adChanges`: `{ v, at, err, d: { SP: { at, till, low, cp: { campaignId: na
 - **An answer cut off** ("slow down", no time left, an error on its third page) is kept as far as it came, and the next question starts there: a long first night gets
   further with every tick. After a "slow down" the other brand is asked first.
 - **One campaign never holds up the others**: a request that fails is asked again in halves until the campaign that fails is alone. After three tries it waits for the
-  next night (`due`: up to when it was read), and the brand goes on. Three of those one after the other, and the brand is given up for the night (`stale`, the reason in `err`).
+  next night (`due`: up to when it was read), and the brand goes on. Three of those before anything was read, and the brand is given up for the night (`stale`, the
+  reason in `err`).
 - Left out: what nobody did (a budget that ran out and came back, budget rules) and what a new thing starts with. Things added together in one ad group are one row.
 - **The two records on the page**: `ACH_WANT` in `frontend/src/app/ads/amz-changes-calc.js` says, for each kind of item of `adsActions`, what it looks like in Amazon's
   record. That is how a change sent from Sellora, or ticked as done, shows once. **A new kind of item needs a line there.**
