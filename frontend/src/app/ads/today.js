@@ -274,6 +274,7 @@ function tdyCountSoon() {
     // stopped on the way, the page still open: again; after a few times what is not counted stays as it was before there was a count
     if (TDY.N.tries++ < 5) { tdyCountSoon(); return; }
     TDY.T.list.filter(a => a.K.file && !TDY.N.by.has(a.id)).forEach(a => { TDY.N.by.set(a.id, null); tdyCountPaint(a.id); });
+    tdyJobsOn();
   });
 }
 // The biggest keywords, under the actions, once these are counted (today-jobs.js).
@@ -443,9 +444,12 @@ async function tdyChanges(a) {
   const per = new Map(), out = new Map();
   let at = null;           // the row at hand
   const skip = (w, n) => { if (!w) return; no.set(w, (no.get(w) || 0) + (n || 1)); if (at && !per.has(at)) per.set(at, w); };
+  // the keyword of a bid or a pause, when it was postponed or removed (Search Term Analysis, or its line of the biggest keywords)
+  const away = it => (it.kind === 'bid' || it.kind === 'pause') && !!staMarkOf(M.byKey.get('g' + String(it.pathKey || '').slice(1)));
   const put = items => items.filter(it => {
     const k = tdyItemKey(it);
     // (two rows with one change between them: ready for both, or for neither)
+    if (away(it)) { skip('Its keyword was postponed or removed'); return false; }
     if (have.has(k)) { if (at && per.get(at) !== true) per.set(at, out.get(k) || true); return false; }
     have.add(k);
     const b = staRlBulk(it);
@@ -614,10 +618,12 @@ function tdyHandHead(D) {
   return `<p class="tdy-hand">Tick only what you changed in Amazon yourself. Sellora keeps your name and the day, then looks for each change in Amazon's record, which it reads every day.${D.H.some(x => /^(bid|plc)$/.test(x.it.kind)) ? ' A different amount from Sellora\'s is fine: the one Amazon shows is kept.' : ''}</p>`
     + `<label class="tdy-day">Changed on <select data-tdyday="1">${days.join('')}</select></label>${D.days.some(x => /b$/.test(x.v)) ? '<small class="tdy-dayn">The time is when Sellora last read Amazon\'s record.</small>' : ''}`;
 }
-// Of some changes, those that nobody put on the list, or ticked, since they were worked out: the others are left to them.
+// Of some changes, those that nobody put on the list, or ticked, since they were worked out: the others are left to them. (One ticked for a day before Amazon's
+// record was read is done at once, so a bid, a pause or a placement that was changed in the last STA.COOLDOWN days counts too.)
 function tdyFree(items) {
-  const open = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status)).map(tdyItemKey));
-  return items.filter(it => !open.has(tdyItemKey(it)));
+  const since = Date.now() - STA.COOLDOWN * 86400000, t = x => x.doneAt || x.appliedAt || x.exportedAt || 0;
+  const taken = new Set(ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status) || (/^(bid|pause|plc)$/.test(x.kind) && /^(done|applied)$/.test(x.status) && t(x) > since)).map(tdyItemKey));
+  return items.filter(it => !taken.has(tdyItemKey(it)));
 }
 /* The ticked changes, saved as made in Amazon by this person on the day picked (search-terms.js, DONE BY HAND). */
 async function tdyMark() {
@@ -630,7 +636,7 @@ async function tdyMark() {
     const free = tdyFree(on), late = on.length - free.length;
     const h = staHandMake(tdyDay(D)), items = free.map(it => Object.assign({}, it, h.patch(it), { tdy: D.a.id, trail: (it.trail || []).concat([ppchEvent('by-hand')]) })), n = items.length, by = mkWho();
     for (let i = 0; i < n; i += 150) await staRlSaveMany(items.slice(i, i + 150));
-    const said = items.filter(it => it.said).length, not = !late ? '' : ` ${late === on.length ? 'Nothing was marked: ' : ''}${staInt(late)} ${late === 1 ? 'is' : 'are'} in the review list already, put there by somebody meanwhile.`;
+    const said = items.filter(it => it.said).length, not = !late ? '' : ` ${late === on.length ? 'Nothing was marked: ' : ''}${staInt(late)} ${late === 1 ? 'was' : 'were'} put on the review list, or marked as done, by somebody meanwhile.`;
     D.ids = items.map(it => it.id);
     D.done = !n ? not.trim() : `<b>${staInt(n)} change${n === 1 ? '' : 's'} marked as done${by ? ' by ' + staEsc(by) : ''}, ${mkDay(h.at)}.</b> `
       + (said < n ? `Sellora now looks for ${n === 1 ? 'it' : 'them'} in Amazon's record, which it reads every day. If ${n === 1 ? 'it is' : 'one is'} not there after ${STA_HAND_DAYS} days, it is suggested again. ` : '')

@@ -197,6 +197,25 @@ if (require.main === module) (async () => {
     ok('…said in the list, not beside the keyword', /^Postponed until \d+ \w+ by \w+ · a deal until then/.test(W.run(`mkTxtWhy(mkOf('st', 'six'))`)) && !/a deal/.test(W.run(`mkTxt(mkOf('st', 'six'))`)));
     W.run(`mkAsk('snooze', [{ page: 'st', key: 'seven', brand: 'SP', label: 'seven' }]); MK.ask.day = '${iso(dayIn(0))}'; mkAskOk()`);
     ok('a day that has passed: nothing is put away, the window stays', W.run(`!mkOf('st', 'seven') && !!MK.ask`));
+    // the window itself, over a small stand-in of its parts: what is pressed, typed or picked, and what it then says
+    {
+      const part = d => ({ dataset: d, attrs: {}, textContent: '', value: '', disabled: false, setAttribute(k, v) { this.attrs[k] = v; } });
+      const V = app({ store: {}, globals: {} }), day = n => iso(dayIn(n)), P = { picks: [1, 3, 7].map(n => part({ mkpick: day(n) })), whys: ['Waiting for stock', 'A deal is running'].map(t => part({ mkwhy: t })), day: part({}), why: part({}), ok: part({}) };
+      V.run(`$('mkAsk')`);
+      Object.assign(V.els.mkAsk, { querySelectorAll: s => (s === '[data-mkpick]' ? P.picks : s === '[data-mkwhy]' ? P.whys : []), querySelector: s => ({ '[data-mkday]': P.day, '[data-mkreason]': P.why, '[data-mkok]': P.ok }[s] || null) });
+      V.run(`mkAsk('snooze', [{ page: 'st', key: 'eight', brand: 'SP', label: 'an <i>odd</i> name' }], {}); MK.ask.why = '"><img src=x onerror=alert(1)>'; mkAskDraw()`);
+      const h = V.els.mkAsk.innerHTML;
+      ok('a name and a reason with signs in them stay text', !/<i>|<img/.test(h) && /an &lt;i&gt;odd&lt;\/i&gt; name/.test(h) && /value="&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;"/.test(h), h);
+      V.run(`MK.ask.day = '${day(3)}'; MK.ask.why = 'A deal is running'; mkAskSync()`);
+      ok('a day and a reason picked: marked as picked, in both fields and on the button', P.picks.map(x => x.attrs['aria-pressed']).join() === 'false,true,false' && P.whys.map(x => x.attrs['aria-pressed']).join() === 'false,true' && P.day.value === day(3) && P.why.value === 'A deal is running'
+        && P.ok.textContent === 'Postpone until ' + V.run(`mkDay(${dayIn(3)})`) && !P.ok.disabled, P);
+      P.day.value = 'typed'; P.why.value = 'typed';
+      V.run(`MK.ask.day = '${day(0)}'; mkAskSync(true)`);
+      ok('…while typing the fields are left alone, and a day that cannot be waits', P.day.value === 'typed' && P.why.value === 'typed' && P.ok.disabled && P.ok.textContent === 'Postpone', P);
+      P.ok.disabled = false;
+      V.run('mkAskOk()');
+      ok('…pressed all the same (left open past midnight): the button says so', P.ok.disabled && V.run('!!MK.ask'), P.ok);
+    }
     W.run(`MK.ask.day = '${iso(dayIn(1))}'; mkAskOk()`);
     ok('…with no reason: saved as it always was', J(W, `mkOf('st', 'seven')`).length === 8);
     W.run(`mkUndo([mkId('st', 'six')])`);
