@@ -188,6 +188,14 @@ html.sx-on .sx-help-sec ul{margin:0;padding-left:18px;font-size:13px;line-height
 html.sx-on .sx-help-sec .sx-copy>*{margin:0 0 10px;max-width:100%}
 html.sx-on .sx-help-sec .sx-copy small{display:block;font-size:12.5px;color:var(--muted)}
 
+/* ---- the details panel (core/page-kit.js #pkDrawer) stands over the page's top bar (26 Dec 2026) ----
+ * It was made to lie under it (45 against the bar's 50), so the bar, 92px high on these pages, covered the panel's name and its Close button.
+ * Over the bar and under the menu of a phone (its shade is 55, the menu 60), which still opens over everything; the box that confirms an Apply comes from
+ * the panel, so it stands one over it. On a computer the panel also ends where the left menu begins, in place of going under it in a small window. */
+html.sx-on body.sx-ads #pkDrawer{z-index:52}
+html.sx-on body.sx-ads #pkConf{z-index:53}
+@media (min-width:861px){html.sx-on body.sx-ads #pkDrPanel{width:min(980px,calc(100vw - var(--side-w) - 24px))}}
+
 /* ================================================================ 2. only the page scrolls; column headers pinned under the bar */
 html.sx-on body.sx-ads .main>[id^="pane"] :is(.sta-wrap,.xlwrap,.px-tw,.ag-wrap){max-height:none}
 html.sx-on body.sx-ads .main>[id^="pane"] table.sx-pinned>thead{position:relative;z-index:8;transform:translateY(var(--sx-ty,0px))}
@@ -572,15 +580,27 @@ html.sx-on body.sx-ads .sx-help-now .sx-copy>*{color:var(--ink)}
 html.sx-on body.sx-ads .sx-note-g .sx-copy :is(ol,ul){margin:0;padding-left:20px}
 html.sx-on body.sx-ads .sx-note-g .sx-copy>:is(ol,ul){padding-left:20px}
 
-/* ---- a locked "Apply to Amazon" is not shown (11c.) ----
- * Each rule asks for the page's own mark of a lock (its "waiting for …" line, or the disabled button's reason), so the button is
- * back by itself once the lock is gone, disabled buttons with another reason (nothing ticked) are left alone, and there is
- * nothing here to remove on the day Apply works. */
-html.sx-on body.sx-ads .pk-acts:has(.pk-locked) :is(.pk-apply,.pk-locked),
-html.sx-on body.sx-ads #igSel:has(.ig-locked) :is([data-igact="apply"],.ig-locked),
-html.sx-on body.sx-ads .dp-amz>section:has(.dp-locked) :is([data-dpamz],.dp-locked),
-html.sx-on body.sx-ads .plx-apply[disabled],
-html.sx-on body.sx-ads :is(#stDlgApply,#stRlApply)[disabled][title^="Waiting for"]{display:none !important}
+/* ---- a locked "Apply to Amazon" shows in its place, with its lock (11c.; vishesh, 26 Dec 2026: "you can lock it, but dont hide it") ----
+ * It looks shut, not like the button to press, and beside it stands why in a few plain words (core/page-kit.js pkLockWhy). What each step
+ * waits for, and on whom, is long: behind the page's ⓘ and in the line's tip. Nothing here to remove on the day Apply works. */
+html.sx-on body.sx-ads :is(.pk-apply.is-locked,#igSel [data-igact="apply"],#paneDaypart [data-dpamz],#stDlgApply,#stRlApply)[disabled]{opacity:1;background:var(--soft);color:var(--muted);
+  box-shadow:inset 0 0 0 1px var(--line);cursor:not-allowed}
+html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lsteps{display:none}
+html.sx-on body.sx-ads :is(.pk-locked,.ig-locked) .pk-lwhy{font-weight:500}
+html.sx-on body.sx-ads #igSel .ig-locked{flex-basis:100%;color:var(--card)}
+html.sx-on body.sx-ads #plxActBar>.plx-lockwhy{flex:1 0 100%}
+html.sx-on body.sx-ads #igMain .ig-card.has-bar .ig-body .pk-locked{display:none}   /* said once, by the list's own bar */
+@media (min-width:861px){html.sx-on body.sx-ads #igMain .ig-chead>.ig-cact{flex:0 1 620px}}   /* its name, its bar and Hide list still share the line */
+@media (max-width:620px){   /* a phone: the two dialogs' buttons go on to the next line (the last ones stood past the side of the screen) */
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf{flex-wrap:wrap;row-gap:10px}
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>small{flex:1 1 100%;max-width:none}
+  html.sx-on body.sx-ads :is(#stDlg,#stRl) .sta-mf>.btns{flex:1 1 100%;flex-wrap:wrap}
+}
+/* Placement's Action column holds two small buttons, one over the other: side by side the second one was cut off (a phone's card has room for both) */
+@media (min-width:621px){
+  html.sx-on body.sx-ads .pkg .plx-acts{flex-direction:column;align-items:stretch;gap:2px}
+  html.sx-on body.sx-ads .pkg .plx-acts>.sta-btn{justify-content:center;height:23px;min-height:0;padding:0 10px;font-size:12px;line-height:1;border-radius:8px}
+}
 
 /* ================================================================ 13. MORE ROOM, A LITTLE COLOUR (UI review, 22 Dec 2026: "a bit more empty
  * space and a bit more colours", "more space on the upside")

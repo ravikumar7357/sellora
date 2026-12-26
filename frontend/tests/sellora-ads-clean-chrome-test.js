@@ -8,9 +8,9 @@
  *   (c) what went wrong stays on the page: figures that could not be read, with their "Try again";
  *   (d) the bar in two rows at most (the brand and the dates; then the search and the filters) on every page from 1440 down to 1100 px; saved views, the review list and Data notes are in the ⋯ menu
  *       and work there; the ⋯ shows how many changes wait; Product Performance's view and parent are in its Filters;
- *   (e) a locked "Apply to Amazon" is on no page (Inventory Guard's and Dayparting's demo data draw dozens), the buttons beside it
- *       are, and the ⓘ says why; switched on (config/adsApply), the buttons are back by themselves;
- *   (f) the off switch ('sellora.layout' = 'classic') gives the notes, the tags and the locked buttons back, as the page has them.
+ *   (e) a locked "Apply to Amazon" shows with its lock beside the other buttons (vishesh, 26 Dec 2026; until then it was hidden) and why
+ *       in a few words, and the ⓘ says what it waits for; switched on (config/adsApply), the buttons open by themselves;
+ *   (f) the off switch ('sellora.layout' = 'classic') gives the notes and the tags back, as the page has them.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-clean-chrome-test.js */
 'use strict';
@@ -145,7 +145,7 @@ let H = null;
   await sleep(900);
   await key('Escape');
 
-  console.log('== (e) a locked "Apply to Amazon" is not shown; it comes back by itself ==');
+  console.log('== (e) a locked "Apply to Amazon" shows with its lock; it opens by itself ==');
   const ig = async () => {
     await open('invguard', 8000);
     await ev(`document.getElementById('igDemoBtn').click()`);
@@ -156,14 +156,15 @@ let H = null;
       for (const k of [...document.querySelectorAll('#igMain [data-iglist]')].map(b => b.dataset.iglist)) { if (n() > 2) break; const b = document.querySelector('#igMain [data-iglist="' + k + '"][aria-expanded="false"]'); if (b) b.click(); }
       return n() > 2; })()`, 9000, 'a demo list with its buttons on Inventory Guard');
     await sleep(500);
-    return ev(`(() => { const v = s => [...document.querySelectorAll('#igMain ' + s)].filter(e => e.getClientRects().length > 0).length; return { drawn: document.querySelectorAll('#igMain .pk-apply').length, apply: v('.pk-apply'), why: v('.pk-locked'), review: v('[data-pkact="review"]'), bulk: v('[data-pkact="bulk"]') }; })()`);
+    return ev(`(() => { const v = s => [...document.querySelectorAll('#igMain ' + s)].filter(e => e.getClientRects().length > 0).length; return { drawn: document.querySelectorAll('#igMain .pk-apply').length, apply: v('.pk-apply'), shut: v('.pk-apply.is-locked[disabled]'), why: v('.pk-locked'), steps: v('.pk-lsteps'), bars: v('.ig-cact .pk-acts'), review: v('[data-pkact="review"]'), bulk: v('[data-pkact="bulk"]') }; })()`);
   };
   const L = await ig();
-  ok(`Inventory Guard (demo data): ${L.drawn} locked Apply buttons drawn by the page, none shown, nor the "Apply locked" lines; Send to review and Add to bulk file are`, L.drawn > 2 && L.apply === 0 && L.why === 0 && L.review > 2 && L.bulk > 2, L);
+  ok(`Inventory Guard (demo data): the ${L.drawn} locked Apply buttons show, shut, beside Send to review and Add to bulk file; why is said once a list, without the steps`,
+    L.drawn > 2 && L.apply === L.drawn && L.shut === L.drawn && L.review === L.drawn && L.bulk === L.drawn && L.bars > 0 && L.why === L.bars && L.steps === 0, L);
   await shot('clean-invguard-demo');
   await click('.sx-help-btn');
   await sleep(250);
-  ok('…the ⓘ says why there is none, what it waits for, and what to use until then', await ev(`(() => { const t = document.querySelector('#paneInvguard .sx-dr-help').textContent; return /Changes at Amazon/.test(t) && /buttons are hidden/.test(t) && /waits for: /.test(t) && /bulk file/.test(t); })()`), await ev(`document.querySelector('#paneInvguard .sx-dr-help').textContent.slice(0, 600)`));
+  ok('…the ⓘ says they are locked, what they wait for, and what to use until then', await ev(`(() => { const t = document.querySelector('#paneInvguard .sx-dr-help').textContent; return /Changes at Amazon/.test(t) && /buttons are locked/.test(t) && /waits for: /.test(t) && /bulk file/.test(t); })()`), await ev(`document.querySelector('#paneInvguard .sx-dr-help').textContent.slice(0, 600)`));
   await key('Escape');
   await open('daypart', 8000);
   await ev(`document.getElementById('dpDemoBtn').click()`);
@@ -171,15 +172,18 @@ let H = null;
   await ev(`(() => { const s = document.getElementById('dpBrand'); s.value = 'SP'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await until(`!!document.querySelector('#dpMain [data-dpamz]')`, 9000, 'the Apply button of Dayparting\'s demo');
   await sleep(400);
-  ok('Dayparting (demo data): the locked Apply button and its list of steps are not shown; the rest of the card is', await shown('#dpMain [data-dpamz]') === 0 && await shown('#dpMain .dp-locked') === 0 && await shown('#dpMain [data-dpcopy]') === 1);
+  await ev(`(() => { for (let d = document.querySelector('#dpMain [data-dpamz]').closest('details'); d; d = d.parentElement.closest('details')) d.open = true; })()`);
+  await sleep(300);
+  ok('Dayparting (demo data): the locked Apply button shows, shut, with its list of steps, beside the rest of the card', await shown('#dpMain [data-dpamz][disabled]') === 1 && await shown('#dpMain .dp-locked') === 1 && await shown('#dpMain [data-dpcopy]') === 1
+    && await ev(`document.querySelector('#dpMain [data-dpamz]').textContent`) === '🔒 Apply to Amazon');
 
   MODE.store = { 'config/adsApply': { on: true, route: true, dryRun: true } };
   await reload('trends');
   const U = await ig();
-  ok('Apply switched on (config/adsApply): the same buttons are on the page again, nothing changed in the layout', U.drawn > 2 && U.apply > 2 && U.why === 0, U);
+  ok('Apply switched on (config/adsApply): the same buttons are open, nothing changed in the layout', U.drawn > 2 && U.apply === U.drawn && U.shut === 0 && U.why === 0, U);
   await click('.sx-help-btn');
   await sleep(250);
-  ok('…and the ⓘ no longer says they are hidden', await ev(`!/buttons are hidden/.test(document.querySelector('#paneInvguard .sx-dr-help').textContent)`));
+  ok('…and the ⓘ no longer says they are locked', await ev(`!/buttons are locked/.test(document.querySelector('#paneInvguard .sx-dr-help').textContent)`));
   await key('Escape');
   MODE.store = {};
 
