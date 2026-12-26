@@ -3,7 +3,7 @@
  * For every campaign × placement (Top of Search, Rest of Search, Product Page; Off Amazon has no adjustment) it says
  * Raise / Lower / Keep / Not enough data, with the adjustment now and the one proposed, and the evidence; the change goes
  * to the shared review list (Search Term Analysis's: Firestore adsActions) and leaves as an Amazon bulk file row
- * (Entity "Bidding Adjustment"). "Apply now" is drawn but off until Sellora has Amazon edit permission (ADS_APPLY in
+ * (Entity "Bidding Adjustment"). "Apply now" is drawn, locked, until the lock on Apply opens (staApplySteps in
  * search-terms.js); each review item already carries the full call that route will make (api).
  *
  * READS (all loaded by staLoad, Search Term Analysis's loader):
@@ -581,7 +581,7 @@ function plxActBar(P) {
     + (inWait && fine.length ? '<span class="sta-actl af-fine">Decision</span>' + fine.map(([k, t]) => chip(k, t, n[k])).join('') : '')
     + (tick.length ? `<button type="button" class="sta-btn dim sm sta-actall" data-tickall="1">${allOn ? 'Untick' : 'Tick'} ${staInt(tick.length)} on this page</button>` : '')
     // why the table's Apply buttons are locked, said once over it (each row holds one)
-    + (!ADS_APPLY.on && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? `<small class="pk-locked plx-lockwhy" title="${staEsc(ADS_APPLY.why)}">${adsKit(() => pkLockWhy(pkLocked()))}</small>` : '');
+    + (!staApplyOn() && rows.some(r => r.can && (r.dec === 'raise' || r.dec === 'lower')) ? adsKit(() => pkLockNote(pkLocked())) : '');
 }
 
 // Each decision's words and tone (its badge; Download Excel's Decision column).
@@ -599,13 +599,13 @@ function plxDecCell(r) {
     : r.pk === 'off' && r.sp > 0 ? `<a class="sta-btn dim sm" href="${staEsc(plxStHref(r, 'all'))}" data-gost="${staEsc(r.key)}" data-view="all">Its search terms →</a>` : '';
   return `<td class="sta-ev plx-dec${link ? ' has-link' : ''}">${staBadge(B[0], B[1])}${move}<div class="sta-why">${staEsc(r.why || '')}</div>${link}<button type="button" class="sta-linkbtn pk-dlink" data-plxdr="${staEsc(r.key)}">Details</button></td>`;
 }
-// The action cell: Apply now (off until Sellora may change Amazon), Send to review.
+// The action cell: Apply now (until the lock opens, the locked button every page has), Send to review.
 function plxActCell(r) {
   if (r.dec === 'review') return '<td class="plx-actc"><span class="sta-dash">In the review list</span></td>';
   if (!(r.dec === 'raise' || r.dec === 'lower')) return '<td class="plx-actc"><span class="sta-dash">No change proposed</span></td>';
   if (!r.can) return `<td class="plx-actc"><span class="sta-dash" title="Amazon's current adjustment is needed for the bulk file">Needs Amazon's current %</span></td>`;
   return `<td class="plx-actc"><div class="plx-acts">
-      <button type="button" class="sta-btn plx-apply" data-apply="${staEsc(r.key)}"${ADS_APPLY.on ? '' : ' disabled'} title="${staEsc(ADS_APPLY.on ? 'Change it at Amazon now' : ADS_APPLY.why)}">${ADS_APPLY.on ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'}Apply now</button>
+      ${staApplyOn() ? `<button type="button" class="sta-btn plx-apply" data-apply="${staEsc(r.key)}" title="Change it at Amazon now">Apply now</button>` : adsKit(() => pkLockBtn(`data-apply="${staEsc(r.key)}" title="${staEsc(ADS_APPLY.why)}"`, ' sta-btn'))}
       <button type="button" class="sta-btn dim" data-send="${staEsc(r.key)}">Send to review</button></div></td>`;
 }
 
@@ -780,6 +780,7 @@ function plxSelBar() {
   const up = sel.filter(r => r.dec === 'raise').length;
   $('plxSelTxt').innerHTML = `<b>${sel.length} selected</b> · ${up} raise, ${sel.length - up} lower`;
   $('plxSelAdd').textContent = `Send ${sel.length} to review`;
+  $('plxSelLock').innerHTML = adsKit(() => pkLockSet());
 }
 
 // The address plxGoSt opens: Search Term Analysis on the brand, the view and the campaign (#st?brand=SP&view=burn&sub=target&q=…).
@@ -822,7 +823,7 @@ function plxLegend() {
       `After a change is seen at Amazon, ${PLX.COOLDOWN} days before the next one ("Recently changed"); a downloaded change not seen at Amazon yet holds it too. After that the reason says how many of the 30 days are after the change.`])
     + L('What happens to a change', [
       '<b>Send to review</b> puts it in the shared review list (the same one as Search Term Analysis). Approved changes download as an Amazon bulk file (Entity "Bidding Adjustment", the new % as a whole number) to upload in the Ads console.',
-      `<b>Apply now</b> is off: ${staEsc(ADS_APPLY.why)} Each change already carries the exact call Sellora will make then (the campaign's three placements, so the other two are not reset).`,
+      `${staApplyOn() ? '<b>Apply now</b> changes it at Amazon.' : `<b>Apply to Amazon</b> is locked. ${staEsc(ADS_APPLY.why.replace(/\.?$/, '.'))}`} Each change already carries the exact call Sellora will make then (the campaign's three placements, so the other two are not reset).`,
       'Bidding strategy matters: with "Dynamic bids · up and down", Amazon may raise a Top of Search bid by up to 100% on top of the adjustment.']);
 }
 

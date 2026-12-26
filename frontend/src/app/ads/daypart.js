@@ -22,8 +22,7 @@
  * deployed (firestore.rules), in this browser (IndexedDB), and the page says so. Uploading again replaces the rows it shares
  * (brand + date + hour + campaign), never adds them twice.
  *
- * NOTHING REACHES AMAZON unless Search Term Analysis's Apply switches allow it (config/adsApply on + the person's Apply right:
- * staApplyOn / staApplySteps), and then only the increases, as schedule bid rules, after a dry run. Each rule is a review item
+ * NOTHING REACHES AMAZON unless the lock on Apply is open (search-terms.js staApplySteps: every step of it), and then only the increases, as schedule bid rules, after a dry run. Each rule is a review item
  * (adsActions, kind 'daypart') with the usual trail, so PPC History records it; Undo pauses the rule (staUnapply).
  *
  * Reuses (never copies): ads-numbers.js (staTgtOf, ADS_UNITS, adsAsOfPaint), search-terms.js (ADS_CFG, staApplyCfg, staApplyOn,
@@ -823,6 +822,7 @@ function dpPropHtml(b, P) {
     + `<div class="sta-wrap"><table id="dpPropTable" class="xl dp-prop"><thead><tr><th>Weekday</th><th class="num">Hour</th><th>Change</th><th>Finding</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ACoS</th><th class="num">CVR</th><th class="num">Weekday CVR</th></tr></thead>`
     + `<tbody>${rows || '<tr><td colspan="9" class="muted" style="padding:14px">No hour stands out: nothing to change.</td></tr>'}</tbody></table></div>`
     + `<div class="sta-more"><button type="button" class="sta-btn" data-dpprop="apply"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('apply', 'Apply to schedule')}</button>`
+    + (P.list.length ? adsKit(() => pkLockSet()) : '')
     + `<button type="button" class="ghost" data-dpprop="review"${P.list.length && !lock && !DPX.busy ? '' : ' disabled'}${dpSay('review', 'Send to review')}</button><span class="${DPX.bad ? 'sta-bad' : 'sta-dash'}" id="dpPropNote" role="status">${dpEsc(DPX.msg || '')}${DPX.msg && DPX.undo ? ' ' + staUndoBtns(DPX.undo) : ''}</span></div></div>`;
 }
 // Apply to Amazon: the increases as rules (the button, or what it waits for), the decreases for the hourly job, and the steps.
@@ -830,8 +830,8 @@ function dpAmazonHtml(b) {
   const sched = dpSched(b), cells = sched.cells || {}, ids = dpTicked(b, sched);
   const up = dpRules(b, cells, ids, 'up'), dn = dpRules(b, cells, ids, 'down');
   const steps = staApplySteps(), left = steps.filter(s => !s.ok), lock = dpMode(b) === 'observe';
-  const applyBtn = `<button type="button" class="sta-btn" data-dpamz="1"${up.length && !left.length && !lock ? '' : ' disabled'}>${left.length ? '🔒 ' : ''}Apply to Amazon</button>`;
-  const missing = left.length ? `<div class="dp-locked"><b>Apply to Amazon is locked</b> — waiting for: <ul>${left.map(s => `<li>${dpEsc(s.t)} — <span class="sta-dash">${dpEsc(s.who)}</span></li>`).join('')}</ul></div>` : '';
+  const applyBtn = left.length ? adsKit(() => pkLockBtn('data-dpamz="1"')) : `<button type="button" class="sta-btn" data-dpamz="1"${up.length && !lock ? '' : ' disabled'}>Apply to Amazon</button>`;
+  const missing = left.length ? adsKit(() => pkLockNote(left, 'Set it in Amazon yourself for now, with the steps in this card.')) : '';
   const items = ST_RL.items.filter(x => x.kind === 'daypart' && x.brand === b && ['approved', 'applying', 'applied', 'failed', 'undone'].includes(x.status));
   const appr = sched.status === 'approved' && sched.approved;
   const ruleLi = r => `<li><b>${dpEsc(dpDaysTxt(r.days))} ${dpHH(r.start)}:00–${dpHH(r.end)}:00</b> ${dpPctTxt(r.v)} <span class="sta-dash">· ${staInt(r.cnames.length)} campaign${r.cnames.length === 1 ? '' : 's'}</span></li>`;
@@ -944,7 +944,7 @@ function dpLegendOpen() {
     ['Target and break-even', 'The brand\'s own in Lists & settings, for every campaign. No target: ACoS is shown without colours and no strong hour is proposed.'],
     ['Weak hours', `A slot (weekday × hour, last 30 days) with at least $${DPX.minSpend} of spend and ACoS above break-even → −20%; with no sales at all → Paused. Without a break-even, only ACoS over ${DP.LOSS}% (or no sales). At most ${DP.WEAK_MAX} a weekday, highest ACoS first.`],
     ['Strong hours', `At least $${DPX.minSpend} of spend, CVR at least ${DPX.lift}% above that weekday's CVR, and ACoS under three quarters of the target → +10%. At most ${DP.STRONG_MAX} a weekday. Only hours Normal in the saved schedule are proposed.`],
-    ['What reaches Amazon', 'Nothing, until Search Term Analysis\'s Apply switches allow it (the Apply switch and your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
+    ['What reaches Amazon', 'Nothing, until the lock on Apply opens (the safety checks on the server, the Apply switch, your Apply right). Then only the INCREASES of the saved schedule, as Amazon\'s schedule bid rules — a dry run first, then for real, each rule recorded in PPC History with an Undo that pauses it. Decreases and pauses cannot be set by Amazon\'s rules: they wait, approved, for Sellora\'s hourly job on the new server. "Set it in Amazon" lists the same rules as steps to make by hand, today.'],
   ].concat(dscLegendHtml()).map(([t, x]) => `<h4>${t}</h4><p>${dpEsc(x)}</p>`).join('');
   $('dpLegend').classList.remove('hide');
 }

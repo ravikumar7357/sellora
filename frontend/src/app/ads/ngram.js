@@ -506,9 +506,9 @@ function renderNg() {
   base.forEach(g => cnt[ngCls(g, f.min)].push(g));
   ngBoxes(cnt, f, M);
   adsKit(() => smtDraw(M, X, f));   // Small search terms (ads/small-terms.js)
-  ngChips(cnt, base.length, nProt);
   const wk = NG_WK_CLS[f.cls];
   const rows = ngSorted(wk ? cnt.waste.filter(g => g.wk === wk) : f.cls ? cnt[f.cls] || [] : base);
+  ngChips(cnt, base.length, nProt, rows.some(g => ['neg', 'harvest'].includes(ngNext(g, f.min).act)));
   NG_LAST = rows;
   $('ngXlsx').classList.toggle('hide', !ngIsWaste(f.cls));
   ngDraw(rows, f, M, ngRows(X, f, true));
@@ -625,13 +625,15 @@ function ngBoxes(cnt, f, M) {
 }
 // Stage 5: the classification is picked in one place, the boxes above (they add up to every pattern); the bar keeps the two
 // kinds of Waste (they add up to the Waste box), Protected only (a flag on any class, with how many) and Rows.
-function ngChips(cnt, all, nProt) {
+// can: a pattern in the table has a change to send.
+function ngChips(cnt, all, nProt, can) {
   const wkChip = (v, t) => `<button type="button" class="sta-chip ng-wk${NGS.cls === v ? ' on' : ''}" data-wk="${v}" aria-pressed="${NGS.cls === v}" title="${staEsc(NG_WK[NG_WK_CLS[v]])}">${t}<span>${staInt(cnt.waste.filter(g => g.wk === NG_WK_CLS[v]).length)}</span></button>`;
   $('ngActBar').innerHTML = `<button type="button" class="sta-chip ng-all${NGS.cls || NGS.prot ? '' : ' on'}" data-ngall="1" aria-pressed="${!NGS.cls && !NGS.prot}">All<span>${staInt(all)}</span></button>`
     + `<span class="sta-actl" title="Pick a classification with the boxes above: ${staInt(all)} patterns in all">Burning Money</span>`
     + `<span class="ng-wks">${wkChip('waste-ns', 'no sales')}${wkChip('waste-be', 'over break-even')}</span>`
     + `<span class="ng-flag"><button type="button" class="sta-chip ng-prot${NGS.prot ? ' on' : ''}" data-prot="1" aria-pressed="${NGS.prot}" title="Brand and sister-brand terms, product words, main keywords, seasonal words, own and sister ASINs: never negated">Protected only<span>${staInt(nProt)}</span></button></span>`
-    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    + `<label class="sta-pgsz ng-rows">Rows <select id="ngPgSize" aria-label="Rows per page">${[25, 50, 100, 250].map(n => `<option${n === NGS.pgSize ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`
+    + (can ? adsKit(() => pkLockSet('Use the buttons in the table for now.', ' sm')) : '');      // (once over the table, not on each line)
 }
 // N-Gram's own count: its open items (search-terms.js staRlBadge counts every page's).
 function ngRlBadge() {
@@ -809,6 +811,7 @@ function ngSelBar() {
   if (!rows.length) return;
   $('ngSelTxt').innerHTML = `<b>${staInt(rows.length)} selected</b> · ${staMoney(rows.reduce((t, g) => t + g.sp, 0))} ad spend`;
   $('ngSelAdd').textContent = `Add ${rows.length} to the review list`;
+  $('ngSelLock').innerHTML = adsKit(() => pkLockSet('Use Add to the review list for now.'));
 }
 // Search Term Analysis on a pattern's terms (Lower bids instead) or on one term — with N-Gram's window and its product,
 // campaign and stock filters as they are now (24 Nov: never back to another window; the window in use is kept as the one

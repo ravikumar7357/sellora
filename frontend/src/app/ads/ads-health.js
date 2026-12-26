@@ -34,8 +34,8 @@
  * with a chip per suggestion and the day each source reaches ("Data as of").
  * PAUSE THESE (21 Dec 2026, admins only): by the "Out of stock, still spending" chip, a list of the out-of-stock product ads
  * behind it, by campaign, and a Pause for exactly those product ads (never a campaign), through the page kit's shared Apply path
- * only (pkStateItem → pkApplyItems), after a confirm that names each one. Disabled, with what it waits for, until Apply is
- * switched on AND config/adsApply says the backend's ads:'apply' route is live (pzLocks).
+ * only (pkStateItem → pkApplyItems), after a confirm that names each one. Shut, with why, until the lock on
+ * Apply is open (search-terms.js staApplySteps, read by pzLocks).
  * READ-ONLY otherwise: nothing else here saves anything, or changes anything at Amazon.
  * Main functions: ADSH.draw — and inside it load, checks, render, stakePaint, pzOpen. */
 const ADSH = (() => {
@@ -1116,8 +1116,8 @@ const ADSH = (() => {
    * products may be in stock. A confirm names every product ad first (Cancel · "Pause N ads"). The write goes only through the
    * page kit's shared path: pkStateItem(…, 'pause-ad', { reason: 'stock', card: 'oos' }) → pkApplyItems (the Apply switches, the
    * dry-run switch, a review item per ad with its trail in PPC History, an undo kept). Pause is open only when this account is
-   * an admin, Apply is switched on (staApplyOn) AND config/adsApply says the backend's ads:'apply' route is live (route: true);
-   * until then it stays on screen, disabled, saying what it waits for, with Inventory Guard's list as the way to act today.
+   * an admin and the lock on Apply is open (search-terms.js staApplySteps); until then the locked "Apply to Amazon" of every page
+   * stands in its place, with Inventory Guard's list as the way to act today.
    * Ids missing from the ad-group cache are looked up in Amazon's record (adEntities, as Inventory Guard reads it); a product ad
    * with no ad group on record is listed, marked, and left out of the call. Non-admins see none of it. */
   const PZ = { f: null, m: null, locks: null, conf: null, busy: false, msg: '', bad: false, from: null, keys: false };
@@ -1161,13 +1161,11 @@ const ADSH = (() => {
     return { camps: list, ads, go: ads.filter(a => a.ok), nSku: skus.length, sp: skus.reduce((t, r) => t + (r.sp || 0), 0),
       wk: skus.some(r => r.wk != null) ? skus.reduce((t, r) => t + (r.wk || 0), 0) : null, wkTxt: f.wkTxt || '' };
   }
-  // What Pause waits for: Search Term Analysis's Apply steps, its route step read strictly (config/adsApply route: true, set
-  // once the backend's ads:'apply' is live — Apply switched on alone does not count here), and an admin account. [] = open.
+  // What Pause waits for: Search Term Analysis's Apply steps, and an admin account. [] = open.
   async function pzLocks() {
     try { if (typeof staApplyCfg === 'function') await staApplyCfg(); } catch (e) { /* stays locked */ }
-    const route = typeof ADS_CFG !== 'undefined' && ADS_CFG.route === true;
     let left = [];
-    try { left = staApplySteps().map(s => (/Apply route/.test(s.s) ? Object.assign({}, s, { ok: route }) : s)).filter(s => !s.ok); } catch (e) {
+    try { left = staApplySteps().filter(s => !s.ok); } catch (e) {
       left = [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }];
     }
     if (!pzCan()) left.unshift({ s: 'an admin account', t: 'An admin account', who: 'an admin' });
@@ -1194,8 +1192,6 @@ const ADSH = (() => {
     }
     return el;
   }
-  // the lock Search Term Analysis's locked Apply buttons carry (.sta-mf button svg.sta-lock)
-  const PZ_LOCK = '<svg class="sta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const PZ_WK_TIP = 'The whole product\'s (ASIN\'s) ad spend last week (Sunday to Saturday), all its campaigns, as the suggestion shows it';
   function pzTable(M) {
     const asin = a => (a && typeof pkAsinLink === 'function' ? pkAsinLink(a) : esc(a || '—'));
@@ -1236,10 +1232,8 @@ const ADSH = (() => {
     let html, tip;
     if (!L) html = tip = 'Checking whether pausing from Sellora is switched on…';
     else if (L.length) {
-      const wait = 'Waiting for: ' + L.map(s => s.t + ' — ' + s.who).join('; ') + '.';
-      html = `<b>Pausing from Sellora is not switched on yet.</b> <span class="adp-wait">${esc(wait)}</span>`
-        + `<span class="adp-today">To act today: ${see} in Inventory Guard, or pause them in Amazon's Campaign Manager.</span>`;
-      tip = 'Pausing from Sellora is not switched on yet. ' + wait;
+      html = pkLockNote(L, '') + `<span class="adp-today">To act today: ${see} in Inventory Guard, or pause them in Amazon's Campaign Manager.</span>`;
+      tip = 'Waiting for: ' + L.map(s => s.t + ' — ' + s.who).join('; ');
     } else if (!n) {
       html = `None of these can be paused from here: no ad group on record. ${see} in Inventory Guard.`;
       tip = 'No product ad here has an ad group on record';
@@ -1252,7 +1246,7 @@ const ADSH = (() => {
     why.innerHTML = (PZ.msg ? `<span class="adp-res${PZ.bad ? ' adp-bad' : ''}">${esc(PZ.msg)}</span> ` : '') + html;
     go.disabled = PZ.busy || !L || !!L.length || !n;
     go.title = tip;
-    go.innerHTML = (L && L.length ? PZ_LOCK : '') + `Pause ${cnt(n)} ${plural(n, 'ad')}`;
+    pkLockFace(go, !!(L && L.length), `Pause ${cnt(n)} ${plural(n, 'ad')}`);
   }
   function pzOpen(from) {
     if (!pzCan()) return;

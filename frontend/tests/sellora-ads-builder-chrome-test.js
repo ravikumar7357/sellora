@@ -264,6 +264,9 @@ let H = null;
   ok('no campaign under $5 a day, and the total is their sum', C.every(c => c.bud >= 5) && Number(await ev(`document.querySelector('[data-cbtotal]').value`)) === C.reduce((t, c) => t + c.bud, 0), C.map(c => c.bud));
   eq('what is left out, by reason', [await chip('win'), await chip('own'), await chip('acos')], ['2', '1', '2']);
   eq('they start paused', await txt('.cb-step .segbtn.on'), 'Paused');
+  // the locked "Apply to Amazon" (26 Dec 2026; every other place: tests/sellora-ads-apply-everywhere-chrome-test.js)
+  const lock = sel => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(e => { const b = e.querySelector('.pk-apply'), y = e.querySelector('.pk-lwhy'); return !b || !y || !b.getClientRects().length || !y.getClientRects().length ? 'not there' : [b.innerText.trim(), b.disabled && b.matches('.is-locked') ? 'shut' : 'open', y.innerText.trim()].join(' · '); })`);
+  eq('beside the build\'s buttons: the locked "Apply to Amazon", shut, with why', await lock('#cbBody .cb-foot'), ["🔒 Apply to Amazon · shut · Apply is locked: Sellora can't change ads at Amazon yet. Use Send to review for now."]);
   eq('the four best-selling sizes that can be launched (Sage has 10 days of stock)', [await txt('.cb-szbtn'), await Hm(`JSON.stringify(cbBuild(cbModel()).on.map(x => x.sku))`)], ['4 best-selling sizes ▾', J(['NAP-NAT-20', 'NAP-WHT-20', 'NAP-BGE-20', 'NAP-RED-20'])]);
   eq('the stock was never read: that check is open, nothing can be sent or downloaded', [await checks(), await can()], [[['In stock', 'ask'], ['Listing active', 'ok'], ['No double words', 'ok']], [['test', false], ['review', false], ['file', false]]]);
   ok('…in words', /The stock could not be read\./.test(await txt('.cb-saywhy')), await txt('.cb-saywhy'));
@@ -436,6 +439,7 @@ let H = null;
   ok('a campaign opens in Campaigns', /^#camp\?brand=SP&cp=n0$/.test(await ev(`document.querySelectorAll('.lnd-row')[2].querySelector('a').getAttribute('href')`)));
   eq('the two drafts, the newest first', await ev(`[...document.querySelectorAll('.lnd-d b')].map(b => b.textContent)`), ['Napkin', 'Pillow cover']);
   ok('the word that has its orders can be blocked in the old campaigns, and the tab counts it', /cloth napkins/.test(await txt('.lnd-w')) && /6 orders in its new campaign · 1 old campaign, \$\d+ in 30 days/.test(await txt('.lnd-w')) && await txt('#cbTabs .sta-n') === String(await ev(`document.querySelectorAll('.lnd-w').length`)), await txt('.lnd-neg'));
+  eq('…with the locked "Apply to Amazon" once over them, not on each word', await lock('.lnd-neg'), ["🔒 Apply to Amazon · shut · Apply is locked: Sellora can't change ads at Amazon yet. Use Block for now."]);
   await click('.lnd-w [data-lndopen]');
   ok('…opened: where, and what it sold there', /Napkins - Broad/.test(await txt('.lnd-old')) && /95 orders/.test(await txt('.lnd-old')), await txt('.lnd-old'));
   await still();

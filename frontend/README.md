@@ -563,10 +563,17 @@ while the backend is asked again, so the dot stays grey until those answers are 
 - **One row of filters** on every page down to a 1,100 px window: Saved views, Review list and Data notes are in the ⋯ menu, which
   wears the number of changes waiting in the review list. On Product Performance the view (Range report / Columns by date) and the
   parent are in Filters. The chip of the date window is gone when it is the only one: the row of dates shows it.
-- **A locked "Apply to Amazon" shows in its place, shut, with its lock** (since 26 Dec 2026: "you can lock it, but dont hide it"; from 22 Dec
-  until then it was hidden). Why stands beside it in a few plain words (`pkLockWhy` in `core/page-kit.js`): Sellora can't change ads at Amazon
-  yet, or only this account may not. What it waits for, step by step, is behind the ⓘ and in the line's tip. The lock is the page's own
-  (`staApplySteps`): the buttons open by themselves the day `config/adsApply` switches Apply on, nothing has to be undone.
+- **A locked "Apply to Amazon" shows wherever a page offers a change, shut, with its lock** (since 26 Dec 2026: "you can lock it, but dont hide
+  it", then "apply to amazon should appear everywhere"; from 22 Dec until then it was hidden). One button and one wording everywhere, from
+  `core/page-kit.js`: `pkLockBtn`, and `pkLockWhy` beside it in a few plain words (Sellora can't change ads at Amazon yet, or only this account may
+  not; and what to press until then). Over a long list it stands once, not on each line. What it waits for, step by step, is behind the ⓘ and in the
+  line's tip. A new place that offers a change gets it too: `pkActions` has it built in, any other bar takes `pkLockSet(…)`.
+- **What the lock waits for** is in one place, `staApplySteps` in `ads/search-terms.js`: the Editor role, the backend's route, the safety checks on
+  the server, the switch (`config/adsApply`) and the person's own Apply right. **The switch alone opens nothing**: the five safety checks are marks
+  in the code (`STA_SAFE`), no setting can stand for one, and each is set to true only by the change that builds that check. Nothing else has to
+  be undone on that day, but a place with no Apply of its own yet (`pkLockSet`: the bars of ticked rows, Today, the Campaign builder, Dayparting's
+  proposal) stays shut and says so until one is written for it; its changes go through the review list. `tests/ads-apply-lock-test.js`,
+  `tests/sellora-ads-apply-everywhere-chrome-test.js`.
 
 - **A pinned table header stays under the bar** when what stands above the table changes height with no scroll (a message goes, a
   box gets a second line, the top bar gets compact): the layout asks the grid to place it again (`gridPins`; `pin` in the build's

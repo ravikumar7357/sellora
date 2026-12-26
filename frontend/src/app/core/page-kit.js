@@ -890,10 +890,35 @@ function pkVerb(list) {
 function pkLocked() {
   try { return typeof staApplySteps === 'function' ? staApplySteps().filter(s => !s.ok) : [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; } catch (e) { return [{ s: 'the Apply path', t: 'The Apply path', who: 'Sellora' }]; }
 }
-// Why Apply is locked, in a few plain words beside the button (26 Dec 2026): Sellora cannot do it yet, or only this account may not. What each
-// step waits for, and on whom, comes after it (pk-lsteps: on the Advertising pages behind the page's ⓘ, runtime/ppc-layout.css 12b.).
-const pkLockWhy = locked => `<b class="pk-lwhy">${locked.length === 1 && locked[0].s === 'your Apply right' ? 'Apply is locked for your account. An admin can allow it on the Access page.'
-  : 'Apply is locked: Sellora can\'t change ads at Amazon yet. Use Send to review for now.'}</b>`;
+/* THE LOCKED BUTTON (26 Dec 2026; vishesh: "you can lock it, but dont hide it", then "apply to amazon should appear everywhere"): while Apply is
+ * locked, every place of the Advertising pages that offers a change shows this one button, shut, and beside it these words. How it looks:
+ * runtime/ppc-layout.css 12b. What the lock waits for: ads/search-terms.js staApplySteps, the one place that says so.
+ *   pkLockBtn   the button. attrs: what a page needs on it (its own data-…); cls: ' sm' in a small bar
+ *   pkLockWhy   why, in a few plain words: Sellora cannot do it yet, or only this account may not. use: what to press until then, by its name there
+ *   pkLockTxt   the same with the steps after it (pk-lsteps: on the Advertising pages behind the page's ⓘ), pkLockNote: as a line of its own
+ *   pkLockFace  the same look on a button that stands in index.html (its own words come back once Apply is open) */
+const PK_LOCK_T = '🔒 Apply to Amazon';
+const pkLockBtn = (attrs, cls) => `<button type="button" class="pk-apply is-locked${cls || ''}"${attrs ? ' ' + attrs : ''} disabled>${PK_LOCK_T}</button>`;
+const pkLockWhy = (locked, use = 'Use Send to review for now.') => `<b class="pk-lwhy">${locked.length === 1 && locked[0].s === 'your Apply right' ? 'Apply is locked for your account. An admin can allow it on the Access page.'
+  : `Apply is locked: ${locked.some(x => !x.here) ? 'Sellora can\'t change ads at Amazon yet' : 'it is not ready in this place yet'}.${use ? ' ' + use : ''}`}</b>`;
+const pkLockTip = locked => pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '));
+const pkLockTxt = (locked, use, steps) => `${pkLockWhy(locked, use)}<span class="pk-lsteps"> ${steps || `Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}`}</span>`;
+const pkLockNote = (locked, use, steps) => `<small class="pk-locked" title="${pkLockTip(locked)}">${pkLockTxt(locked, use, steps)}</small>`;
+function pkLockFace(b, locked, words) {
+  b.classList.add('pk-apply');
+  b.classList.toggle('is-locked', locked);
+  b.textContent = locked ? PK_LOCK_T : words;
+}
+/* A PLACE WITH NO APPLY OF ITS OWN YET: the bars of ticked rows, the Campaign builder, Today, Dayparting's proposal, and a long list (once over it, not on
+ * each line). Its changes go to the review list, or into the file. So the day the lock opens the button stays shut there, and says so, until Apply is
+ * written for that place: then its pkActions or its own handler takes this one's place. Nothing here can send anything. */
+const PK_NOT_HERE = { s: 'Apply in this place', t: 'Apply is written for this place', who: 'Sellora', here: true };
+// (only the person's own right missing: having it would open nothing here either)
+const pkLockHere = () => { const l = pkLocked(); return l.some(x => x.s !== 'your Apply right') ? l : [PK_NOT_HERE]; };
+// These places are part of the Advertising layout (html.sx-on; their styles are in runtime/ppc-layout.css). A browser that has it switched off keeps the page as it was.
+const pkLockNew = h => { try { return document.documentElement.classList.contains('sx-on') ? h : ''; } catch (e) { return h; } };
+// The button and its words, for a bar or over a list. (Its two parts are items of the bar that holds them: .pk-lockset.)
+const pkLockSet = (use, cls) => pkLockNew(`<span class="pk-lockset">${pkLockBtn('', cls)}${pkLockNote(pkLockHere(), use)}</span>`);
 /**
  * One action bar. spec: { id, list: () => changes (each { act, what, where, now, after, bulkSkip? }), apply(list, dry) →
  * { msg, results: [{ ok, what, would, error }] }, review(list) → msg, bulk(list) → msg, demo: () => bool, size: 'sm' }.
@@ -910,14 +935,12 @@ function pkActionsHtml(id) {
   const noBulk = list.filter(x => x.bulkSkip).length;
   return `<div class="pk-acts${sm ? ' pk-acts-sm' : ''}" data-pkacts="${pkEsc(id)}" role="group" aria-label="Actions">`
     + `<span class="pk-btns">${locked.length
-      ? `<button type="button" class="pk-apply is-locked${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}" disabled>🔒 Apply to Amazon</button>`
+      ? pkLockBtn(`data-pkact="apply" data-pkid="${pkEsc(id)}"`, sm)
       : `<button type="button" class="pk-apply${sm}" data-pkact="apply" data-pkid="${pkEsc(id)}"${dis}>Apply to Amazon</button>`}`
     + `<button type="button" class="ghost${sm}" data-pkact="review" data-pkid="${pkEsc(id)}"${dis}>Send to review</button>`
     + `<button type="button" class="ghost${sm}" data-pkact="bulk" data-pkid="${pkEsc(id)}"${n && noBulk < n ? '' : ' disabled'}${noBulk ? ` title="${pkEsc(noBulk + ' of these cannot go in the bulk file: ' + (list.find(x => x.bulkSkip) || {}).bulkSkip)}"` : ''}>Add to bulk file</button></span>`
     + `<small class="pk-what">${n ? pkEsc(pkVerb(list)) : 'Nothing ticked'}${noBulk && noBulk < n ? ` · ${noBulk} not in the bulk file` : ''}</small>`
-    + (!locked.length ? '' : `<small class="pk-locked" title="${pkEsc('Waiting for: ' + locked.map(x => x.t + ' — ' + x.who).join('; '))}">${pkLockWhy(locked)}<span class="pk-lsteps"> ${s.compact
-      ? `🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}`
-      : `Apply is locked — waiting for: ${locked.map(x => `${pkEsc(x.s)} (${pkEsc(x.who)})`).join(', ')}`}</span></small>`)
+    + (!locked.length ? '' : pkLockNote(locked, undefined, s.compact ? `🔒 Apply locked: waiting for ${pkEsc(locked[0].s)}${locked.length > 1 ? ` and ${locked.length - 1} more step${locked.length > 2 ? 's' : ''}` : ''}` : ''))
     + '</div>';
 }
 // Redraw every bar of one id on screen (after a tick).
@@ -925,14 +948,21 @@ function pkActionsRefresh(id) {
   try { document.querySelectorAll(`[data-pkacts="${id}"]`).forEach(el => { el.outerHTML = pkActionsHtml(id); }); } catch (e) { /* tests */ }
 }
 // A message for the person: in the drawer when it is open, and in the line at the bottom of the screen.
+// The bar of the ticked changes stands at the foot too (.sta-selbar): the words go above it, never on its buttons. Placed again when the bar comes, goes or
+// takes another line while the words stand there (a row ticked after them; on a phone its buttons and why Apply is locked wrap).
+function pkMsgPlace() {
+  if (typeof window === 'undefined') return;                 // (a test without a page)
+  const t = $('pkToast'), bars = [...document.querySelectorAll('.sta-selbar')], H = window.innerHeight;
+  const bar = bars.filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - 90);
+  t.style.bottom = bar ? Math.round(H - bar.top + 10) + 'px' : '';
+  if (!PK.barSee && typeof ResizeObserver === 'function') { PK.barSee = new ResizeObserver(pkMsgPlace); bars.forEach(b => PK.barSee.observe(b)); }
+}
 function pkMsg(text, bad) {
   const t = $('pkToast');
   t.innerHTML = `<span>${pkEsc(text)}</span><button type="button" class="sta-linkbtn" data-pktoastx="1">OK</button>`;
   t.classList.toggle('pk-bad', !!bad);
   t.classList.remove('hide');
-  // the bar of the ticked changes stands at the foot too (.sta-selbar): the words go above it, never on its buttons
-  const H = typeof window === 'undefined' ? 0 : window.innerHeight, bar = H ? [...document.querySelectorAll('.sta-selbar')].filter(b => b.offsetHeight > 0).map(b => b.getBoundingClientRect()).find(r => r.top < H && r.bottom > H - 90) : null;
-  t.style.bottom = bar ? Math.round(H - bar.top + 10) + 'px' : '';
+  pkMsgPlace();
   clearTimeout(PK.toastT);
   PK.toastT = setTimeout(() => t.classList.add('hide'), 12000);
   if (PK.dr) { const el = $('pkDrMsg'); if (el) el.textContent = text; }
