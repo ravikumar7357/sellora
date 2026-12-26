@@ -437,6 +437,16 @@ async function igSend(list) {
   for (const o of list) { await staRlSave(igItem(IG.brand, o.r, o.p, o.card, 'review')); n++; }
   return `${n} change${n === 1 ? '' : 's'} sent to the review list (reason: stock).`;
 }
+// "Send to review" of the bar over every ticked change: "Saving…" on it until they are in, one send at a time; a save that failed is said there too.
+async function igReview(btn) {
+  if (IG.saving) return;
+  IG.saving = true;
+  const saved = staSaving(btn);
+  try { IG.msg = await igSend(igTicked()); } catch (e) { IG.msg = 'Could not send to review: ' + saveErrWhy(e) + '.'; }
+  IG.saving = false;
+  saved();
+  renderInvGuard();
+}
 /**
  * Apply the ticked rows at Amazon through the page kit's shared path (core/page-kit.js pkApplyItems, the Search Term Analysis
  * path every page uses): locked → nothing sent, the missing steps said; else each becomes a review item approved by this
@@ -1246,7 +1256,7 @@ function igWire() {
       showTab(d.iggo);
     }
     else if (d.igact === 'apply') igConfirmOpen();
-    else if (d.igact === 'review') { IG.msg = await igSend(igTicked()); renderInvGuard(); }
+    else if (d.igact === 'review') await igReview(t);
     else if (d.igact === 'bulk') { IG.msg = await igBulk(igTicked()); renderInvGuard(); }
   });
   pane.addEventListener('change', e => {

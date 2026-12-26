@@ -9,7 +9,8 @@
  * Main functions: lndDraw, lndBlocks, lndClick (its buttons, called by cbWire), lndSheets (its part of the Excel file). */
 
 // asked: adCampDays was asked for in this visit; open: the word whose old campaigns are listed; del: the draft whose Delete was pressed once.
-const LNDS = { asked: false, open: '', del: '', busy: false };
+// busy: what is being sent to the review list, a word's id or 'all'; '' = nothing.
+const LNDS = { asked: false, open: '', del: '', busy: '' };
 const lndDraft = id => ST_RL.items.find(x => x && x.id === id && x.status === 'draft') || null;
 // Who touched a draft last, and when: "Vansh, 23 Dec, 10:32".
 const lndWhoTxt = x => { const e = (x.trail || []).filter(Boolean).slice(-1)[0] || {}; return [e.person || staWho(e.email) || x.by, STA_DTL.format(x.up || x.at || Date.now())].filter(Boolean).join(', '); };
@@ -24,10 +25,10 @@ function lndBlocks(M) {
   if (!ST_RL.items.some(x => x && x.kind === 'launch' && ['exported', 'done'].includes(x.status))) return (M.blocks = []);
   return (M.blocks = lndFind({ items: ST_RL.items, rows: cbSta('30').rows, ent: staEnt, tgts: b => ['30', '30y'].map(w => staTgtsOf(b, w).rows), negAt: lndNegAt, open: lndNegOpen }));
 }
-// Send the negatives of some words to the review list: as many as the day's limit of the brand leaves room for.
-async function lndBlock(list) {
+// Send the negatives of some words to the review list: as many as the day's limit of the brand leaves room for. which: the button pressed, a word's id or 'all'.
+async function lndBlock(list, which) {
   if (LNDS.busy || !list.length) return;
-  LNDS.busy = true;
+  LNDS.busy = which || 'all';
   const left = {}, items = [];
   let over = 0;
   list.forEach(w => w.old.forEach(r => {
@@ -36,11 +37,12 @@ async function lndBlock(list) {
     left[r.brand]--;
     items.push(Object.assign(staNegItem(r, 'negativeExact', 'ag'), { lid: w.x.id, why: `"${w.t}" has its own exact campaign now, with ${cbS(w.o, 'order')} there: ${w.cn}`, ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: cbSta('30').settled ? 'settled' : '30d' } }));
   }));
+  if (items.length) renderBuilder();
   try {
     if (items.length) await staRlSaveMany(items);
     pkMsg((items.length ? `${cbS(items.length, 'negative')} sent to the review list.` : '') + (over ? ` ${cbS(over, 'negative')} not sent: the limit is ${STA.DAY_MAX} a day for a brand.` : ''), !items.length);
   } catch (e) { pkMsg(`Not sent: ${saveErrWhy(e)}`, true); }
-  LNDS.busy = false;
+  LNDS.busy = '';
   staRlBadge();
   renderBuilder();
 }
@@ -50,12 +52,12 @@ function lndBlocksHtml(M, L) {
   const row = w => {
     const on = LNDS.open === w.id;
     return `<li class="lnd-w${on ? ' on' : ''}"><span class="cb-wn"><button type="button" class="cb-openb" data-lndopen="${cbEsc(w.id)}" aria-expanded="${on}"><b>${cbEsc(w.t)}</b> ${on ? '▴' : '▾'}</button><small>${cbS(w.o, 'order')} in its new campaign · ${cbS(new Set(w.old.map(r => r.cid)).size, 'old campaign')}, ${staMoney0(w.sp)} in 30 days</small></span>`
-      + `<button type="button" class="sta-btn sm" data-lndblock="${cbEsc(w.id)}"${LNDS.busy ? ' disabled' : ''} aria-label="Block ${cbEsc(w.t)} in the old campaigns">Block</button>`
+      + `<button type="button" class="sta-btn sm" data-lndblock="${cbEsc(w.id)}"${LNDS.busy ? ' disabled' : ''}${LNDS.busy === w.id ? ' data-saving="1"' : ''} aria-label="Block ${cbEsc(w.t)} in the old campaigns">${LNDS.busy === w.id ? STA_SAVING : 'Block'}</button>`
       + (on ? `<ul class="lnd-old">${w.old.map(r => `<li><span>${cbEsc(r.cn || 'Campaign ' + r.cid)}<small>${cbEsc(r.agn || '')}${r.mt ? ' · ' + cbKind(r.mt) : ''}</small></span><em>${cbS(r.o, 'order')} · ${staMoney0(r.sp)}</em></li>`).join('')}</ul>` : '') + '</li>';
   };
   return `<section class="lnd-sec lnd-neg"><h3 class="cb-h">Block in the old campaigns <span class="sta-n">${staInt(L.length)}</span></h3>`
     + `<p class="cb-dim">These words sell in their new campaign now. Blocked in the old ones, all their clicks go there. The change waits in the review list first.</p><ul class="cb-wl">${L.slice(0, 25).map(row).join('')}</ul>`
-    + (L.length > 1 ? `<button type="button" class="ghost" data-lndall="1"${LNDS.busy ? ' disabled' : ''}>Block all: ${cbS(n, 'negative')}</button>` : '') + '</section>';
+    + (L.length > 1 ? `<button type="button" class="ghost" data-lndall="1"${LNDS.busy ? ' disabled' : ''}${LNDS.busy === 'all' ? ' data-saving="1"' : ''}>${LNDS.busy === 'all' ? STA_SAVING : `Block all: ${cbS(n, 'negative')}`}</button>` : '') + '</section>';
 }
 
 /* ---------- drafts ---------- */
@@ -111,13 +113,13 @@ async function lndClick(at, again) {
   if ((b = at('[data-lndopen]'))) { LNDS.open = LNDS.open === b.dataset.lndopen ? '' : b.dataset.lndopen; again(`[data-lndopen="${b.dataset.lndopen}"]`); return true; }
   if ((b = at('[data-lndblock]')) || at('[data-lndall]')) {
     const bs = cbBrands(), all = lndBlocks(cbModel()).filter(w => bs.includes(w.brand));
-    await lndBlock(b ? all.filter(w => w.id === b.dataset.lndblock) : all);
+    await lndBlock(b ? all.filter(w => w.id === b.dataset.lndblock) : all, b ? b.dataset.lndblock : 'all');
     return true;
   }
   if ((b = at('[data-lnddraft]'))) { const x = lndDraft(b.dataset.lnddraft); if (x) cbDraftOpen(x); renderBuilder(); cbUpTop(); return true; }
   if ((b = at('[data-lnddel]'))) {
     const id = b.dataset.lnddel;
-    if (LNDS.del === id) await lndDelete(id); else { LNDS.del = id; again(`[data-lnddel="${id}"]`); }
+    if (LNDS.del === id) { staSaving(b, 'Deleting…'); await lndDelete(id); } else { LNDS.del = id; again(`[data-lnddel="${id}"]`); }
     return true;
   }
   return false;
