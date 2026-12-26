@@ -907,8 +907,14 @@ function pkAdvertisedHtml(b, cids, winLabel, pack) {
 const PK_REC = {};
 function pkRecOpen(o) {
   const id = 'dr:' + o.key;
-  PK_REC[id] = { o, own: (o.own || []).map(c => Object.assign({}, c, { on: c.on !== false })) };
   const rows = o.rows || (o.where ? pkWhereRows(Object.assign({ brand: o.brand }, o.where)) : []);
+  // a state change that is out in a bulk file already: said, and not ticked again
+  const sent = (key, b) => { const x = typeof ST_RL !== 'undefined' && ST_RL.items.find(y => y.status === 'exported' && y.brand === b && y.key === key), t = x ? staRlWhy(x) : ''; return t && t.charAt(0).toUpperCase() + t.slice(1); };
+  PK_REC[id] = { o, own: (o.own || []).map(c => { const t = c.item && c.item.kind === 'stock' && sent(c.item.key, c.item.brand); return Object.assign({}, c, { on: c.on !== false && !t }, t && !c.note ? { note: t } : {}); }) };
+  rows.forEach(r => {
+    const act = r.pick || (r.act && r.act.act), t = r.fixed == null && !r.covered && PK_ACT[act] && act !== 'none' && sent(pkStateKey(o.brand, r, act), o.brand);
+    if (t) { r.on = false; r.out = true; r.act = Object.assign({}, r.act, { note: t }); }
+  });
   const list = () => PK_REC[id].own.filter(c => c.on).concat(pkWhereChanges(id, o.brand, { reason: o.reason || 'details', why: o.whyText || '', stock: o.itemStock }));
   // after a button: the page redraws, and the drawer opens again on what is now true (a change sent is not offered twice)
   const done = o.done || o.reopen ? w => { if (o.done) o.done(w); try { if (o.reopen && pkDrawerIsOpen(o.key)) o.reopen(); } catch (e) { /* the page redraws it */ } } : null;
@@ -1048,7 +1054,7 @@ function pkSaySent(r, done) {
   staSayAdded(pkEsc(msg), staAdded(o.added, { view: o.view || 'all', back: done || null }), bad);
   return msg;
 }
-// Run one button of a bar. "Send to review" says "Saving…" until the changes are in the list, on the button pressed (btn), and takes one press at a time.
+// Run one button of a bar. "Send to review" and "Add to bulk file" say "Saving…" until the changes are in the list, on the button pressed (btn), and take one press at a time.
 async function pkRun(id, what, btn) {
   const s = PK.acts[id];
   if (!s) return '';
@@ -1056,17 +1062,15 @@ async function pkRun(id, what, btn) {
   const list = s.list() || [];
   if (!list.length) return pkMsg('Nothing ticked.', true);
   if (what === 'apply') return pkConfOpen(id, list);
-  if (what === 'review') {
-    if (PK.saving) return '';
-    PK.saving = true;
-  }
-  const saved = what === 'review' && typeof staSaving === 'function' ? staSaving(btn) : () => {};
+  if (PK.saving) return '';
+  PK.saving = true;
+  const saved = typeof staSaving === 'function' ? staSaving(btn) : () => {};
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
     if (s.done) s.done(what);
     return pkSaySent(msg, s.done ? () => s.done('undo') : null);
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review: ' + (typeof saveErrWhy === 'function' ? saveErrWhy(e) : e.message || e) : 'write the bulk file: ' + (e.message || e)), true); } finally {
-    if (what === 'review') PK.saving = false;
+    PK.saving = false;
     saved();
   }
 }
@@ -1168,13 +1172,14 @@ async function pkApplyItems(items, dry) {
  * where-row { cid, ag, cn, agn, sku, asin }, act one of pause-ad · enable-ad · pause-cp · enable-cp · enable-ag · create.
  * o: { reason (the page), why, budget, bid, card }. enable-ag has no Amazon call yet: it goes to review.
  */
+const pkStateKey = (b, r, act) => `stk:${act}:${act === 'create' ? b + ':' + (r.sku || r.asin) : act.endsWith('-cp') ? r.cid : r.ag + ':' + (r.sku || '')}`;
 function pkStateItem(b, r, act, o) {
   o = o || {};
   const sk = Object.assign({ act, card: o.card || o.reason || '', asin: r.asin || '', sku: r.sku || '', resume: '' }, o.stock || {});
   const cn = act === 'create' ? `Sellora auto · ${typeof staBrandName === 'function' ? staBrandName(b) : b} · ${r.sku || r.asin}` : r.cn || '';
   if (act === 'create') sk.create = { name: cn, budget: o.budget || 10, bid: o.bid || 0.5, sku: r.sku || '' };
   return { id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: b, kind: 'stock', reason: o.reason || 'stock',
-    key: `stk:${act}:${act === 'create' ? b + ':' + (r.sku || r.asin) : act.endsWith('-cp') ? r.cid : r.ag + ':' + (r.sku || '')}`,
+    key: pkStateKey(b, r, act),
     term: r.sku || r.asin || cn, target: cn, cid: act === 'create' ? '' : r.cid || '', ag: act === 'create' ? '' : r.ag || '', cn, agn: r.agn || '', stock: sk,
     what: `${PK_ACT[act] || act}${r.sku ? ' · ' + r.sku : ''}`, why: o.why || '',
     status: 'review', by: typeof staWho === 'function' ? staWho(ME.email) : String(ME.email || ''), byEmail: ME.email || '', at: Date.now(),
@@ -1194,16 +1199,11 @@ async function pkReviewItems(items) {
   const R = await staRlAdd(items);
   return { msg: R.msg, added: R.added, bad: R.bad };
 }
-// The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand.
+// The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand; each change in it is kept in the review list as downloaded (staFileNow).
 async function pkBulkItems(items, tag) {
-  const pairs = [], skips = [];
-  items.forEach(x => {
-    const b = staBulkRow(x);
-    if (!b || b.skip) skips.push(`${x.what || x.term || x.cn}: ${(b && b.skip) || 'not in the bulk file'}`);
-    else (b.rows || [b.row]).forEach(row => pairs.push({ x, row }));
-  });
-  if (pairs.length) await staBulkFiles(pairs, tag || 'changes');
-  return `${pairs.length} row${pairs.length === 1 ? '' : 's'} in the bulk file${skips.length ? ` · ${skips.length} left out (${skips.slice(0, 2).join('; ')}${skips.length > 2 ? '…' : ''})` : ''}.`;
+  const msg = await staFileNow(items, tag || 'changes'), no = /^Not downloaded: ([^]*)\.$/.exec(msg);
+  if (no) throw new Error(no[1]);      // (no file: nothing has changed, so the page is not drawn again and what the person ticked stays as it is)
+  return msg;
 }
 
 /* ---------- the Excel writer (the bulk file's, moved here from Search Term Analysis) ---------- */

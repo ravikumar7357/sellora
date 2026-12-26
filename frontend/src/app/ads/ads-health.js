@@ -1482,10 +1482,10 @@ const ADSH = (() => {
       } catch (e) { /* the generic drawer below */ }
     }
     const asins = isProd ? [...new Set(ds.map(d => String(d.a || '').toUpperCase()).filter(Boolean))] : [];
-    const E = pkEnt(b) || {};
     const own = fid === 'pause' ? ds.map(d => {
-      const rec = (E.cp || {})[d.cid], cn = d.name || cnameOf(b, d.cid);
-      return { act: 'pause-cp', item: pkStateItem(b, { cid: d.cid, cn }, 'pause-cp', { reason: 'overview', why: f.title }), what: 'Pause campaign', where: cn,
+      // (both brands on screen: each campaign's own brand, so its change goes in that brand's file)
+      const x = brandOf(d), rec = ((pkEnt(x) || {}).cp || {})[d.cid], cn = d.name || cnameOf(x, d.cid);
+      return { act: 'pause-cp', item: pkStateItem(x, { cid: d.cid, cn }, 'pause-cp', { reason: 'overview', why: f.title }), what: 'Pause campaign', where: cn,
         now: 'Campaign ' + (rec ? pkState(rec[1]) || 'not read' : 'not read'), after: 'Campaign paused', on: true };
     }) : [];
     const sumOf = k => ds.reduce((t, d) => t + (Number(d[k]) || 0), 0);
