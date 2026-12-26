@@ -947,8 +947,7 @@ async function pkRun(id, what) {
   if (what === 'apply') return pkConfOpen(id, list);
   try {
     const msg = what === 'review' ? await s.review(list) : await s.bulk(list.filter(x => !x.bulkSkip));
-    // (no file: nothing has changed, so what the person ticked stays as it is)
-    if (s.done && !/^Not downloaded/.test(msg || '')) s.done(what);
+    if (s.done) s.done(what);
     return pkMsg(msg || 'Done.', /could not|fail|not /i.test(msg || ''));
   } catch (e) { return pkMsg('Could not ' + (what === 'review' ? 'send to review' : 'write the bulk file') + ': ' + (e.message || e), true); }
 }
@@ -1078,9 +1077,11 @@ async function pkReviewItems(items) {
   return `${items.length} change${items.length === 1 ? '' : 's'} sent to the review list.`;
 }
 // The bulk file for review items: staBulkRow per item (kinds it does not know say why), one file per brand; each change in it is kept in the review list as downloaded (staFileNow).
-function pkBulkItems(items, tag) {
+async function pkBulkItems(items, tag) {
   pkMsg('Saving…');
-  return staFileNow(items, tag || 'changes');
+  const msg = await staFileNow(items, tag || 'changes'), no = /^Not downloaded: ([^]*)\.$/.exec(msg);
+  if (no) throw new Error(no[1]);      // (no file: nothing has changed, so the page is not drawn again and what the person ticked stays as it is)
+  return msg;
 }
 
 /* ---------- the Excel writer (the bulk file's, moved here from Search Term Analysis) ---------- */

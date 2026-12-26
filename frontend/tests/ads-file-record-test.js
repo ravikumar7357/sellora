@@ -55,7 +55,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     const F = mk(), fid = F.C.staDrOpen(F.row.key);
     F.refuse = true;
     await F.C.pkRun(fid, 'bulk');
-    ok('the save fails: no file, nothing kept, and it says so in words', F.sheets.length === 0 && F.names.length === 0 && F.items().length === 0 && F.C.ST_RL.items.length === 0 && /^Not downloaded: you don't have permission to save this\. OK$/.test(F.said()), F.said());
+    ok('the save fails: no file, nothing kept, and it says so in words', F.sheets.length === 0 && F.names.length === 0 && F.items().length === 0 && F.C.ST_RL.items.length === 0 && /^Could not write the bulk file: you don't have permission to save this OK$/.test(F.said()), F.said());
     ok('…the change is still there to send', F.C.PK_REC[fid].own.some(c => c.on && c.item.pathKey === F.row.pathKey));
     F.refuse = false;
     await F.C.pkRun(fid, 'bulk');
@@ -93,12 +93,12 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('a shared login: the name is asked first', !N.S.$('ppchDlg').classList.contains('hide') && N.sheets.length === 0);
     N.C.ppchDlgClose(false);
     await run;
-    ok('…no name: no file, and why', N.sheets.length === 0 && N.items().length === 0 && /^Not downloaded: on a shared login Sellora needs the name of the person making the change\./.test(N.said()), N.said());
+    ok('…no name: no file, and why', N.sheets.length === 0 && N.items().length === 0 && /^Could not write the bulk file: on a shared login Sellora needs the name of the person making the change/.test(N.said()), N.said());
 
     const U = mk(), uid = U.C.staDrOpen(U.row.key);
     U.C.ST_RL.where = '';
     await U.C.pkRun(uid, 'bulk');
-    ok('the review list is not read yet: no file that nobody would find again', U.sheets.length === 0 && U.C.ST_RL.items.length === 0 && /^Not downloaded: the review list is still being read — try again in a moment\./.test(U.said()), U.said());
+    ok('the review list is not read yet: no file that nobody would find again', U.sheets.length === 0 && U.C.ST_RL.items.length === 0 && /^Could not write the bulk file: the review list is still being read — try again in a moment/.test(U.said()), U.said());
   }
 
   // Inventory Guard on its made-up account (Ridhi), with a shared list; rows: what each file holds
