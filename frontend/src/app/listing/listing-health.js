@@ -35,6 +35,7 @@ const H_SWEEP_PAR = 3;
 const H_APLUS_MAX = 1500;
 let HEALTH = { SP: null, CPC: null };
 let H_LOADED = false;
+const H_UNREAD = {};          // brand → why its snapshot could not be read (the Advertising pages say it: core/page-kit.js pkListsBad)
 let H_SORT = { k: 'score', dir: 1 };          // worst first by default
 let H_RENDER = { rows: [], defs: [], val: () => '' };
 let H_VIEW = 'child';         // 'child' = one row per listing, 'parent' = rolled up by parent ASIN

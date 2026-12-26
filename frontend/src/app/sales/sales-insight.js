@@ -357,7 +357,7 @@ function viLoad(force) {
           // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
           data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,
             at: viStockAt(s.at), skuOf };
-        } catch (e) { /* no stock: "out of stock" is never claimed */ }
+        } catch (e) { (data.noStock = data.noStock || {})[b] = e; /* no stock: "out of stock" is never claimed (Inventory Guard says why) */ }
       }));
     }
     VI.data = data;

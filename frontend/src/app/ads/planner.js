@@ -444,8 +444,8 @@ function renderPlanner() {
   const rows = dPlanParents();
   renderPlannerKpis(rows, weeks);
   if (!rows.length) {
-    $('dPlanTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">No parents yet — take a snapshot on the BSR Audit tab first. '
-      + 'The rows here come from it, so nothing has to be typed.</td></tr></tbody>';
+    $('dPlanTable').innerHTML = '<tbody><tr><td class="muted" style="padding:14px">'
+      + (D_UNREAD || (adsKit(() => pkListsBad()) || []).length ? 'The rows could not be read: the message at the top says why.' : 'No parents yet — take a snapshot on the BSR Audit tab first. The rows here come from it, so nothing has to be typed.') + '</td></tr></tbody>';
     adsPager('dPlanTable', 0, '', renderPlanner);
     return;
   }

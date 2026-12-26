@@ -29,6 +29,7 @@ let BSR = { SP: {}, CPC: {} };             // brand → { week → { parent: {ra
 let BSR_WEEKS = { SP: [], CPC: [] };       // brand → the weeks stored, oldest first
 let BSR_META = {};                         // "brand__week" → { takenOn, backdated }
 let BSR_LOADED = false;
+const BSR_UNREAD = {};                     // brand → why its history could not be read (core/page-kit.js pkListsBad)
 let BSR_SORT = { k: 'risk', dir: -1 };     // Compare table sort: 'risk' (money at stake, the default) or a column key; -1 = biggest first
 let BSR_RENDER = { rows: [], defs: [], val: () => '', all: [] };   // what the table shows now — Export and the side panel read it
 
@@ -55,6 +56,7 @@ async function loadBsrCache() {
     try {
       const idx = await getDoc(doc(db, 'bsr', brand));
       const weeks = idx.exists() ? (idx.data().weeks || []) : [];
+      delete BSR_UNREAD[brand];
       BSR_WEEKS[brand] = weeks.slice().sort();
       BSR[brand] = {};
       // Only the two most recent weeks are needed to draw the comparison; older weeks stay on disk
@@ -68,6 +70,7 @@ async function loadBsrCache() {
         BSR_META[`${brand}__${week}`] = { takenOn: data.takenOn || '', backdated: !!data.backdated };
       }));
     } catch (e) {
+      BSR_UNREAD[brand] = e;
       bMsg(`Could not load ${BRAND_NAME[brand]} BSR history: ${e.message || e}`, true);
     }
   }
@@ -223,6 +226,7 @@ $('bSnap').onclick = async () => {
       const weeks = [...new Set([...(BSR_WEEKS[brand] || []), week])].sort();
       await setDoc(doc(db, 'bsr', brand), { weeks, at: serverTimestamp() });
       BSR_WEEKS[brand] = weeks;
+      delete BSR_UNREAD[brand];
       BSR[brand][week] = byParent;
       BSR_META[`${brand}__${week}`] = { takenOn: today.toISOString().slice(0, 10), backdated: back };
       saved.push(`${BRAND_NAME[brand]} ${Object.keys(byParent).length} parents`);

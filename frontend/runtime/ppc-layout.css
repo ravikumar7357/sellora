@@ -360,9 +360,20 @@ html.sx-on body.sx-ads .main>[id^="pane"] table:not(.dsc-cal) :is(td,th){padding
 /* ---- empty, loading and error: one look (the kit's pkEmpty / pkLoading / pkError, like Dayparting's "Connect hourly data") ---- */
 html.sx-on body.sx-ads .pk-state{padding:24px 16px;border:1px solid var(--card-line);border-style:solid;background:var(--card);text-align:left}
 html.sx-on body.sx-ads td.sta-state{padding:16px}
+/* a table with nothing in it because it could not be read (26 Dec 2026): the card with the reason and "Try again" is its one row, as high as it needs */
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost{height:auto !important}
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost>:not(.pkg-full){display:none !important}
+html.sx-on body.sx-ads .pkg .tabulator-row.pk-lost>.pkg-full{position:static;display:block;padding:0}
+html.sx-on body.sx-ads .pkg .pk-lost .pkg-c{display:block;overflow:visible;max-height:none;padding:0;border:0;line-height:1.5;white-space:normal}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state{display:block !important;border:0}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state,html.sx-on body.sx-ads .pkg .pk-lost .pk-state *{white-space:normal !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state>:is(b,p){display:block !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state>div{display:flex !important}
+html.sx-on body.sx-ads .pkg .pk-lost .pk-state button{white-space:nowrap !important}
+@media (max-width:760px){html.sx-on body.sx-ads [data-pkretry]{min-height:44px;padding-inline:16px}}   /* a finger */
 
 /* ---- a save on its way (26 Dec 2026; search-terms.js staSaving): the button pressed says "Saving…", grey and readable, not half gone like a button that is off ---- */
-html.sx-on body.sx-ads button[data-saving]:disabled{opacity:1;background:var(--chip);color:var(--muted);border-color:transparent;box-shadow:none;cursor:progress}
+html.sx-on body.sx-ads button[data-saving]:disabled{opacity:1;background:var(--chip);color:var(--muted);border-color:transparent;box-shadow:none;cursor:progress;transition:none}   /* (at once: half way through the change of color the words were hard to read) */
 /* Dayparting draws itself anew when a save starts and when it has answered: its table is a plain one for a moment, and the browser moved the page by the
  * difference, so a second press on the same place opened a row's details. Here the page stays where it is. */
 html.sx-on body.sx-ads #dpMain{overflow-anchor:none}

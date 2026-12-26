@@ -50,6 +50,7 @@ const KNOWN_FAILING = {
 const SECONDS = {
   'ads-saving-test.js': 4, 'sellora-ads-saving-chrome-test.js': 75,
   'ads-undo-test.js': 4, 'sellora-ads-undo-chrome-test.js': 60,
+  'ads-retry-test.js': 4, 'sellora-ads-retry-chrome-test.js': 120,
   'sellora-ads-brand-lock-chrome-test.js': 60, 'ads-brand-lock-test.js': 2,
   'sellora-ads-targets-box-chrome-test.js': 60, 'ads-target-tacos-test.js': 2,
   'sellora-ads-save-after-chrome-test.js': 60, 'ads-weekly-save-test.js': 15, 'ads-weekly-read-test.js': 15, 'ads-week-save-test.js': 30,
