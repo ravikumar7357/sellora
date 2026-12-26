@@ -156,6 +156,27 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     same('a campaign that somebody paused on another page is not called a pause for stock', W.J(`(p => [p.card, p.why])(IG_M.products.find(p => p.asin === '${over.asin}'))`), ['over', over.why]);
   }
   {
+    // a campaign turned on: one key, on the page (a line for each of its ads) and in every panel; and the ticks of the page
+    const W = guard(), P = W.J(`(p => p && p.asin)(IG_M.products.find(p => p.card === 'ready' && !p.ads.length))`);
+    W.run(`['AGX', 'AGY'].forEach(ag => ST.ag.SP.rows.push({ ag, cid: 'CPZ', a: '${P}', sku: 'S5', i: 0, c: 0, sp: 0, o: 0, s: 0, st: 'c' })); IG_M = null; renderInvGuard();`);
+    const on = () => W.J(`Object.values(IG_M.cards).flat().flatMap(c => c.rows).filter(r => r.act === 'enable-cp').map(r => [r.key, !!igOn(r), r.note])`);
+    same('a paused campaign with two ads of the product: two lines, one change', on(), [['stk:enable-cp:CPZ', true, ''], ['stk:enable-cp:CPZ', true, '']]);
+    // ticked by hand, then a save that fails, then one that works from the panel
+    W.run(`IG.ticks['stk:enable-cp:CPZ'] = true; ST_RL.items.unshift(Object.assign(pkStateItem('SP', { cid: 'CPZ', cn: 'x', ag: 'AGX' }, 'enable-cp', { reason: 'overview' }), { id: 'w1' }));`);
+    W.docs.w1 = W.J('ST_RL.items[0]');
+    W.refuse = () => true;
+    pick(W, `o.r.act === 'enable-cp'`);
+    ok('a change that waits in the list, ticked by hand, and a save that fails: no file, and the tick stays', /^Not downloaded: /.test(await W.run('igBulk(__l)')) && W.J('FILES').length === 0 && W.run(`IG.ticks['stk:enable-cp:CPZ']`) === true && W.docs.w1.status === 'review');
+    W.refuse = () => false;
+    W.run(`IG_M = null; renderInvGuard(); igDrawerOpen('${P}'); (l => l.forEach(r => { r.on = r.on == null ? undefined : r.on; }))(PK.where['dr:ig:${P}'] || []);`);
+    const sent = W.J(`PK.acts['dr:ig:${P}'].list().map(c => c.item.key)`);
+    await W.run(`pkRun('dr:ig:${P}', 'bulk')`);
+    ok('sent from its panel: the page does not tick it any more, though a person had', sent.includes('stk:enable-cp:CPZ') && W.docs.w1.status === 'exported' && on().every(r => !r[1] && r[2] === 'Already in the review list'), [sent, W.docs.w1.status, on()]);
+    // opened from the review list: closing the panel goes back there, also after a button
+    W.run(`__back = 0; igDrawerOpen('${P}'); { const d = PK.dr, prev = d.o.onClose; d.o.onClose = () => { prev(); __back++; }; } PK.acts['dr:ig:${P}'].done('bulk'); pkDrawerClose();`);
+    ok('closing it still goes back to where it was opened', W.run('__back') === 1);
+  }
+  {
     // "Both brands", the page as it opens: the button above the page holds both brands' changes
     const W = guard();
     W.run(`VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); STS.CPC = Object.assign({}, STS.SP);
@@ -183,6 +204,12 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     ok('it waits in the review list: that one goes out, no second one', r.n === 1 && r.x.status === 'exported' && acts(r.x) === 'added,downloaded' && r.x.approvedBy && r.files.join() === '1' && r.x.bulk.State === 'paused', r);
     r = await again({ status: 'approved', approvedBy: 'ravi@example.com', approvedAt: 5 });
     ok('…approved by somebody: it goes out, still approved by them', r.n === 1 && r.x.status === 'exported' && r.x.approvedBy === 'ravi@example.com' && acts(r.x) === 'added,downloaded', r);
+    // twice on the list, out and failed: the one that is out
+    W.docs.wait2 = Object.assign(clone(base), { status: 'failed' });
+    W.docs.wait = Object.assign(clone(base), { status: 'exported', batch: 'fold' });
+    W.run(`ST_RL.items = ${JSON.stringify([W.docs.wait, Object.assign({ id: 'wait2' }, W.docs.wait2, { id: 'wait2' })])}; FILES = [];`);
+    await W.run('igBulk([__o])');
+    ok('…on the list twice: the one that is out is the one', W.docs.wait2.status === 'failed' && acts(W.docs.wait) === 'added,downloaded-again' && W.docs.wait.batch === 'fold', W.docs);
     r = await again({ status: 'failed', err: 'x' });
     ok('…Apply failed for it: it goes out in the file, still one', r.n === 1 && r.x.status === 'exported' && acts(r.x) === 'added,downloaded', r);
     r = await again({ status: 'exported', hand: 1, live: 1, exportedAt: 7, batch: 'h1', batchAt: 7 });
@@ -230,6 +257,9 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     W.run(`ST_RL.items = []; localStorage.setItem = () => { throw new Error('full'); }; FILES = [];`);
     const no = await W.run('igBulk(__l.slice(0, 1))');
     ok('…the browser would not store it: no file, and nothing shown as if it were kept', no === 'Not downloaded: this browser would not store it.' && W.J('FILES').length === 0 && W.run('ST_RL.items.length') === 0, [no, W.J('ST_RL.items')]);
+    W.run(`ST_RL.items = [Object.assign(igItem('SP', __l[0].r, __l[0].p, __l[0].card, 'review'), { id: 'w' })];`);
+    const no2 = await W.run('igBulk(__l.slice(0, 1))');
+    ok('…nor one that waited there: it waits still', /^Not downloaded: could not save/.test(no2) && W.J('FILES').length === 0 && W.J('ST_RL.items.map(x => [x.id, x.status, x.batch || 0, x.trail.length])').join() === 'w,review,0,1', [no2, W.J('ST_RL.items')]);
   }
 
   console.log('\n== SEEN and UNDO: Amazon\'s record, for what Inventory Guard sends ==');
@@ -273,11 +303,13 @@ const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(r =>
     W.run(`FILES = []; ST_RL.items.find(x => x.batch === '${batch}' && x.stock.create).bulkRows[0]['Start Date'] = '20200101';`);
     await W.run(`staRedownload('${batch}')`);
     ok('"Download again": the same rows, the new campaign\'s first day today', W.J('FILES[0].rows').length === 5 && W.J('FILES[0].rows').find(r => r['Start Date'])['Start Date'] === W.run(`sdToday().replace(/-/g, '')`), W.J('FILES[0].rows'));
-    // one downloaded long before Sellora could tell: it counts from its own days
-    W.run(`ST_RL.items = [Object.assign(${JSON.stringify(cp)}, { id: 'old', status: 'exported', exportedAt: Date.now() - 40 * 864e5 })]`);
-    W.docs.old = W.J('ST_RL.items[0]');
+    // one downloaded long before Sellora could tell: it counts from its own days. One of these days that was uploaded late: from the day it is seen
+    W.run(`ST_RL.items = [['old', Date.UTC(2026, 10, 1)], ['late', Date.UTC(2027, 1, 1)]].map(([id, exportedAt]) => Object.assign(${JSON.stringify(cp)}, { id, status: 'exported', exportedAt })); __was = __now; __now = Date.UTC(2027, 1, 17);`);
+    W.J('ST_RL.items').forEach(x => { W.docs[x.id] = x; });
     await W.run('staRlSeen()');
-    ok('one from 40 days ago is done on its own days, not today', W.docs.old.status === 'done' && W.docs.old.doneAt === W.docs.old.exportedAt + DAY, W.docs.old);
+    W.run('__now = __was');
+    ok('one from long before is done on its own days, not today', W.docs.old.status === 'done' && W.docs.old.doneAt === W.docs.old.exportedAt + DAY, W.docs.old);
+    ok('…one that was uploaded 16 days after its download, from the day it is seen', W.docs.late.status === 'done' && W.docs.late.doneAt === Date.UTC(2027, 1, 17), W.docs.late);
   }
 
   console.log('\n== ONCE: the same change in Amazon\'s own record of changes ==');

@@ -4439,11 +4439,11 @@ async function staRlSeen() {
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
-    // a campaign paused or switched on, and a bid of Inventory Guard's (they stayed "not seen" until 26 Dec 2026; one from long before then counts from its own days, not from today)
+    // a campaign paused or switched on, and a bid of Inventory Guard's (they stayed "not seen" until 26 Dec 2026; one from long before then counts from its own days, not from today. One uploaded late since then: from the day it is seen)
     else if (x.kind === 'stock' && ((x.stock || {}).bid || /-cp$/.test((x.stock || {}).act))) {
       const w = x.stock.bid, hit = w && staEntOf(x.brand, x.ag, w.kw, w.mt);
       seen = w ? !!hit && Math.abs((hit.bid || 0) - w.to) < 0.005 : staCpSeen(x, E);
-      if (seen && at - (x.exportedAt || at) > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
+      if (seen && (x.exportedAt || at) < STA_SEEN_FROM && at - x.exportedAt > STA_HAND_DAYS * 86400000) at = x.exportedAt + 86400000;
     }
     if (seen) jobs.push(staRlMove(x, ['exported'], Object.assign({ status: 'done', doneAt: at }, x.kind === 'launch' ? { cids: lnfIds(x, E) } : {})));
   });
@@ -4462,6 +4462,7 @@ async function staRlSeen() {
  *   not in the record STA_HAND_DAYS days after: off again, by itself, so the suggestion is back (staHandOver).
  * Main functions: staHandDays, staHandMake, staHandSeen, staHandOver, staHandUndo, staHandOff. */
 const STA_HAND_DAYS = 7;
+const STA_SEEN_FROM = Date.UTC(2027, 0, 1);     // campaigns paused or turned on, and Inventory Guard's bids, are seen from about this day on
 const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
 // When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
 const staReadMs = s => (/\d(Z|[+-]\d\d:?\d\d)$/.test(s || '') ? 0 : staStamp(s)) || Date.parse(s || '') || 0;
@@ -5270,21 +5271,24 @@ async function staFileMake(items, tag) {
 async function staFileKeep(go) {
   const me = String(ME.email || ''), at = Date.now(), batch = 'f' + at.toString(36), open = new Map(), fresh = [];
   const yes = { status: 'approved', approvedBy: me, approvedAt: at }, sent = b => Object.assign({ status: 'exported', exportedAt: at, exportedBy: me, batch, batchAt: at, batchBy: me }, staBulkKeep(b));
-  // the same change: the same rows for the same brand (a new campaign's first day moves on by itself)
+  // the same change: the same rows for the same brand (a new campaign's first day moves on by itself). On the list more than once: the one that got furthest.
+  // One that is out stays with the file it first left in: that one has its undo.
+  const far = x => ['failed', 'review', 'approved', 'exported'].indexOf(x.status);
   const key = (x, b) => x.brand + JSON.stringify(staRowsOf(b).map(r => Object.assign({}, r, { 'Start Date': '' })));
   ST_RL.items.forEach(x => {
-    if (!x || x.kind === 'launch' || !['review', 'approved', 'exported', 'failed'].includes(x.status)) return;
-    const b = staRlBulk(x);
-    if (!b.skip) open.set(key(x, b), { had: x });
+    if (!x || x.kind === 'launch' || far(x) < 0) return;
+    const b = staRlBulk(x), k = b.skip ? '' : key(x, b);
+    if (k && !(open.has(k) && far(open.get(k).had) >= far(x))) open.set(k, { had: x });
   });
   for (const y of go) {
     const k = key(y.x, y.b), o = open.get(k);
     if (o && !o.had) { y.as = o; continue; }               // twice in this file: one change
     open.set(k, y);
     if (!o) { fresh.push(y); continue; }
-    const x = o.had, ok = ['approved', 'exported'].includes(x.status);
+    const x = o.had, ok = ['approved', 'exported'].includes(x.status), was = JSON.stringify(x);
     if (x.status === 'exported' && !x.hand) y.no = await staRlMove(x, ['exported'], {}, { act: 'downloaded-again', batch: x.batch });
     else y.no = await staRlMove(x, [x.status], Object.assign({}, staHandOff(x), ok ? null : yes, sent(y.b)), { act: 'downloaded' });      // (in one save: approved and downloaded, or neither)
+    if (y.no && ST_RL.where !== 'fs') { Object.keys(x).forEach(f => delete x[f]); Object.assign(x, JSON.parse(was)); }      // (this browser would not store it: shown as it was)
   }
   for (let i = 0; i < fresh.length; i += 150) {
     const part = fresh.slice(i, i + 150), its = part.map(y => {

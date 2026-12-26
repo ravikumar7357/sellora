@@ -290,10 +290,10 @@ const stubDlg = C => { C.els.tdyDlg.querySelector = () => ({ scrollTop: 0, focus
     ok('a campaign paused with the bulk file is seen in Amazon\'s record too (it stayed "not seen" for good)', still === 'exported' && st2['adsActions/a1'].status === 'done', [still, st2['adsActions/a1'].status]);
     const again = J(P, `null`) || JSON.parse(await P.run(`tdyChanges(Object.assign({}, TDY.T.list[0], { id: 'pause', K: TDY_KINDS.pause, rows: [{ b: 'SP', k: 'c7', n: 'x', d: { cid: 'c7', cl: 50, sp: 60 } }] })).then(x => JSON.stringify([x.go.length, x.no]))`));
     ok('…and is not offered again, though the night\'s list still has it', again[0] === 0 && again[1][0][0] === 'Paused at Amazon since', again);
-    const st5 = clone(STOCK), t40 = Date.now() - 40 * DAY;
+    const st5 = clone(STOCK), t40 = Date.UTC(2026, 10, 16);      // (a fixed day: from before pauses were looked for)
     st5['adsActions/a1'] = Object.assign({}, st2['adsActions/a1'], { status: 'exported', exportedAt: t40, at: t40, doneAt: 0, trail: [] });
     await visit(st5, cache);
-    ok('…one from 40 days ago counts from its own days, not from today', st5['adsActions/a1'].status === 'done' && st5['adsActions/a1'].doneAt === t40 + DAY, st5['adsActions/a1']);
+    ok('…one from long before that counts from its own days, not from today', st5['adsActions/a1'].status === 'done' && st5['adsActions/a1'].doneAt === t40 + DAY, st5['adsActions/a1']);
   }
 
   console.log('\n== AFTER: PPC History and the result ==');

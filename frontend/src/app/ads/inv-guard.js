@@ -193,7 +193,7 @@ function igModel(S, b) {
   // on the review list already, or a bid changed lately (left alone for as long as Search Term Analysis leaves one): key → why it is not ticked
   const openKeys = new Map(S.rl.filter(x => ['done', 'applied'].includes(x.status) && x.stock && x.stock.bid && Date.now() - (x.doneAt || x.appliedAt || 0) < STA.COOLDOWN * 864e5)
     .map(x => [x.key, `Bid changed ${staDay(x.doneAt || x.appliedAt)}, wait ${STA.COOLDOWN} days`])
-    .concat(S.rl.filter(x => ['review', 'approved', 'exported', 'applying'].includes(x.status)).map(x => [x.key, 'Already in the review list'])));
+    .concat(S.rl.filter(x => ['review', 'approved', 'exported', 'applying'].includes(x.status)).map(x => [igKey(x), 'Already in the review list'])));
   const paused = igStockPauses(S, b);
   const L = set.low, W = set.watch;
   const coverOf = (n, p) => (p.v > 0 ? n / p.v : n > 0 ? Infinity : 0);
@@ -223,7 +223,7 @@ function igModel(S, b) {
   };
   const rowsOf = (p, list, act) => list.map(r => {
     const cp = E && E.cp ? E.cp[r.cid] : null, ag = E && E.ag ? E.ag[r.ag] : null;
-    const key = `stk:${act}:${r.ag}:${r.sku}`;
+    const key = pkStateKey(b, r, act);
     const protect = cp && STA_LAUNCH.test(cp[0] || '') ? 'Launch / ranking campaign: left alone (Search Term Analysis\'s rule)' : '';
     const inRev = openKeys.has(key) ? 'Already in the review list' : '';
     const deal = act.startsWith('pause') && p.deal ? `Deal starts ${staShortDay(p.deal.split('|')[0])}: check stock before pausing` : '';
@@ -316,6 +316,10 @@ function igBidRows(p, E, ch, agAsins, openKeys, b) {
   each(E.tg, 'tg');
   return out;
 }
+// The key of an item on the review list. (A campaign turned on from this page had the key of an ad in it until 26 Dec 2026; now the campaign's own, as everywhere.)
+const igKey = x => (x.kind === 'stock' && x.cid && /-cp$/.test((x.stock || {}).act) ? `stk:${x.stock.act}:${x.cid}` : x.key);
+// The ticks a person set on changes that are out in a file now: gone.
+const igTicksOut = () => ST_RL.items.forEach(x => { if (x.status === 'exported') delete IG.ticks[igKey(x)]; });
 // Sellora's own stock pauses still standing: the 'stock' items that paused (applied / done / in a file) and no later enable.
 function igStockPauses(S, b) {
   const out = new Map();
@@ -467,7 +471,7 @@ async function igBulk(list) {
   // (each change in its own brand's file: with "Both brands" on screen the button above holds both, and each brand's ads are in an account of its own)
   const msg = await staFileNow(list.map(o => igItem(o.b || IG.brand, o.r, o.p, o.card, 'review')), 'stock');
   IG.msg = '';
-  list.forEach(o => { if (staRlOpenFor(x => x.key === o.r.key)) delete IG.ticks[o.r.key]; });
+  if (!/^Not downloaded/.test(msg)) igTicksOut();
   return msg;
 }
 
@@ -1105,7 +1109,8 @@ function igDrawerOpen(asin) {
   const S = igSources(), b = IG.brand, M = IG_M;
   // Demo data: Where it runs reads the demo's own product ads and campaign record (the caches hold the real account's)
   const src = S.demo ? { pack: (S.ag || {})[b] || null, ent: S.ent(b) } : {};
-  const again = { done: () => { IG_M = null; renderInvGuard(); }, reopen: () => igDrawerOpen(asin) };      // (a change that was sent is not offered twice)
+  // after a button: the page, then this panel again, on what is now true (what closing it does stays: back to the review list, when it was opened from there)
+  const again = { done: () => { igTicksOut(); IG_M = null; renderInvGuard(); }, reopen: () => { const shut = PK.dr && PK.dr.o.onClose; igDrawerOpen(asin); if (shut && PK.dr) PK.dr.o.onClose = shut; } };
   if (String(asin).startsWith('cp:')) {
     const cid = asin.slice(3), c = M.cards.camp.find(x => x.cid === cid);
     if (!c) return;

@@ -105,13 +105,15 @@ let H = null;
 
   console.log('\n== (c) "Download bulk file" on Inventory Guard, as the page opens: both brands ==');
   const at = new Date().toISOString(), none = { 'RUN-01': [0, 0], 'NAP-01': [0, 0], 'MAT-01': [0, 0], 'CPC-NAVY-18': [0, 0], 'CPC-OLIVE-18': [0, 0] };
-  MODE.store = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 9000, 'MAT-01': 900 }, rsv: none, at }, 'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 900 }, rsv: none, at } };
+  // (a: which product each SKU is, as Listing Health saves it)
+  MODE.store = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 9000, 'MAT-01': 900 }, rsv: none, at, a: { 'RUN-01': 'B0RUNNER01', 'NAP-01': 'B0NAPKIN01', 'MAT-01': 'B0MAT00001' } },
+    'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 900 }, rsv: none, at, a: { 'CPC-NAVY-18': 'B0CPCNAVY1', 'CPC-OLIVE-18': 'B0CPCOLIV1' } } };
   await H.fresh();
   await H.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__STOCK_TIME = true;' });
   await open('invguard', 20000);
   await watch();
-  // a campaign of each brand whose only product is out of stock: ticked by the page itself
-  await until(`window.__H("IG.brand === 'ALL' && !!IG_M && !!IG_M.cards && IG_M.cards.camp.length === 2 && ST_RL.where === 'fs'")`, 30000, 'both brands\' stock and ads');
+  // a campaign of each brand whose only product is out of stock: ticked by the page itself (a third one, a launch, is not)
+  await until(`window.__H("IG.brand === 'ALL' && !!IG_M && !!IG_M.cards && igTicked().filter(o => o.r.act === 'pause-cp').length === 2 && ST_RL.where === 'fs'")`, 30000, 'both brands\' stock and ads');
   await H.settle();
   await click('#igBulkBtn');
   await until(`/bulk file.*Kept|Not downloaded/.test(document.getElementById('igSel').innerText)`, 9000, 'what it says after it').catch(() => { /* said below */ });
