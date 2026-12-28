@@ -21,6 +21,7 @@
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-controls-chrome-test.js */
 'use strict';
+process.env.SELLORA_CLOCK_MONTH = '1';   // on the 1st of a month "This month" is rightly off ("from tomorrow"): this suite starts on the 2nd then
 const { canRun, start, sleep, ADS_PAGES, CACHE, TODAY, YEST, add } = require('./sellora-ads-harness.js');
 
 let pass = 0, fail = 0;
