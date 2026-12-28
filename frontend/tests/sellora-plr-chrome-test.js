@@ -203,8 +203,10 @@ let H = null;
   await settled();
   ok('Quarter keeps the comparison: against the same quarter last year', / · Q\d \d{4} · against the same quarter last year/.test(await msg()), await msg());
   await click(pill('p', 'ytd'));
-  await settled();
-  ok('Year to date: against the same months last year; "Previous period" greyed', /Year to date · Jan(–\w{3})? \d{4} · against the same months last year/.test(await msg()) && (await pillOn('c')) === 'yoy'
+  // (in January no month of the year is whole yet: the page says so in the table's place)
+  if (FX.TODAY.slice(5, 7) === '01') await until(`/No whole month of ${FX.TODAY.slice(0, 4)} yet: Year to date starts once January is over/.test((document.getElementById('panePlaudit') || document.body).textContent)`, 20000, 'January: no whole month yet');
+  else await settled();
+  ok('Year to date: against the same months last year; "Previous period" greyed', (FX.TODAY.slice(5, 7) === '01' || /Year to date · Jan(–\w{3})? \d{4} · against the same months last year/.test(await msg())) && (await pillOn('c')) === 'yoy'
     && (await ev(`document.querySelector('${pill('c', 'prev')}').getAttribute('aria-disabled')`)) === 'true', await msg());
   await click(pill('p', 'custom'));
   await settled();

@@ -39,6 +39,8 @@ if (why) {
 const BRANDS = ['SP', 'CPC'], WEEK_AGO = add(YEST, -7);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const named = d => `${DOW[new Date(d + 'T00:00:00Z').getUTCDay()]} ${Number(d.slice(8))} ${MON[Number(d.slice(5, 7)) - 1]}`;
+// …and as the words beside the buttons say it: with its year, when that is not this year (a week ago, on the first days of January)
+const dated = d => named(d) + (d.slice(0, 4) === TODAY.slice(0, 4) ? '' : " '" + d.slice(2, 4));
 // Amazon's own totals, as the backend caches them (matchBiz: sales, units, orders, sessions, page views; matchAds by ad type)
 const biz = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(DAILY[b]).map(([d, v]) => [d, [v[0], v[1], v[2], v[1] * 25, v[1] * 33]]))]));
 const ads = Object.fromEntries(BRANDS.map(b => [b, Object.fromEntries(Object.entries(ADS[b]).map(([d, v]) => [d, { sp: [v[0], v[1], v[2], v[4], v[3]] }]))]));
@@ -109,7 +111,7 @@ let H = null;
     await size(w, 900);
     await sleep(300);
     const b = await button(), c = await boxes();
-    ok(`${w} px: the date and the day it is compared with are beside the buttons, and no caption is cut`, b.date === `${named(YEST)} compared with ${named(WEEK_AGO)}` && !Object.values(c).some(x => x.cut), JSON.stringify([b, Object.entries(c).filter(([, x]) => x.cut)]));
+    ok(`${w} px: the date and the day it is compared with are beside the buttons, and no caption is cut`, b.date === `${dated(YEST)} compared with ${dated(WEEK_AGO)}` && !Object.values(c).some(x => x.cut), JSON.stringify([b, Object.entries(c).filter(([, x]) => x.cut)]));
     await shot('overview-yesterday-' + w);
   }
   await size(1440, 900);

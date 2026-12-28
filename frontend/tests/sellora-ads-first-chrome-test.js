@@ -121,9 +121,11 @@ let H = null;
   const y = [await txt('#yoyAns'), await txt('#yoyVsLy'), await txt('#yoyToday')];
   ok('Live vs Last Year: "Today: N% ahead of last year" is the card\'s own percent', new RegExp(`^Today: ${y[1].replace(/\D/g, '')}% ahead of last year`).test(y[0]), y);
   await ev(`document.querySelector('#yoyPeriod [data-p="month"]').click()`);
-  await until(`/\\$[\\d.]+[Mk]/.test((document.querySelector('#yoyPAmz .val') || {}).textContent || '')`, 10000, 'the month');
-  const m = await ev(`(() => { const e = document.querySelector('#yoyPAmz .val .pk-short'); return [e.textContent, e.title, document.getElementById('yoyAns').textContent]; })()`);
-  ok('…a month: the long figure is short ("$1.19M"), the exact one in its tip, and the line speaks of the month', /^\$[\d.]+[Mk]$/.test(m[0]) && /^\$[\d,]{7,}$/.test(m[1]) && /to date: \d+% ahead|to date: level/.test(m[2]), m);
+  await until(`/\\$[\\d.,]+/.test((document.querySelector('#yoyPAmz .val') || {}).textContent || '')`, 10000, 'the month');
+  const m = await ev(`(() => { const e = document.querySelector('#yoyPAmz .val .pk-short') || document.querySelector('#yoyPAmz .val'); return [e.textContent, e.title, document.getElementById('yoyAns').textContent]; })()`);
+  // (on the first days of a month its sales are under $100,000: written out, as they are short already)
+  const long = /^\$[\d.]+[Mk]$/.test(m[0]) && /^\$[\d,]{7,}$/.test(m[1]), early = Number(TODAY.slice(8)) <= 3 && /^\$[\d,]{1,6}(\.\d\d)?$/.test(m[0]);
+  ok('…a month: the long figure is short ("$1.19M"), the exact one in its tip, and the line speaks of the month', (long || early) && /to date: \d+% ahead|to date: level/.test(m[2]), m);
   await ev(`document.querySelector('#yoyPeriod [data-p="day"]').click()`);
   await open('invguard', 9000);
   const ig = () => ev(`(() => ({ on: [...document.querySelectorAll('#igMain .ig-tabs [data-igbox]')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.igbox), cards: [...new Set([...document.querySelectorAll('#igMain [data-igcard]')].map(c => c.dataset.igcard))] }))()`);
