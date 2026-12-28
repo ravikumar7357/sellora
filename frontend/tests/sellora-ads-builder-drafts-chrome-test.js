@@ -87,11 +87,12 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, built, readAll, to
     await save();
     const id = (await see()).id;
     // "napkins color 01" has 15 orders the next day (10 give a word its own campaign), every word costs twice as much a day, and two more words pass
-    await nextDay([['holiday napkins', 300, 90, 30, 900], ['everyday napkins', 200, 60, 12, 500]], `R => R.forEach(r => { if (/napkins/.test(r.t) && r.s > 0 && !/^(holiday|everyday)/.test(r.t)) { r.c *= 2; r.sp *= 2; r.o *= 2; r.s *= 2; } if (r.t === 'napkins color 01') { r.o += 9; r.s += 200; } })`);
+    // (words of no season: "holiday napkins" stood here, and once Christmas is over the builder rightly leaves a holiday word out)
+    await nextDay([['restaurant napkins', 300, 90, 30, 900], ['everyday napkins', 200, 60, 12, 500]], `R => R.forEach(r => { if (/napkins/.test(r.t) && r.s > 0 && !/^(restaurant|everyday)/.test(r.t)) { r.c *= 2; r.sp *= 2; r.o *= 2; r.s *= 2; } if (r.t === 'napkins color 01') { r.o += 9; r.s += 200; } })`);
     const card = await open(id);
     const b = await see();
     eq('the draft, opened: the same words in the same campaigns, each with the budget it was saved with', [b.w, b.camps, b.bud, b.changed], [a.w, a.camps, a.bud, false]);
-    eq('…the two words that pass now stand apart', b.fresh, ['everyday napkins', 'holiday napkins']);
+    eq('…the two words that pass now stand apart', b.fresh, ['everyday napkins', 'restaurant napkins']);
     ok('the card under Launched and the build say the same', new RegExp(`${a.camps.length} campaigns, ${a.w.length} words · \\$${a.bud} a day`).test(card) && Number(await ev(`document.querySelector('[data-cbtotal]').value`)) === a.bud, [card, await ev(`document.querySelector('[data-cbtotal]').value`)]);
     await ev(`document.querySelector('.cb-since').scrollIntoView({ block: 'center' })`);
     await still();
