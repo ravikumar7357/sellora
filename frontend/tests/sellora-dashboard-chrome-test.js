@@ -16,6 +16,7 @@
  * Screenshots: DASH_SHOTS=<dir>, else <OS temp>/sellora-dashboard-chrome.   node tests/sellora-dashboard-chrome-test.js */
 'use strict';
 const os = require('os'), path = require('path');
+process.env.SELLORA_CLOCK_MONTH = '1';   // on the 1st of a month the page rightly says "January has just begun" and has no month to add up: this suite starts on the 2nd then
 const { canRun, start, sleep, money, sdSum, TODAY, YEST, WEEKS } = require('./sellora-variation-harness.js');
 // a Sunday (US Pacific): the running week has no complete day yet, so point 3 and the TACoS card say the last complete week
 const SUNDAY = new Date(TODAY + 'T00:00:00Z').getUTCDay() === 0;
