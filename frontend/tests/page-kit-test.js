@@ -9,6 +9,8 @@
  * refuses; bulk notes); the confirm (dry run first, every change listed, answers on their own change); the shared Apply
  * (expect + undo, dry run, locked → nothing sent); the Excel download (Summary, typed cells, frozen heading, filter, DEMO,
  * the file name, a well-formed workbook); and the wiring (ORDER, the markup, the styles). */
+// The words below have no year in them, and Sellora leaves the year out only in that year itself: today is 17 December 2026 here.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)) : '')); } };

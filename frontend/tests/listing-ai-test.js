@@ -9,6 +9,8 @@
  * fails, and enabled again when the AI text is edited to pass; Approve goes through the one send path (Amazon's check → send → Listing
  * History "AI suggested", with the old value for Put back); Use goes into Listing Content's box or a Fix all row; the IP & Trademark
  * Guard's rewrite into the existing Fix all popups; the read-only cards (Explain this error, Check main photo); the A+ draft's Copy. */
+// Item Highlights for Christmas are written below, and once it is over Sellora rightly refuses them: today is 17 December 2026 here.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
 const fs = require('fs'), path = require('path');
 const { load } = require('./listing-rules-test.js');
 let pass = 0, fail = 0;

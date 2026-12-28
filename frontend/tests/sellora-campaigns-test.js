@@ -9,6 +9,8 @@
  * line); the address (a link opens the same level, a wrong key is dropped with the ones under it, Back = the address); the next
  * step read from Search Term Analysis's model, with a real link to it; no edit control anywhere; empty, loading and a failed
  * read; the Excel spec; the shared load is not repeated. */
+// The words below have no year in them, and Sellora leaves the year out only in that year itself: today is 17 December 2026 here.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
 const fs = require('fs'), path = require('path');
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
