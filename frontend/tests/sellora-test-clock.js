@@ -30,7 +30,7 @@ function shifted(R, skew) {
     get: (T, k) => (k === 'now' ? now : Reflect.get(T, k)),
   });
 }
-const START = Real.now(), SKEW = sixAM(START) - START;
+const START = Real.now(), SKEW = sixAM(START) - START + 4 * 864e5;
 globalThis.Date = shifted(Real, SKEW);
 // (performance.timeOrigin is read as a time of day by ads-dates.js: the same clock)
 const PAGE = `(() => {

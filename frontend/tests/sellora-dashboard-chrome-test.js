@@ -199,7 +199,8 @@ let H = null;
     const fg = document.querySelector('#paneDash .dash-ring-fg'), a = fg.getAnimations().find(x => !(x instanceof CSSAnimation)), k = a ? a.effect.getKeyframes() : [];
     return { before, from: k.length ? parseFloat(k[0].strokeDashoffset) : null, to: k.length ? parseFloat(k[k.length - 1].strokeDashoffset) : null, target: parseFloat(fg.style.getPropertyValue('--off')),
       counting: [...DASH.cu.keys()], flashes: document.querySelectorAll('#paneDash .dash-flash').length }; })()`);
-  ok('CPC picked: the ring re-draws from where it was to CPC\'s share — no jump', sw.from != null && Math.abs(sw.from - sw.before) < 0.5 && Math.abs(sw.to - sw.target) < 0.5, JSON.stringify(sw));
+  // (on the first days of a month both shares are next to nothing: the ring is where it should be already and stays there)
+  ok('CPC picked: the ring re-draws from where it was to CPC\'s share — no jump', Math.abs(sw.before - sw.target) < 0.5 ? sw.from == null : sw.from != null && Math.abs(sw.from - sw.before) < 0.5 && Math.abs(sw.to - sw.target) < 0.5, JSON.stringify(sw));
   ok('…the numbers count over to CPC\'s values (no flash: nothing new arrived)', ['ringv', 'yest', 'ytd'].every(k => sw.counting.includes(k)) && sw.flashes === 0, JSON.stringify(sw));
   await sleep(1200);
   const cpc = { head: await txt('#paneDash .dash-headline'), ring: await txt('#paneDash .dash-ring-c'), minis: (await ev(`[...document.querySelectorAll('#paneDash .dash-mini')].map(m => m.textContent.replace(/\\s+/g, ' ').trim())`)).join('|'), pts: (await pts()).map(p => p.text).join('|') };
