@@ -40,7 +40,10 @@ const packRow = row => ({
 // Read both brands' snapshots from Firestore into HEALTH: the metadata doc, then its chunk docs.
 async function loadHealthCache() {
   const lmWait = typeof lmEnsure === 'function' ? lmEnsure() : null;   // the ListingMatch cache's browser copy, read meanwhile (listing-match.js)
+  const again = H_AGAIN;          // never the brand that is there: its refresh may be running, and hold more than what is saved
+  H_AGAIN = false;
   for (const brand of ['SP', 'CPC']) {
+    if (again && !hLost(brand)) continue;
     try {
       const snap = await getDoc(doc(db, 'health', brand));
       delete H_UNREAD[brand];
@@ -57,6 +60,7 @@ async function loadHealthCache() {
       } else {
         rows = (data.rows || []).map(unpackRow);     // documents written by the old single-doc version
       }
+      if (again && HEALTH[brand] && HEALTH[brand].at) continue;      // (a refresh has filled it meanwhile)
       HEALTH[brand] = {
         at: data.at && data.at.toDate ? data.at.toDate() : null,
         contentAt: data.contentAt && data.contentAt.toDate ? data.contentAt.toDate() : null,

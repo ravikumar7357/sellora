@@ -178,6 +178,22 @@ const down = () => offline();
     C.run('yoyLoadRange(false)'); C.run('yoyLoadRange(false)'); await settle(10);
     late.forEach(x => x(new Error('Script timed out'))); await settle(10);
     same('an older run that fails after a newer one came in says nothing', [late.length, C.els.yoyMsg.all()], [2, '']);
+    // a run that Refresh started, and other dates picked while it is on its way: the newer one counts, for the words and for the table
+    let slow = true; const later = [];
+    C.baCall = p => (p.live === 'range' && slow ? new Promise((r, x) => { later.push([r, x]); }) : Promise.resolve({ ok: true, dates: [p.from || ''], lyDates: [] }));
+    C.run('YOY_BUSY = false; YOY_PD = null; yoyLoad()'); await settle(20);
+    slow = false; C.els.yoyFrom.value = '2026-12-05';
+    await C.run('yoyLoadRange(false)'); await settle(20);
+    later[0][1](new Error('Script timed out')); later[1][0]({ ok: true, dates: ['old'], lyDates: [] }); await settle(40);
+    same('…the older one fails or comes in later: no words, and the table keeps the newer dates', [C.els.yoyMsg.all(), C.run('JSON.stringify(Object.values(YOY_R).map(r => r.dates[0]))')], ['', '["2026-12-05","2026-12-05"]']);
+    // one brand is missing, and wrong dates are picked and put right: the missing brand is still said
+    C.baCall = async p => { if (p.live === 'yoy' && p.brand === 'CPC') throw new Error('Script timed out'); return { ok: true, dates: [], lyDates: [] }; };
+    await C.run('yoyLoad()'); await settle(40);
+    const missing = C.els.yoyMsg.all();
+    C.els.yoyFrom.value = '2026-12-25'; await C.run('yoyLoadRange(false)');
+    ok('dates the wrong way round: said', /^Pick a From date/.test(C.els.yoyMsg.all()), C.els.yoyMsg.all());
+    C.els.yoyFrom.value = '2026-12-01'; await C.run('yoyLoadRange(false)'); await settle(20);
+    ok('…put right: the brand that is missing is said again, with "Try again"', /^CPC's figures could not be read: Script timed out\./.test(missing) && C.els.yoyMsg.all() === missing && retries(missing)[0] === 'yoy', [missing, C.els.yoyMsg.all()]);
     // by product: one that fails is not asked for again by its own redraw
     let asks = 0;
     C.window.ProdReport = { render() {} };
@@ -219,7 +235,7 @@ const down = () => offline();
   console.log('\n== Deal Calendar ==');
   {
     const store = { 'dealrows/0': { r: [] }, 'dealrows/1': { r: [] } };
-    const C = cut({ files: ['ads/deal-calendar.js'], app: { store: Object.assign(store, { 'audit/deals': { at: '2026-12-20', entries: [{ asin: 'B0RUNNER01' }], events: {}, plan: {} } }), globals: { H_UNREAD: {}, BSR_UNREAD: {}, D_PLAN: {}, D_HDA: [], D_HDA_MIN: 30, D_IMG: {}, renderDealsAny() {}, loadParentNames: async () => {}, loadHealthCache: async () => {}, loadBsrCache: async () => {}, BSR_LOADED: true, PNAME_LOADED: true } } });
+    const C = cut({ files: ['ads/deal-calendar.js'], app: { store: Object.assign(store, { 'audit/deals': { at: '2026-12-20', entries: [{ asin: 'B0RUNNER01' }], events: {}, plan: {} } }), globals: { H_UNREAD: {}, H_AGAIN: false, hLost: b => !!C.run(`H_UNREAD['${b}'] && !(HEALTH['${b}'] && HEALTH['${b}'].at)`), BSR_UNREAD: {}, D_PLAN: {}, D_HDA: [], D_HDA_MIN: 30, D_IMG: {}, renderDealsAny() {}, loadParentNames: async () => {}, loadHealthCache: async () => {}, loadBsrCache: async () => {}, BSR_LOADED: true, PNAME_LOADED: true } } });
     C.net.bad = n => (n === 'audit/deals' ? offline() : null);
     await C.run('ensureDeals()'); await settle(60);
     const t = C.els.dMsg.all();
@@ -240,7 +256,7 @@ const down = () => offline();
     ok('Listing Health or the BSR snapshot failed: said here too', /^The products of Listing Health and the BSR snapshot could not be read: Sellora could not reach/.test(C.els.dMsg.all()), C.els.dMsg.all());
     C.run('H_LOADED = true; BSR_LOADED = true; pkReadAgain();');
     same('…and both are asked for again', C.run('[H_LOADED, BSR_LOADED].join()'), 'false,false');
-    C.run('HEALTH.SP = HWAS; delete BSR_UNREAD.SP; H_LOADED = true; BSR_LOADED = true; pkReadAgain();');
+    C.run('HEALTH.SP = Object.assign(HWAS, { at: new Date() }); delete BSR_UNREAD.SP; H_LOADED = true; BSR_LOADED = true; pkReadAgain();');
     ok('…a refresh of Listing Health has filled it since: nothing is said, and it is not read over that', C.run('pkListsBad().length === 0 && H_LOADED === true'));
     C.run('delete H_UNREAD.SP;');
     C.net.bad = n => (n === 'audit/deals' ? denied() : null);
@@ -316,6 +332,23 @@ const down = () => offline();
     ok('the connection is back and the page is opened again: the stock is read, no button needed', C.net.asked.includes('stock/SP') && !retries(main()).length, [C.net.asked, strip(main()).slice(0, 200)]);
     C.net.asked.length = 0; await open();
     ok('…and not once more when all of it is there', !C.net.asked.includes('stock/SP') && !C.net.asked.includes('audit/deals'), C.net.asked);
+    // a refresh has put the stock there since (the Forecast's foRsPut, Listing Health's refresh): it counts, and nothing older is read over it
+    C.run(`VI.data = null; IG.loaded = false;`);
+    C.net.bad = n => (n === 'stock/SP' ? offline() : null);
+    await open();
+    C.net.bad = () => null; C.net.asked.length = 0;
+    C.run(`VI.data.days = 'as it was'; VI.data.stock.SP = { m: { 'RUN-01': 77 }, in: null, rsv: null, at: new Date().toISOString(), skuOf: { B0RUNNER01: ['RUN-01'] } }; renderInvGuard();`);
+    ok('the stock came by a refresh: it is no longer said to be missing', !/The stock could not be read|Could not load the stock/.test(strip(main())) && /ig-boxes/.test(main()), strip(main()).slice(0, 300));
+    await open();
+    same('…and the next opening leaves it, and the days, as they are', [C.run(`VI.data.stock.SP.m['RUN-01']`), C.run('VI.data.days'), C.net.asked.includes('stock/SP')], [77, 'as it was', false]);
+    C.run(`VI.data = null; IG.loaded = false;`);
+    C.net.bad = n => (n === 'stock/CPC' ? offline() : null);
+    await open();
+    C.net.bad = () => null; C.net.asked.length = 0;
+    C.run(`VI.data.stock.SP.m['RUN-01'] = 55; IG.loaded = false;`);
+    await open();
+    same('only the brand that is missing is read again', [C.run(`VI.data.stock.SP.m['RUN-01']`), C.run('!!VI.data.stock.CPC'), C.net.asked.filter(x => /^stock/.test(x)), C.run(`viStockLost('CPC')`)], [55, true, ['stock/CPC'], false]);
+    C.run('VI.data = null; IG.loaded = false;'); await open();
     // the ad reports: their load keeps a failure to itself
     C.run(`IG.loaded = false; ST.loaded = false; ST.extra = false;`);
     C.net.bad = n => (['srchTerm', 'targeting', 'adGroup', 'adEntities'].includes(n) ? offline() : null);
@@ -349,6 +382,31 @@ const down = () => offline();
     C.net.bad = n => (/^stock\//.test(n) ? denied() : null);
     await open();
     ok('a person who may not read the stock: the words of before', !retries(main()).length && /needs the stock data/.test(main()), strip(main()).slice(0, 300));
+  }
+  console.log('\n== Listing Health, read again from an Advertising page ==');
+  {
+    const lh = src('listing/listing-health.js').match(/^(const H_UNREAD|const hLost|let H_AGAIN).*$/gm).join('\n'), text = src('listing/listing-health-data.js');
+    const load = text.slice(text.indexOf('async function loadHealthCache'), text.indexOf("// Write one brand's snapshot"));
+    const snap = n => ({ at: { toDate: () => new Date(2026, 11, 25) }, rows: [n] }), said = () => C.run(`JSON.stringify(pkListsBad(true).map(x => x.what))`);
+    const C = cut({ app: { store: { 'health/SP': snap('sp'), 'health/CPC': snap('cpc') } } });
+    C.run(`${lh}\nvar unpackRow = r => r, hMsg = () => {}; BRAND_NAME = { SP: 'Ridhi', CPC: 'CPC' }; HEALTH.SP = HEALTH.CPC = null;\n${load}\n`);
+    C.net.bad = n => (n === 'health/CPC' ? offline() : null);
+    // this browser's ListingMatch copy fills a brand with no snapshot: rows, without the snapshot's time
+    C.run(`lmEnsure = async () => {}; lmHealthApply = () => { if (!HEALTH.CPC) HEALTH.CPC = { at: null, rows: ['from the copy'] }; };`);
+    await C.run('loadHealthCache()');
+    same('one brand could not be read: said, though this browser\'s own copy gave it rows', said(), '["the products of Listing Health"]');
+    // its refresh runs and holds more than what is saved
+    C.run(`HEALTH.SP.more = 'answers of the refresh'; pkReadAgain();`); C.net.bad = () => null; C.net.asked.length = 0;
+    same('…asked for again', C.run('H_LOADED'), false);
+    await C.run('loadHealthCache()');
+    same('…only that brand is read, and the other keeps what its refresh has found', [C.net.asked.filter(x => /^health/.test(x)), C.run('HEALTH.SP.more'), C.run('JSON.stringify(HEALTH.CPC.rows)'), said()], [['health/CPC'], 'answers of the refresh', '["cpc"]', '[]']);
+    // a refresh fills the missing brand while it is being read again
+    C.run(`HEALTH.CPC = null; H_UNREAD.CPC = new Error('x'); pkReadAgain();`);
+    const gd = C.getDoc; C.getDoc = async r => { const s = await gd(r); C.run(`HEALTH.CPC = { at: new Date(), rows: ['refreshed'] }`); return s; };
+    await C.run('loadHealthCache()'); C.getDoc = gd;
+    same('…and one a refresh fills at that moment is not written over', C.run('JSON.stringify(HEALTH.CPC.rows)'), '["refreshed"]');
+    C.net.asked.length = 0; await C.run('loadHealthCache()');
+    same('Listing Health\'s own read is as it was: both brands', C.net.asked.filter(x => /^health/.test(x)), ['health/SP', 'health/CPC']);
   }
   void CACHE;
 

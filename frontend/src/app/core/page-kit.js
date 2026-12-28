@@ -514,9 +514,9 @@ function pkAloud(id, words) {
   PK_ALOUD.set(id, words);
   return same || !words ? '' : ' role="alert"';
 }
-// The brands whose Listing Health could not be read, and that no refresh has filled since.
+// The brands whose Listing Health could not be read, and that no refresh has filled since (listing/listing-health.js hLost).
 function pkHealthLost() {
-  try { return Object.keys(H_UNREAD).filter(b => !(HEALTH[b] && HEALTH[b].rows)); } catch (e) { return []; /* not on this page */ }
+  try { return Object.keys(H_UNREAD).filter(hLost); } catch (e) { return []; /* not on this page */ }
 }
 // → [{ what, why }] for pkUnread. healthOnly: a page that does not use the BSR snapshot.
 function pkListsBad(healthOnly) {
@@ -526,7 +526,7 @@ function pkListsBad(healthOnly) {
   return L.filter(x => x.why);
 }
 function pkReadAgain() {
-  try { if (pkHealthLost().length) H_LOADED = false; if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
+  try { if (pkHealthLost().length) { H_LOADED = false; H_AGAIN = true; } if (Object.keys(BSR_UNREAD).length) BSR_LOADED = false; } catch (e) { /* not on this page */ }
   try { if (!HEALTH.SP && !HEALTH.CPC) H_LOADED = false; } catch (e) { /* not on this page */ }
   try { if (!Object.keys(PNAME.SP || {}).length && !Object.keys(PNAME.CPC || {}).length) PNAME_LOADED = false; } catch (e) { /* the same */ }
   try { if (!(BSR_WEEKS.SP || []).length && !(BSR_WEEKS.CPC || []).length) BSR_LOADED = false; } catch (e) { /* the same */ }

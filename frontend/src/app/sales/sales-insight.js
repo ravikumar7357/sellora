@@ -342,21 +342,8 @@ function viLoad(force) {
     if (viCan('health') || viCan('age')) {
       await Promise.all(['SP', 'CPC'].map(async b => {
         try {
-          const snap = await stockSnap(b);
-          if (!snap.exists()) return;
-          const s = snap.data();
-          const skuOf = {};
-          ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); });
-          // a: { sku: ASIN } from new Sellora's stock (Amazon's own ASIN for that SKU, in its stock report): joins the stock SKUs
-          // Listing Health's snapshot does not list. Listing Health's pairing comes first; this only fills the gaps (17 Dec 2026).
-          if (s.a && typeof s.a === 'object') {
-            const have = new Set(Object.values(skuOf).flat());
-            Object.entries(s.a).forEach(([sku, a]) => { if (a && !have.has(sku)) (skuOf[a] || (skuOf[a] = [])).push(sku); });
-          }
-          // in: units on the way per SKU when the document carries them (the Forecast adds them to the cover; absent = unknown)
-          // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
-          data.stock[b] = { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,
-            at: viStockAt(s.at), skuOf };
+          const s = await viStockOf(b);
+          if (s) data.stock[b] = s;
         } catch (e) { (data.noStock = data.noStock || {})[b] = e; /* no stock: "out of stock" is never claimed (Inventory Guard says why) */ }
       }));
     }
@@ -367,6 +354,41 @@ function viLoad(force) {
     return data;
   })().finally(() => { VI.busy = null; });
   return VI.busy;
+}
+/** One brand's stock document as this page's data holds it; null when none is saved. A failed read throws. */
+async function viStockOf(b) {
+  const snap = await stockSnap(b);
+  if (!snap.exists()) return null;
+  const s = snap.data();
+  const skuOf = {};
+  ((HEALTH[b] && HEALTH[b].rows) || []).forEach(r => { const a = String(r.asin || '').toUpperCase(); if (a && r.sku) (skuOf[a] || (skuOf[a] = [])).push(r.sku); });
+  // a: { sku: ASIN } from new Sellora's stock (Amazon's own ASIN for that SKU, in its stock report): joins the stock SKUs
+  // Listing Health's snapshot does not list. Listing Health's pairing comes first; this only fills the gaps (17 Dec 2026).
+  if (s.a && typeof s.a === 'object') {
+    const have = new Set(Object.values(skuOf).flat());
+    Object.entries(s.a).forEach(([sku, a]) => { if (a && !have.has(sku)) (skuOf[a] || (skuOf[a] = [])).push(sku); });
+  }
+  // in: units on the way per SKU when the document carries them (the Forecast adds them to the cover; absent = unknown)
+  // rsv: { sku: [fcTransfer, fcProcessing] } when the document carries it (Inventory Guard's FC transfer; absent = not stored)
+  return { m: s.m || {}, in: s.in && typeof s.in === 'object' ? s.in : null, rsv: s.rsv && typeof s.rsv === 'object' ? s.rsv : null,
+    at: viStockAt(s.at), skuOf };
+}
+/** Could a brand's stock not be read, and has no refresh put it there since? */
+const viStockLost = b => !!(VI.data && VI.data.noStock && VI.data.noStock[b] && !(VI.data.stock || {})[b]);
+/** Inventory Guard's "Try again" (26 Dec 2026): only the stock that is missing is read again. The rest of the data stays, as a refresh made since may be newer
+ *  than what is saved. */
+async function viStockAgain() {
+  const D = VI.data;
+  await Promise.all(['SP', 'CPC'].filter(viStockLost).map(async b => {
+    try {
+      const s = await viStockOf(b);
+      if (VI.data !== D || !viStockLost(b)) return;                 // (put there meanwhile)
+      delete D.noStock[b];
+      if (s) D.stock[b] = s;
+      VI.res = {};
+      VI.v++;
+    } catch (e) { D.noStock[b] = e; }
+  }));
 }
 /** A parent's name: its own (Listing Rules / Listing Health), else a child's title, else ''. */
 function viNameOf(parent, asin, b) {
