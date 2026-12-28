@@ -149,7 +149,7 @@ function box(files, base, extra) {
       ctx: { baCall: async q => { asks.push(q.cache); return { ok: true, data: { at: 'x', d: {} } }; }, H_LOADED: false, loadHealthCache: async () => { asks.push('titles'); },
         WEEKLY: { weeks: ['x'], rows: {} }, stockSnap: async () => ({ exists: () => false }) } });
     await C.staLoad();
-    ok('the shared load: the three core reports and five more — not Placement\'s two, not the listing titles', asks.sort().join() === 'adEntities,adGroup,srchTerm,stRecent,stSettled,targeting,tgtRecent,tgtSettled', asks);
+    ok('the shared load: the three core reports, five more and the campaigns\' portfolios — not Placement\'s two, not the listing titles', asks.sort().join() === 'adEntities,adGroup,adPortfolios,side_adPortfolios,srchTerm,stRecent,stSettled,targeting,tgtRecent,tgtSettled', asks);
     ok('the review list is read once', lists.length === 1 && lists[0] === 'adsActions', lists);
     ok('…it keeps every open change and the last 60 days, newest first', C.ST_RL.items.map(x => x.id).join() === 'new-open,new-done,old-open', C.ST_RL.items.map(x => x.id));
     asks.length = 0;

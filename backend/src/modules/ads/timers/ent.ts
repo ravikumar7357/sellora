@@ -12,8 +12,10 @@
  * PORTFOLIOS (UI 5, the Campaigns page, 17 Dec 2026 — Sellora's own, no Apps Script twin): adEntities does not keep a
  * campaign's portfolioId, and its shape must NOT change (parity compares it with Apps Script's). So the same run writes a
  * small cache of its own beside it, `adPortfolios` (the main store, as ?cache= reads it):
- *   { v, at, err: { brand: message }, d: { SP: { at, pf: { portfolioId: name }, cp: { campaignId: portfolioId } }, CPC: … } }
- * cp comes from the campaigns list adEntities already reads (a campaign with no portfolio is left out of cp); pf from ONE more
+ *   { v, at, err: { brand: message }, d: { SP: { at, pf: { portfolioId: name }, cp: { campaignId: portfolioId }, end: { campaignId: 'YYYY-MM-DD' | '' } }, CPC: … } }
+ * cp comes from the campaigns list adEntities already reads (a campaign with no portfolio is left out of cp); end from the same list
+ * (26 Dec 2026): EVERY campaign on it with its end date, '' for none. The bulk file needs both for a campaign's own row, or Amazon takes
+ * the campaign out of its portfolio, or its end date away (frontend/src/app/ads/search-terms.js, staCampRow). pf comes from ONE more
  * list a brand, POST /portfolios/list (Amazon Ads API v3, application/vnd.spPortfolio.v3+json, a read). A brand whose
  * campaigns or portfolio names fail keeps its last good copy (stale: true), its error in err — like adEntities, never
  * written empty. A portfolio failure never touches adEntities. Live run: `adPortfolios`; side run: `side_adPortfolios`
@@ -64,10 +66,10 @@ export async function entTick(d: TimerDeps): Promise<JobResult> {
   const oldPf: J = (await cacheRead_(d, PF_CACHE)) || {};
   const pf: J = { v: 1, at: out.at, d: oldPf.d || {}, err: {} };
   for (const b of ENT_BRANDS) {
-    const cpPf: Record<string, string> = {};
+    const cpPf: Record<string, string> = {}, cpEnd: Record<string, string> = {};
     let cpOk = false;
     try {
-      out.d[b] = await entReadBrand_(d, b, cpPf);
+      out.d[b] = await entReadBrand_(d, b, cpPf, cpEnd);
       cpOk = true;
     } catch (e) {
       out.err[b] = msgOf(e).slice(0, 300);
@@ -76,7 +78,7 @@ export async function entTick(d: TimerDeps): Promise<JobResult> {
     // The portfolios: only with this run's campaigns (never names over an old campaign list); a failure keeps the last copy.
     try {
       if (!cpOk) throw new Error('campaigns not read: ' + out.err[b]);
-      pf.d[b] = { at: out.at, pf: await pfNames_(d, b), cp: cpPf };
+      pf.d[b] = { at: out.at, pf: await pfNames_(d, b), cp: cpPf, end: cpEnd };
     } catch (e) {
       pf.err[b] = msgOf(e).slice(0, 300);
       if (pf.d[b]) pf.d[b].stale = true;
@@ -106,8 +108,8 @@ export async function pfNames_(d: TimerDeps, brand: Brand): Promise<Record<strin
   return out;
 }
 
-/** { pf: names, cp: campaigns in a portfolio } of one brand's adPortfolios, for the run's summary. */
-const pfCount_ = (x: J) => ({ pf: Object.keys((x || {}).pf || {}).length, cp: Object.keys((x || {}).cp || {}).length });
+/** { pf: names, cp: campaigns in a portfolio, end: campaigns with an end date } of one brand's adPortfolios, for the run's summary. */
+const pfCount_ = (x: J) => ({ pf: Object.keys((x || {}).pf || {}).length, cp: Object.keys((x || {}).cp || {}).length, end: Object.values((x || {}).end || {}).filter(Boolean).length });
 
 /** Every page of one list for this brand. More than 300 pages: an error, so the list is never cut short silently. */
 export async function entList_(d: TimerDeps, brand: Brand, k: string, states: string[]): Promise<J[]> {
@@ -157,7 +159,7 @@ export function scriptTimeMs_(s: string, tz: string): number {
 /** One brand: keywords, targets, the four kinds of negative, campaigns and ad groups. cpPf (UI 5), when given, is filled
  *  with each campaign's portfolioId from the same campaigns list ({ campaignId: portfolioId }, campaigns with one only): the
  *  answer itself stays exactly as Apps Script's. */
-export async function entReadBrand_(d: TimerDeps, brand: Brand, cpPf?: Record<string, string>): Promise<J> {
+export async function entReadBrand_(d: TimerDeps, brand: Brand, cpPf?: Record<string, string>, cpEnd?: Record<string, string>): Promise<J> {
   const S = (v: unknown) => String(v == null ? '' : v);
   const N = (v: unknown) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? Math.round(x * 100) / 100 : null; };
   // When it was made: extendedData.creationDateTime (ISO), else a start date 'YYYY-MM-DD' / 'YYYYMMDD'; 0 when neither.
@@ -182,6 +184,7 @@ export async function entReadBrand_(d: TimerDeps, brand: Brand, cpPf?: Record<st
     cp[S(x.campaignId)] = [S(x.name), S(x.state), N((x.budget || {}).budget), S(db.strategy),
       pct.PLACEMENT_TOP, pct.PLACEMENT_REST_OF_SEARCH, pct.PLACEMENT_PRODUCT_PAGE, S(x.targetingType), made(x, x.startDate)];
     if (cpPf && x.portfolioId != null && x.portfolioId !== '') cpPf[S(x.campaignId)] = S(x.portfolioId);
+    if (cpEnd) cpEnd[S(x.campaignId)] = S(x.endDate).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
   });
   const ag: J = {};
   (await entList_(d, brand, 'ag', ENT_LIVE)).forEach(x => { ag[S(x.adGroupId)] = [S(x.campaignId), S(x.name), N(x.defaultBid), S(x.state)]; });

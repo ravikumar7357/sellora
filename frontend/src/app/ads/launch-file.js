@@ -24,7 +24,7 @@
  *     launches of PR 20) | 'phrase' | 'auto' | 'product', bud (a day), bid (the ad group's default), skus: [SKU], asins: [ASIN],
  *     words: [{ t (keyword), bid, o, c, sp, s (what it did in the days it was judged on) }], pages: [{ a (ASIN), bid, o, c, sp, s }],
  *     neg: [{ t, mt: 'negativePhrase' | 'negativeExact' }] }] }
- * Pure: nothing here reads the page. Main functions: lnfText, lnfName, lnfRows, lnfUndoRows, lnfItem, lnfSeen, lnfKeys, lnfMay. */
+ * Pure: nothing here reads the page (an undo asks search-terms.js for each campaign's row: staCampRow). Main functions: lnfText, lnfName, lnfRows, lnfUndoRows, lnfItem, lnfSeen, lnfKeys, lnfMay. */
 
 const LNF = {
   NAME: 120,            // Amazon takes 128 characters in a campaign's name; the last ones are kept free for " 2"
@@ -159,7 +159,9 @@ const lnfIds = (x, E) => { const m = lnfByName(E); return ((x.launch && x.launch
 function lnfUndoRows(x, E) {
   const ids = lnfIds(x, E).map((id, i) => id || (x.cids || [])[i] || '').filter(id => id && E && E.cp[id]);
   if (!ids.length) return { skip: 'not in Amazon\'s record yet (its ID shows after the next read)' };
-  return { rows: ids.map(id => ({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': id, 'State': 'paused' })) };
+  // (each with its portfolio and end date: search-terms.js. One that has ended runs no more; one that can't be written: none of them, so no launch is half undone)
+  const all = ids.map(id => Object.assign({ id }, staCampRow(x.brand, id, 'paused'))), rows = all.filter(r => !r.ended), no = rows.find(r => r.skip) || (rows.length ? null : all[0]);
+  return no ? { skip: `${E.cp[no.id][0]}: ${no.skip}` } : { rows: rows.map(r => r.row) };
 }
 // Its campaigns, their words and pages, and what they block, for the review list's Details.
 const lnfCampTxt = c => [(c.words || []).map(w => `${staEsc(w.t)} ${staMoney(w.bid)}`), (c.pages || []).map(p => `${staEsc(p.a)} ${staMoney(p.bid)}`), lnfType(c) === 'auto' ? [`bid ${staMoney(c.bid)}`] : [],

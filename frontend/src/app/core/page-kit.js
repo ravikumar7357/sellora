@@ -1190,7 +1190,7 @@ function pkWhereChanges(id, b, o) {
   return pkWhereTicked(id).map(r => {
     const item = pkStateItem(b, r, r.pick, o);
     const noCall = r.pick === 'enable-ag' ? 'no ad-group call yet: send it to review' : '';
-    const bulkSkip = r.pick === 'pause-ad' || r.pick === 'enable-ad' || r.pick === 'enable-ag' ? 'a product ad (or ad group) needs Amazon\'s Ad ID in the bulk sheet, which Sellora does not hold yet' : '';
+    const bulkSkip = r.pick === 'enable-ag' ? 'an ad group can\'t go in the file yet' : r.pick === 'pause-ad' || r.pick === 'enable-ad' ? 'a product ad goes in the file from Today or Inventory Guard\'s lists, once Sellora holds its Ad ID' : '';
     return { act: r.pick, item, what: item.what, where: `${r.cn}${r.agn ? ' · ' + r.agn : ''}`, now: r.act ? r.act.now : '', after: r.pick === (r.act && r.act.act) ? r.act.after : PK_ACT[r.pick], noCall, bulkSkip };
   });
 }

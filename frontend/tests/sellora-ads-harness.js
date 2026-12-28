@@ -148,6 +148,8 @@ const CACHE = {
   targeting: { at: NOW, d: each(a => a.tgts) },
   adGroup: { at: NOW, d: each(a => a.ag) },
   adEntities: { at: NOW, d: each(a => a.ent) },
+  // (each campaign's portfolio and end date, which its own row in the bulk file needs: none of either here. No names (pf), so the Campaigns page starts at its campaigns, as before)
+  adPortfolios: { at: NOW, d: each(a => ({ at: NOW, cp: {}, end: Object.fromEntries(Object.keys(a.ent.cp).map(id => [id, ''])) })) },
   stSettled: { at: NOW, d: each(a => ({ rows: a.rows, from: SET_FROM, to: SET_TO, names: a.names, grams: [] })) },
   stRecent: { at: NOW, d: each(a => ({ rows: a.recent, from: REC_FROM, to: REC_TO })) },
   tgtSettled: { at: NOW, d: each(a => ({ rows: a.tgts.rows, from: SET_FROM, to: SET_TO, names: a.names })) },
