@@ -16,6 +16,7 @@
  * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.
  *   node tests/sellora-ads-look-chrome-test.js */
 'use strict';
+process.env.SELLORA_CLOCK_MONTH = '1';   // on the 1st of a month "This month" is rightly off ("from tomorrow"): this suite starts on the 2nd then
 const { canRun, start, sleep, ADS_PAGES } = require('./sellora-ads-harness.js');
 
 let pass = 0, fail = 0;

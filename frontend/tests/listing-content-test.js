@@ -1,5 +1,7 @@
 /* Listing content (src/app/listing/listing-content.js) with the real Listing Rules (listing-rules.js) behind it.
  *   node tests/listing-content-test.js */
+// Easter is out of season below, which it is only in a part of the year: today is 17 December 2026 here.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
 const fs = require('fs'), path = require('path');
 const L = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'listing', f), 'utf8');
 // (#10) Apply all goes through the one send path, the Amazon check popup (listing-send-check.js)

@@ -4,6 +4,7 @@
  * reduced motion. Nothing goes to Amazon, Supabase, Firebase, Claude or mail. The rest: tests/sellora-variation-chrome-test.js.
  *   node tests/sellora-variation-states-chrome-test.js */
 'use strict';
+process.env.SELLORA_CLOCK_MONTH = '1';   // on the 1st of a month the page opens on the month before, for which these stand-ins do have orders, also when they should have nothing: start on the 2nd then
 const { sleep } = require('./sellora-variation-harness.js');
 const { startVins, check, tools, MODE: FX } = require('./sellora-variation-fixture.js');
 

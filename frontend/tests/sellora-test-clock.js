@@ -11,6 +11,9 @@
  * page's own code (tests/sellora-ads-harness.js does), so that both speak of the same moment.
  *
  *   require('./sellora-test-clock.js');   // first line of a suite whose made-up days count back from today
+ *
+ * On the 1st of a month the month has no day behind it, so a suite that adds up "this month" has nothing to add. It can ask for a day more:
+ *   process.env.SELLORA_CLOCK_MONTH = '1';   // before that line: a run on the 1st starts on the 2nd (28 Dec 2026)
  * tests/sellora-test-clock-test.js checks it. */
 'use strict';
 const PT = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
@@ -30,7 +33,9 @@ function shifted(R, skew) {
     get: (T, k) => (k === 'now' ? now : Reflect.get(T, k)),
   });
 }
-const START = Real.now(), SKEW = sixAM(START) - START;
+/** From the moment `ms` to where the run starts. month: a month with a day behind it is needed. */
+const skewOf = (ms, month) => sixAM(ms) - ms + (month && inPT(ms).day.endsWith('-01') ? 864e5 : 0);
+const START = Real.now(), SKEW = skewOf(START, process.env.SELLORA_CLOCK_MONTH === '1');
 globalThis.Date = shifted(Real, SKEW);
 // (performance.timeOrigin is read as a time of day by ads-dates.js: the same clock)
 const PAGE = `(() => {
@@ -38,4 +43,4 @@ const PAGE = `(() => {
   globalThis.Date = (${shifted})(Date, SKEW);
   Object.defineProperty(performance, 'timeOrigin', { configurable: true, get: () => from + SKEW });
 })();`;
-module.exports = { SKEW, PAGE, sixAM, inPT, shifted };
+module.exports = { SKEW, PAGE, sixAM, inPT, shifted, skewOf };

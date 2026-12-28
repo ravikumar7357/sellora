@@ -6,6 +6,8 @@
  * "Compare with" and its days: tests/sellora-ads-side-test.js. Seen on the page, a phone too: tests/sellora-ads-look-chrome-test.js.
  *   node tests/sellora-ads-names-test.js */
 'use strict';
+// The words below have no year in them, and Sellora leaves the year out only in that year itself: today is 17 December 2026 here.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
 const fs = require('fs'), path = require('path');
 const { setup } = require('./ppc-history-test.js');
 const { stAccount, strip } = require('./ads-audit-test.js');

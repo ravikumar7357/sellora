@@ -47,8 +47,11 @@ if (require.main === module) (async () => {
   {
     const { runWeekly, pageDir } = await import(pathToFileURL(path.join(FRONT, '..', 'backend', 'src', 'modules', 'ads', 'timers', 'page-run.ts')));
     const run = ans => runWeekly({ dir: pageDir(), answer: ans }), D = database(A.docs, { open: true }), r = [];
+    // started as the backend starts it, it goes by the real clock, and the weeks on show move on every Sunday: the page it is held against is opened
+    // today too, once before and once after it (a week may begin in between). Every other part here has the made-up account's own day.
+    const today = async () => { const T = database(A.docs, { open: true }); await visit(T, A.caches, { now: new Date().toISOString() }); return kept(T.store); }, before = await today();
     const did = await server(D, A.caches, { run: async ans => { r.push(await run(ans)); return r[0]; } });
-    ok('the store it saves is the one the first page of the day leaves, to the last figure', did === 'saved' && kept(D.store) === whole && lost(A.docs, D.store) === 0, did);
+    ok('the store it saves is the one the first page of the day leaves, to the last figure', did === 'saved' && [before, await today()].includes(kept(D.store)) && lost(A.docs, D.store) === 0, did);
     ok('255 products (25 new) in 5 documents, audit/weekly last', r[0].was === 230 && r[0].n === 255 && D.log.map(x => x.p).join() === 'weeklyrows/0,weeklyrows/1,weeklyrows/2,weeklyrows/3,weeklyrows/4,audit/weekly', D.log.map(x => x.p));
     const m = D.store['audit/weekly'], p = one.store['audit/weekly'];
     ok('…with the stamps of the three reports, saved by no person, everything else as the page writes it', JSON.stringify(m.nAt) === JSON.stringify(r[0].from) && m.by === 'server' && Object.keys(m).join() === Object.keys(p).join() && /^\d{4}-\d\d-\d\dT.*Z$/.test(m.saved), m);

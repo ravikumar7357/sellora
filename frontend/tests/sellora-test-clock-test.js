@@ -5,7 +5,7 @@
 'use strict';
 const vm = require('vm');
 const Real = Date;
-const { SKEW, PAGE, sixAM, inPT, shifted } = require('./sellora-test-clock.js');
+const { SKEW, PAGE, sixAM, inPT, shifted, skewOf } = require('./sellora-test-clock.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra).slice(0, 400) : '')); } };
 const H = 3600e3, ZONES = ['America/Los_Angeles', 'UTC', 'Asia/Kolkata'].map(timeZone => new Intl.DateTimeFormat('en-CA', { timeZone }));
@@ -18,6 +18,11 @@ console.log('== where a run starts ==');
   ok('one second after: the same', at('2026-12-23T08:00:01Z') === '2026-12-23T14:00:00.000Z');
   ok('in summer midnight is an hour earlier', at('2026-07-10T06:59:59Z') === '2026-07-09T13:00:00.000Z' && at('2026-07-10T07:00:00Z') === '2026-07-10T13:00:00.000Z');
   ok('the two days the clocks change', at('2026-03-08T20:00:00Z') === '2026-03-08T13:00:00.000Z' && at('2026-11-01T20:00:00Z') === '2026-11-01T14:00:00.000Z', [at('2026-03-08T20:00:00Z'), at('2026-11-01T20:00:00Z')]);
+  // a suite that needs a month with a day behind it
+  const on = (s, month) => new Real(Real.parse(s) + skewOf(Real.parse(s), month)).toISOString();
+  ok('on the 1st of a month: six in the morning of the 2nd for a suite that asks for it, of the 1st for the others', on('2027-01-01T18:00:00Z', true) === '2027-01-02T14:00:00.000Z' && on('2027-01-01T18:00:00Z', false) === '2027-01-01T14:00:00.000Z' && on('2026-11-01T20:00:00Z', true) === '2026-11-02T14:00:00.000Z',
+    [on('2027-01-01T18:00:00Z', true), on('2027-01-01T18:00:00Z', false), on('2026-11-01T20:00:00Z', true)]);
+  ok('…any other day: the same for both', on('2027-01-02T18:00:00Z', true) === '2027-01-02T14:00:00.000Z' && on('2026-12-31T20:00:00Z', true) === '2026-12-31T14:00:00.000Z');
   // every hour of two years, and the seconds just before and after it (so every midnight there)
   const bad = [];
   for (let t = Real.parse('2026-01-01T00:00:00Z'); t < Real.parse('2028-01-01T00:00:00Z'); t += H) {
