@@ -569,17 +569,22 @@ function browser(hash, ss) {
   C.ST.wx = Object.assign(C.ST.wx || {}, {});
   C.renderSt();
   const chips = $('stWin').innerHTML;
-  ok('the window bar: 7, 14, 30 and 60 days and 30 days to yesterday (the last two under More); Yesterday, Last full week, This month and 13 weeks greyed with their days, saying why',
-    (chips.match(/<button/g) || []).length === 9 && /^<button[^>]*pk-roff[^>]*title="Yesterday \([^)]+\): not on this page: it reads Amazon&#39;s 7-, 14-, 30- and 60-day reports">Yesterday<small>/.test(chips)
-    && /Last full week<small>[^<]+<\/small><\/button><button[^>]*pk-roff[^>]*>This month<small>[^<]+<\/small><\/button><button[^>]*pk-roff[^>]*>13 weeks<small>/.test(chips)
-    && ['7', '14', '30', '60', '30y'].every((k, i, a) => i === 0 || chips.indexOf(`data-win="${k}"`) > chips.indexOf(`data-win="${a[i - 1]}"`)) && /data-win="30"[^>]* aria-pressed="true"/.test(chips) && /data-win="60" data-more="1"/.test(chips) && /data-win="30y" data-more="2"[^>]*>30 days to yesterday</.test(chips), chips.slice(0, 300));
+  // (29 Dec 2026: Last week and This month are windows of this page now, greyed here because this stand-in has no report for
+  // them; 13 weeks is not offered: Amazon keeps about 65 days of search terms)
+  ok('the window bar: 7, 14 and 30 days, Last week, This month, then 60 days and 30 days to yesterday (the last two under More); Yesterday greyed with its day, saying why; no 13 weeks',
+    (chips.match(/<button/g) || []).length === 8 && /^<button[^>]*pk-roff[^>]*title="Yesterday \([^)]+\): not on this page: it reads Amazon&#39;s reports for 7, 14, 30 and 60 days, last week and this month">Yesterday<small>/.test(chips)
+    && (chips.match(/pk-roff/g) || []).length === 1 && !/13 weeks/.test(chips)
+    && /data-win="lw"[^>]* disabled[^>]*>Last week<small>/.test(chips) && /data-win="month"[^>]* disabled[^>]*>This month<small>/.test(chips)
+    && ['7', '14', '30', 'lw', 'month', '60', '30y'].every((k, i, a) => i === 0 || chips.indexOf(`data-win="${k}"`) > chips.indexOf(`data-win="${a[i - 1]}"`)) && /data-win="30"[^>]* aria-pressed="true"/.test(chips) && /data-win="60" data-more="1"/.test(chips) && /data-win="30y" data-more="2"[^>]*>30 days to yesterday</.test(chips), chips.slice(0, 300));
   C.renderSt();
   ok('…a chip that can be picked carries data-pkr (the kit keeps the pick); a coming one does not', /data-win="7" data-pkr="7"/.test($('stWin').innerHTML) && !/data-win="14" data-pkr/.test($('stWin').innerHTML));
   ss.setItem('sellora.adsRange', '7');
   C.setWin('30');
   ok('opening with "7 days" picked on another Ads page: adopted', C.staRangeAdopt() === true && C.getWin() === '7');
+  ss.setItem('sellora.adsRange', '13w');
+  ok('…"13 weeks" (not a window here): the window stays', C.staRangeAdopt() === false && C.getWin() === '7');
   ss.setItem('sellora.adsRange', 'lw');
-  ok('…"Last full week" (not a window here): the window stays', C.staRangeAdopt() === false && C.getWin() === '7');
+  ok('…"Last week" is one of this page\'s windows (29 Dec 2026): adopted', C.staRangeAdopt() === true && C.getWin() === 'lw', C.getWin());
   // 30 days picked elsewhere is 30 days here too: the ones whose sales are all in (22 Dec 2026)
   C.ST.terms = { SP: { rows: [], from: '2026-11-02', to: '2026-12-01' } };
   ss.setItem('sellora.adsRange', '30');

@@ -167,6 +167,13 @@ const STA_STOP = new Set(['a', 'an', 'and', 'the', 'for', 'of', 'with', 'in', 'o
  *            days: no negative and no pause (one is made only when the window's last day is 8+ days back, its sales final).
  *            Amazon keeps about 65 days of search terms, so 60 is the longest there can be. Read after everything else and
  *            only by the three pages with these chips (staMoreFor): no page's first draw waits for them.
+ *   Last week ('lw'), This month ('month')  THE CALENDAR WINDOWS (29 Dec 2026, STA_CAL): stLastWeek / tgtLastWeek and stMonth /
+ *            tgtMonth, written by the backend's periods timer in the same shape: the last full Sunday to Saturday week, and
+ *            this month from its 1st to yesterday. On the three pages with the shared bar only (Search Term Analysis, N-Gram
+ *            Analysis, Placement: plcLastWeek / plcMonth), not on Campaigns or the Campaign builder. A button is on only while
+ *            its report is for the days the button means (staCalOk): on a Sunday the week's report is the week before until
+ *            that day's pass, and on the 1st no day of the month is over. Both hold days whose sales are still coming in, so
+ *            they are never "final": no negative and no pause from them, as with 14 and 60 days.
  * Campaign × Product reads its own 30-day report and stays on 30 days whatever the window; Placement reads the model with
  * a brand and no window (staModel), so always 30 days. */
 // (in the order of the buttons; more: under the row's More, in that order)
@@ -177,15 +184,25 @@ const STA_WINS = [
   { k: '60', t: '60 days', st: 'stD60', tg: 'tgtD60', more: 1 },
   { k: '30y', t: '30 days to yesterday', st: 'srchTerm', tg: 'targeting', more: 2 },
 ];
+// The calendar windows, in the order of their buttons (after 30 days; the Ads pages' shared keys, core/page-kit.js PK_RANGES).
+// plc: Placement's report for the same days.
+const STA_CAL = [
+  { k: 'lw', t: 'Last week', st: 'stLastWeek', tg: 'tgtLastWeek', plc: 'plcLastWeek', cal: 1 },
+  { k: 'month', t: 'This month', st: 'stMonth', tg: 'tgtMonth', plc: 'plcMonth', cal: 1 },
+];
+// Is this one of the windows of the three pages with the shared bar? (Campaigns and the Campaign builder know STA_WINS only.)
+const staWinHas = k => STA_WINS.some(w => w.k === k) || STA_CAL.some(w => w.k === k);
+const staCal = k => STA_CAL.some(w => w.k === k);
 // What to call the 30 days where a sentence sends people to it.
 const STA_WIN30 = '30 days (final figures)';
 // The caches that switch 14 and 60 days on, read after the others by staMoreFor (none there until the backend writes it).
 // (plcD14 / plcD60: Placement's 14- and 60-day reports, rows in plcSettled's shape — its window switch reads them.)
-const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'];
+// (29 Dec 2026: and last week's and this month's, the same way)
+const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'].concat(STA_CAL.flatMap(w => [w.st, w.tg, w.plc]));
 const STA_WIN_KEY = 'staWin';
 let STA_WIN = '30';
-try { const v = localStorage.getItem(STA_WIN_KEY); if (STA_WINS.some(w => w.k === v)) STA_WIN = v; } catch (e) { /* 30 days */ }
-const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_WINS.find(w => w.k === '30');
+try { const v = localStorage.getItem(STA_WIN_KEY); if (staWinHas(v)) STA_WIN = v; } catch (e) { /* 30 days */ }
+const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_CAL.find(w => w.k === k) || STA_WINS.find(w => w.k === '30');
 // A window's days as a number (14, 30, 60).
 const staWinN = k => parseInt(k, 10) || 30;
 // The window kept for the visit's other Ads pages (core/page-kit.js): 30 days here is 30 days there. "30 days to yesterday" is these
@@ -197,8 +214,39 @@ function staWinCache(name) {
   const own = { stSettled: ST.set, stRecent: ST.rec, tgtSettled: ST.tset, tgtRecent: ST.trec, srchTerm: day30(ST.terms), targeting: day30(ST.tgts) };
   return name in own ? own[name] : (ST.wx[name] || null);
 }
-// Can this window be picked? 30 days always (it falls back to the 30-day caches); the others once their search terms are in.
-const staWinOn = k => k === '30' || !!(staWinCache(staWinDef(k).st) || {}).d;
+/* A calendar window's days today, { from, to } (Amazon's date, as every Ads page counts them: core/page-kit.js pkRangeDays), or
+ * null: This month on the 1st, when no day of it is over. */
+const staCalDays = k => adsKit(() => pkRangeDays(k)) || null;
+// Is a report (its first day) the one a calendar window means today? The week's and the month's first day never move while
+// the window is the same one, so the first day says it: last week's Sunday, the 1st of this month.
+function staCalOk(k, from) {
+  const D = staCalDays(k);
+  return !!D && !!from && String(from).slice(0, 10) === D.from;
+}
+// A calendar window's report in a cache: the first brand's days that are the window's, or null (not read, or another week / month).
+function staCalHeld(k, c) {
+  if (!c || !c.d) return null;
+  const x = ['SP', 'CPC'].map(b => c.d[b]).find(y => y && staCalOk(k, y.from || c.from));
+  return x ? { from: x.from || c.from, to: x.to || c.to } : null;
+}
+// Why a calendar window cannot be picked now, for its greyed button: { soon: its small text, why: its tip, name: the report
+// that holds it back }, or null (it can). names: the reports it needs here, each for its days — its search terms and its
+// targets on Search Term Analysis and N-Gram Analysis (on a Sunday, or the 2nd, one comes in minutes before the other: the
+// button waits for both, so no card is ever empty); Placement: its own report.
+function staCalOff(k, names) {
+  const W = staWinDef(k);
+  for (const name of names || [W.st, W.tg]) {
+    const c = staWinCache(name);
+    if (staCalHeld(k, c)) continue;
+    if (k === 'month' && !staCalDays(k)) return { name, soon: 'from tomorrow', why: 'today is the 1st, so no day of this month is over yet' };
+    if (c && c.d) return { name, soon: 'no figures yet', why: 'the report for these days is not in yet: Amazon is asked for it every day, from about 4 PM India time' };
+    return { name, soon: 'coming soon', why: 'coming soon (needs the backend): it switches on by itself once its report is written' };
+  }
+  return null;
+}
+// Can this window be picked? 30 days always (it falls back to the 30-day caches); the others once their search terms are in;
+// a calendar window while its reports are for its days.
+const staWinOn = k => k === '30' || (staCal(k) ? !staCalOff(k) : !!(staWinCache(staWinDef(k).st) || {}).d);
 // The window in use: the one picked, or 30 days while the one picked is not there (yet).
 const staWin = () => (staWinOn(STA_WIN) ? STA_WIN : '30');
 // Are a window's sales final — its last day 8 or more days back, so every click in it has had its 7 days to turn into an order?
@@ -211,6 +259,9 @@ function staWinPack(k, kind, b) {
   const W = staWinDef(k), c = staWinCache(kind === 'st' ? W.st : W.tg);
   const p = (c && c.d && c.d[b]) || {};
   const from = p.from || (c && c.from) || '', to = p.to || (c && c.to) || '';
+  // A calendar window: a brand whose report is another week's or month's (its last read failed) has no figures for these days;
+  // and its days' sales are still coming in, so it is never final.
+  if (W.cal) return staCalOk(k, from) ? Object.assign({}, p, { rows: p.rows || [], from, to, win: k, at: (c && c.at) || '', settled: false }) : { rows: [], from: '', to: '', win: k, at: (c && c.at) || '', settled: false };
   return Object.assign({}, p, { rows: p.rows || [], from, to, win: k, at: (c && c.at) || '', settled: k !== '7' && staWinFinal(to) });
 }
 
@@ -601,7 +652,7 @@ const staStGet = () => Object.assign(adsKit(() => pkFormGet(ST_FORM)) || {}, { w
 function staStSet(o, reset) {
   o = o || {};
   adsKit(() => pkFormSet(ST_FORM, o, reset));
-  if (STA_WINS.some(w => w.k === o.win)) {
+  if (staWinHas(o.win)) {
     STA_WIN = o.win;
     try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* kept for this visit */ }
     staWinShare(o.win);
@@ -656,7 +707,7 @@ function staLoadScreen(tab) {
     const all = own.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
       steps: own.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
-        more.length ? { t: '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
+        more.length ? { t: staCal(STA_WIN) ? 'Last week and this month' : '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
       n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
       note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
   });
@@ -685,7 +736,7 @@ async function staGrab(name) {
 // and only on the three pages with the chips. The promise given back is one to wait for only when the window picked is 14 or
 // 60 days (the page then opens on it); otherwise the page draws at once and the chips say "loading…" until they are in.
 let STA_MORE_P = null;
-const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60';
+const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60' || staCal(STA_WIN);
 function staMoreFor() {
   if (!ST.more) { ST.more = 'busy'; STA_MORE_P = staLoadMore(STA_WIN_MORE, 0, staMoreWin()); }
   return staMoreWin() ? STA_MORE_P : Promise.resolve();
@@ -2096,15 +2147,17 @@ function staWinPick(k, on) {
   staRedrawAds();
 }
 // Opening Search Term Analysis, N-Gram or Placement (Stage 5): the date range picked last on any Ads page this visit, when it
-// is one of these pages' windows (7 / 14 / 30 / 60 days, to yesterday). The others are not, so the window stays.
+// is one of these pages' windows (7 / 14 / 30 / 60 days, to yesterday; last week; this month). The others are not, so the
+// window stays.
 function staRangeAdopt() {
-  return adsKit(() => pkRangeAdopt(STA_WIN, k => STA_WINS.some(w => w.k === k), k => {
+  return adsKit(() => pkRangeAdopt(STA_WIN, staWinHas, k => {
     STA_WIN = k;
     try { localStorage.setItem(STA_WIN_KEY, STA_WIN); } catch (e) { /* kept for this visit */ }
     staPg0(true);
   }));
 }
-// The window switch: 7, 14 and 30 days, then 60 days and 30 days to yesterday (under More); one not there yet is greyed, "coming soon".
+// The window switch: 7, 14 and 30 days, Last week and This month, then 60 days and 30 days to yesterday (under More); one not
+// there yet is greyed, "coming soon".
 // The days on screen are said in words beside it (adsWhen), "final figures" with 30 days. One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
 // backend cache it waits for, src: k → that cache's name, seven: the 7-day tip, soft: the tip of a 14- or 60-day window whose
@@ -2118,11 +2171,26 @@ function staWinBar(id, o) {
   // Each chip's own days, settled or calendar (Stage 4): its report's first and last day, from the first brand holding it
   // (o.days: Placement's own reports). Where the days are not known, the chip keeps its old second line.
   const daysOf = o.days || (k => ['SP', 'CPC'].map(b => staTermsOf(b, k)).find(x => x && x.from) || null);
-  const dateOf = (k, D) => (D && D.from ? adsKit(() => pkChipDates(k === '30' ? (D.settled === false ? 'calendar' : 'settled') : staWinFinal(D.to) ? 'settled' : 'calendar', D.from, D.to)) : '');
-  const why = o.offWhy || "not on this page: it reads Amazon's 7-, 14-, 30- and 60-day reports";
+  const dateOf = (k, D) => (D && D.from ? adsKit(() => pkChipDates(k === '30' ? (D.settled === false ? 'calendar' : 'settled') : !staCal(k) && staWinFinal(D.to) ? 'settled' : 'calendar', D.from, D.to)) : '');
+  const why = o.offWhy || "not on this page: it reads Amazon's reports for 7, 14, 30 and 60 days, last week and this month";
   const off = k => adsKit(() => pkRangeOff(k, why)) || '';
   const late = ['14', '60'];                       // the reports read after the page is drawn (staMoreFor)
-  el.innerHTML = STA_WINS.map(w => {
+  const soft = o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.';
+  // A calendar window (29 Dec 2026): on with its report's own days; else greyed, saying why (its report is on its way, could
+  // not be read, is not written yet, is another week's or month's, or today is the 1st).
+  const calChip = w => {
+    const on = w.k === cur;
+    if (canOf(w.k)) {
+      const tip = (w.k === 'lw' ? 'The last full week, Sunday to Saturday.' : 'This month, from its 1st to yesterday.') + ' ' + soft;
+      return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" data-pkr="${w.k}" aria-pressed="${on}" title="${staEsc(tip)}">${w.t}${dateOf(w.k, daysOf(w.k))}</button>`;
+    }
+    const x = staCalOff(w.k, o.src ? [o.src(w.k)] : null) || { soon: 'no figures yet', why: 'no figures for these days yet' };
+    const busy = x.soon === 'coming soon' && ST.more === 'busy', err = x.soon === 'coming soon' && !busy && (ST.src[x.name] || {}).err;
+    const D = staCalDays(w.k), days = D ? adsKit(() => pkWinTxt('calendar', D.from, D.to).replace(/^calendar /, '')) : '';
+    const tip = `${w.t}${days ? ' (' + days + ')' : ''}: ${busy ? 'loading its report' : err ? `its report could not be read (${err}). Open the page again to try again` : x.why}.`;
+    return `<button type="button" class="segbtn sta-winb" data-win="${w.k}" aria-pressed="false" disabled aria-disabled="true" title="${staEsc(tip)}">${w.t}<small>${busy ? 'loading…' : err ? 'could not be read' : x.soon}</small></button>`;
+  };
+  const chip = w => {
     if (w.k === '30y' && o.on) return '';           // Placement: the placement report to yesterday has no campaigns in it
     const on = w.k === cur, can = canOf(w.k);
     const dt = can ? dateOf(w.k, daysOf(w.k)) : '';
@@ -2132,13 +2200,15 @@ function staWinBar(id, o) {
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, final figures: what Sellora judges on. The default. It leaves the last 7 days out on purpose: their sales are still coming in.'
         : w.k === '30y' ? (can ? 'The last 30 days, to yesterday, with Amazon\'s 30-day sales. Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.' : 'The last 30 days: not read yet.')
-        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + (o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.')}`
+        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + soft}`
           : busy ? `The last ${w.t}: loading its report.` : err ? `The last ${w.t}: its report could not be read (${err}). Open the page again to try again.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
     return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${w.more ? ` data-more="${w.more}"` : ''}${can && w.k !== '30y' ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
-  }).join('');
-  // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day
-  // reports, none for one day, a Sunday week, a month so far or 13 weeks.
-  el.innerHTML = off('y') + el.innerHTML + off('lw') + off('month') + off('13w');
+  };
+  // In the order of the Ads pages' shared row: Yesterday (Stage 5: there with its day but off, these pages have no report for one
+  // day), 7, 14 and 30 days, Last week, This month, then the two under More. 13 weeks is not offered here (29 Dec 2026, Vishesh):
+  // Amazon keeps about 65 days of search terms.
+  const at = STA_WINS.findIndex(w => w.k === '30') + 1;
+  el.innerHTML = off('y') + STA_WINS.slice(0, at).map(chip).join('') + STA_CAL.map(calChip).join('') + STA_WINS.slice(at).map(chip).join('');
   const D = canOf(cur) ? daysOf(cur) : null;
   adsKit(() => adsWhen({ stWin: 'stWhen', ngWin: 'ngWhen', plcWinSeg: 'plcWhen' }[id], D && D.from, D && D.to, { note: D && adsFinalTxt(D.from, D.to) }));
 }
@@ -2722,7 +2792,7 @@ function staDataLine(M) {
     const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
     add(M.win === '7' ? `Judged on <b>the last 7 days${days}</b>, with 7-day sales as in the Ads console. Sales are still coming in: a click from the last few days can still turn into an order, so no negative and no pause is suggested from this window, a lower bid at most. ${STA_WIN30} is where those are judged.`
       : M.win === '30y' ? `Judged on <b>the last 30 days${days}</b>, with Amazon's 30-day sales — the Ads console shows 7-day, so figures run a little higher here. Its last days' sales are not all in yet, so no negative and no pause from it: ${STA_WIN30} is where those are judged.`
-      : `Judged on <b>${staEsc(staWinDef(M.win).t)}${days}</b>, with 7-day sales as in the Ads console.` + (noNeg ? ' Its last days\' sales are not all in yet, so no negative and no pause from it.' : ''));
+      : `Judged on <b>${staEsc(staCal(M.win) ? staWinDef(M.win).t.toLowerCase() : staWinDef(M.win).t)}${days}</b>, with 7-day sales as in the Ads console.` + (noNeg ? ' Its last days\' sales are not all in yet, so no negative and no pause from it.' : ''));
     add('<span class="sta-dash">Campaign × Product stays on its own 30-day report whatever the window.</span>');
   } else if (M.settled) {
     const x = M.brands.map(b => h[b]).find(y => y && y.from) || {};
@@ -2805,7 +2875,7 @@ function staSrcState() {
   const parts = [one(['srchTerm', 'targeting', 'adGroup'], 'nightly search terms'), one(['adEntities'], 'IDs, bids, negatives'),
     one(['stSettled', 'tgtSettled'], 'final figures'), one(['stRecent', 'tgtRecent'], 'last 7 days')]
     // The 14- and 60-day reports only once they are there (until then the window switch says "coming soon").
-    .concat([['stD14', 'tgtD14', '14 days'], ['stD60', 'tgtD60', '60 days']].map(([s, t, label]) => (src[s] && src[s].ok ? one([s, t], label) : '')))
+    .concat([['stD14', 'tgtD14', '14 days'], ['stD60', 'tgtD60', '60 days']].concat(STA_CAL.map(w => [w.st, w.tg, w.t.toLowerCase()])).map(([s, t, label]) => (src[s] && src[s].ok ? one([s, t], label) : '')))
     .filter(Boolean);
   const html = parts.length ? 'Amazon data: ' + parts.join(' · ') : '';
   return { html, notes, block };
@@ -3594,7 +3664,7 @@ let STD = null;   // { kind, row, fields… } of the open dialog
 // The six figures at the top of every dialog, and the line under them.
 function staFigs(r) {
   const fig = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
-  const win = STM && STM.win && STM.win !== '30' ? 'The last ' + staWinDef(STM.win).t : (STM && STM.settled) ? 'Final figures' : 'The last 30 days';
+  const win = STM && STM.win && STM.win !== '30' ? (staCal(STM.win) ? '' : 'The last ') + staWinDef(STM.win).t : (STM && STM.settled) ? 'Final figures' : 'The last 30 days';
   const r7 = r.r7 ? ` Last 7 days: ${staInt(r.r7.c || 0)} more clicks, ${staMoney(r.r7.sp || 0)}, ${staInt(r.r7.o || 0)} orders.` : '';
   return `<div class="sta-figs">${fig('Clicks', staInt(r.c))}${fig('Spend', staMoney(r.sp))}${fig('Sales', staMoney(r.s))}`
     + `${fig('Orders', staInt(r.o))}${fig('ACoS', r.acos != null ? staPct(r.acos) : '—')}${fig('ROAS', r.sp > 0 ? (r.s / r.sp).toFixed(2) : '—')}</div>`
@@ -4412,7 +4482,7 @@ function staItem(r, kind, extra) {
     id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: r.brand, kind,
     key: r.type === 'term' ? r.key : '', pathKey: r.pathKey || '', term: r.type === 'term' || r.type === 'word' ? r.term : '',
     target: r.type === 'word' ? '' : staPathLabel(r.kw, r.mt), kw: r.kw || '', mt: r.mt || '', kid: r.kid || '', cid: r.cid || '', ag: r.ag || '',
-    cn: r.cn || '', agn: r.agn || '', ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: STM && STM.win && STM.win !== '30' ? staWinN(STM.win) + 'd' : STM && STM.settled ? 'settled' : '30d' },
+    cn: r.cn || '', agn: r.agn || '', ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: STM && STM.win && STM.win !== '30' ? (staCal(STM.win) ? STM.win : staWinN(STM.win) + 'd') : STM && STM.settled ? 'settled' : '30d' },
     status: 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(),
     trail: [ppchEvent('added')],   // who, which device, when: one step per move from here on (PPC History)
   }, extra);
@@ -4877,7 +4947,7 @@ function staRlFigs(x) {
   const at = day(x.at), asOf = at ? `as of ${at}` : '';
   const ev = x.ev;
   if (ev && typeof ev === 'object') {
-    const w = ev.win === 'settled' ? '30 days, final figures' : `${parseInt(ev.win, 10) || 30} days`;
+    const w = ev.win === 'settled' ? '30 days, final figures' : staCal(ev.win) ? staWinDef(ev.win).t.toLowerCase() : `${parseInt(ev.win, 10) || 30} days`;
     return [`${staInt(ev.c)} clicks · ${staMoney(ev.sp)} · ${staInt(ev.o)} orders`, w, asOf].filter(Boolean).join(' · ');
   }
   const s = x.stock;
@@ -7238,7 +7308,7 @@ function staXlStSrc() {
   const w = staWin();
   return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products', ['adGroup'], ST.at],
     ['Final figures, 7-day sales', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
-    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
+    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : staCal(w) ? [[staWinDef(w).t, [staWinDef(w).st, staWinDef(w).tg], '']] : []));
 }
 const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
 // The workbook of the view on screen (pkExportReg 'st'); null while nothing is read.
