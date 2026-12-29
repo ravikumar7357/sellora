@@ -75,8 +75,8 @@ let H = null;
   const pillOf = k => pills.find(p => p.k === k) || {};
   ok('change badges: Spend is grey (neither good nor bad)', /pk-chg-(neutral|flat)/.test(pillOf('spend').c), JSON.stringify(pillOf('spend')));
   const lessIsGood = k => { const p = pillOf(k); return !p.t || (/▼/.test(p.t) ? /pk-chg-good/.test(p.c) : /▲/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); };
-  // yesterday's ACoS is not final (25 Dec 2026): too high until its sales are in, so its change says nothing good or bad yet
-  ok('…TACoS: down is good (green), up is bad (red); yesterday\'s ACoS is not final, so its change is grey', lessIsGood('tacos') && /pk-chg-(neutral|flat)/.test(pillOf('acos').c), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
+  // yesterday's ACoS is judged like any other day's (29 Dec 2026: the Overview no longer marks the newest days as not final)
+  ok('…ACoS and TACoS: down is good (green), up is bad (red), on Yesterday too', ['acos', 'tacos'].every(lessIsGood) && !/pk-chg-neutral/.test(pillOf('acos').c), JSON.stringify([pillOf('acos'), pillOf('tacos')]));
   ok('…Sales and Orders: up is good, down is bad', ['sales', 'orders'].every(k => { const p = pillOf(k); return !p.t || (/▲/.test(p.t) ? /pk-chg-good/.test(p.c) : /▼/.test(p.t) ? /pk-chg-bad/.test(p.c) : true); }), JSON.stringify([pillOf('sales'), pillOf('orders')]));
   await H.Hm(`tRangePick('13w')`);   // the page opens on Yesterday (22 Dec 2026): a large value needs a longer range
   pills = await ev(PILLS);
