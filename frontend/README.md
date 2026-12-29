@@ -472,7 +472,7 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
   browser's own copy, `sellora.adsOverview.days.<email>` in localStorage (`tCopySave`, `tCopyLoad`). It has a name of its own on
   purpose: Numbers Check in Sales reads `audit/trends`, which is left as it was.
 - Yesterday is compared with the **same day last week** ("vs Mon 14 Dec"); longer ranges with the days before them (next
-  section). Ad Sales says "still coming in", because Amazon adds sales to a click for days after it. The charts show
+  section). No box, line or card marks the newest days as "still coming in" or "not final" (29 Dec 2026, below). The charts show
   the 14 days up to yesterday.
 - Yesterday's sales not in yet: the last day that has them, called by its date ("latest: Sun 20 Dec"), never "yesterday".
 
@@ -504,7 +504,13 @@ copy (`audit/trends`, which new Sellora reads but no longer saves), and changed 
 - **Last month** is the Overview's and Product Performance's own. Product Performance keeps its figures day by day for 45 days
   only (`ASIN_DAY_WINDOW` in `backend/src/modules/ads/plumbing.ts`): Last month, and the change of 30 days, need days it no
   longer has, and the page says so. A longer nightly store is PR 14 of the 22 Dec 2026 plan.
-- **"Still coming in"** marks the Overview's Ad sales: Amazon adds a sale to the day of its click for about a week.
+- **Nothing marks the Overview's newest days** (Vishesh, 29 Dec 2026: "no need to say not final, we just have to show the best
+  possible data"). Amazon adds a sale to the day of its click for about a week, so the newest ad sales still grow, and ACoS and
+  organic share still come down. Until 29 Dec the Overview said so: "still coming in" on Ad sales, and from 25 Dec "not final",
+  grey figures and changes, and dotted ends on the small lines. All of that is gone: every range shows the best figures there
+  are, in its own colours (`tests/ads-not-final-test.js`). The pages that decide from a window (Search Term Analysis, N-Gram,
+  Placement, Campaigns, the Campaign builder) still say it and still pause, negate, raise or lower nothing from such days
+  (`adsFinalTxt` in `src/app/ads/ads-dates.js`).
 - Product Performance's row of dates used to open together with What moved's header, which lay over it. Each now stays in its
   own place: the date buttons in the bar, the dates in words over the six boxes, Split into columns over the table, What moved in its card.
 

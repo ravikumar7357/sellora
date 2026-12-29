@@ -103,12 +103,6 @@ const ADSX = (() => {
     { k: 'sessions', n: 'Sessions', c: 'sessions', up: true, more: 1, tip: 'Visits to the product pages, ads or not, from Amazon\'s Business Reports (Sessions – Total, per day). Until those are loaded it shows weekly figures: a month or quarter adds up the weeks that start in it, and the Day view has none.' },
     { k: 'clicks', n: 'Clicks', c: 'clicks', up: true, more: 1, tip: 'Clicks on Sponsored Products, Brands and Display ads, over the periods that have ad figures.' },
   ];
-  // NOT FINAL (25 Dec 2026). Amazon adds a sale to the day of its click for about a week, so on the newest days every figure made of ad sales
-  // still moves: the ad sales grow, ACoS and organic share come down, ROAS (ACoS the other way round) goes up. The Ad sales box says "still
-  // coming in"; the three say "not final", and stand in grey while ALL their days are that new (Yesterday, 7 days). The change of all four is grey
-  // then: a red or green there would judge a figure that is not there yet. The rule is adsFinalTxt's (ads/ads-dates.js). No sum changes.
-  // TACoS, ad spend and all sales need no ad sales, so nothing is said about them.
-  const LATE = { adSales: '', acos: 'too high: it comes down', organicPct: 'too high: it comes down', roas: 'too low: it goes up' };
   // The TACoS box's tip ends in its goal, and says whose it is once a target TACoS is typed in.
   const goalTip = g => ` ${g.top}% or under is the goal${g.set ? `: the target TACoS${g.mixed ? ' of both brands, weighted by their sales' : ''} (${ttgEach(brandsInView())})` : ''}.`;
   // Are the boxes under More open? Kept for the visit.
@@ -204,19 +198,12 @@ const ADSX = (() => {
 
   /* ---------- the boxes ---------- */
   // A sparkline: the line and a faint fill under it, stretched to the box (it has no text, so stretching is safe). Smooth
-  // but never past a real value (the same curve as the charts). soft: the first value that is not final yet (none: -1); the
-  // line is dotted from the last final value on. The same curve, cut in two: no value and no height changes.
-  function spark(vals, soft = -1) {
+  // but never past a real value (the same curve as the charts).
+  function spark(vals) {
     if (vals.length < 2) return '<div class="adx-spark"></div>';
     const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
     const d = curve(vals.map((v, i) => [i / (vals.length - 1) * 100, 29 - (v - lo) / span * 25]));
-    let line = `<path d="${d}"/>`;
-    if (soft >= 0) {
-      const part = d.split(/ (?=[CL])/), at = Math.max(1, soft);          // part[i] draws up to value i
-      const from = 'M' + part[at - 1].split(' ').pop().replace(/^[ML]/, '');
-      line = (at > 1 ? `<path d="${part.slice(0, at).join(' ')}"/>` : '') + `<path class="adx-soft" stroke-dasharray=".1 4.5" d="${[from, ...part.slice(at)].join(' ')}"/>`;
-    }
-    return `<svg class="adx-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="adx-a" d="${d} L100,32 L0,32 Z"/>${line}</svg>`;
+    return `<svg class="adx-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="adx-a" d="${d} L100,32 L0,32 Z"/><path d="${d}"/></svg>`;
   }
 
   // The coloured change of a box: a ratio moves in points (31.2% → 30.1% is −1.1 pts); money and counts move in per cent.
@@ -336,7 +323,7 @@ const ADSX = (() => {
     // against last week; or what "Compare with" says. cS: the sales, over the days that have them; cA: the ad figures,
     // over the periods that have them (the days the value adds up).
     const one = tOneDay() && keys.length === 1;
-    const { sh, sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip adx-sp" title="Last night\'s report of all ad types is missing: this figure counts Sponsored Products only">SP only</span>';
+    const { sales: cS, ads: cA } = tCompare(a, SALES_END), spOnly = tAdTag() === ' · all types' ? '' : '<span class="adx-chip adx-sp" title="Last night\'s report of all ad types is missing: this figure counts Sponsored Products only">SP only</span>';
     // Window and scope under each value (Stage 4): the calendar days of the periods in view (cut to the custom dates and to
     // today) and the brand(s): "last 26 weeks · calendar 1 Jun–29 Nov · both brands".
     const scopeTxt = (() => {
@@ -353,11 +340,9 @@ const ADSX = (() => {
       // --- the change: the whole range against the one before it (Yesterday: against last week) ---
       const pts = finished.filter(k => !r.ad || adKnown[k]);
       const c = r.ad ? cA : cS;
-      // The newest days' ad sales are not final: Amazon credits a sale to the day of the click, for days after it.
-      // (in a longer range only its last week is: the tip says so; the words stay short, so no box cuts them)
-      const late = b.k in LATE && v != null ? adsKit(() => adsFinalTxt(sh.from, tKeyEnd(covered[covered.length - 1]))) : '';
-      const young = late === 'still coming in', grey = !!LATE[b.k] && young;
-      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, young ? null : b.up, c) : '';
+      // (29 Dec 2026, Vishesh: the Overview shows the best figures there are and says nothing about the newest days' ad sales still
+      // growing. No "still coming in", no "not final", no grey: every range reads the same way.)
+      const pill = c ? pillOf(r.get(c.a), r.get(c.b), r.pct, b.up, c) : '';
       // --- the line under the value ---
       // One short line (UI 1): the stretch; the full sentence, the window and the brands are in its tip. Ad figures that miss
       // some periods are said once, by the chip above the boxes ("12 of 13 weeks"), not on every box.
@@ -365,25 +350,16 @@ const ADSX = (() => {
         : adAny ? `over ${covered.length} of ${span(keys.length)} with ad figures`
         : 'no ad figures in this span') + (scopeTxt ? ' · ' + scopeTxt : '');
       const cap = esc(r.ad && !adAny ? 'no ad figures in this span' : pill ? vsTxt(c) : tSpanName(keys.length));
-      const adds = `${late === 'still coming in' ? '' : 'The newest days are not final yet. '}Amazon keeps adding sales to earlier clicks for about a week, so this figure`;
-      const soon = !late || late === 'final figures' ? '' : `<div class="adx-note">${LATE[b.k]
-        ? `<span class="adx-chip adx-chip-soft" title="${adds} still reads ${LATE[b.k]} as they arrive">not final</span>`
-        : `<span class="adx-chip" title="${adds} still grows (and ACoS still falls)">still coming in</span>`}</div>`;
       const band = b.k === 'acos' && atgReady() ? bandIn(keys[0], tKeyEnd(keys[keys.length - 1])) : null;
       const goal = b.k === 'tacos' ? goalOver(covered, tRange()) : null, tip = b.tip + (goal ? goalTip(goal) : '');
       const hot = v != null && (band ? atgIs(v, band) === 'high' : !!goal && ttgHigh(v, goal));
       // ACoS stands on its own line, with the good range marked, in place of the little line of its days (the plan's step 9)
-      const line = pts.map(k => [k, r.get(agg[k])]).filter(x => x[1] != null);
-      // (looked for from the newest day back, so a year of days asks about the last week of them only)
-      let soft = b.k in LATE ? line.length : -1;
-      while (soft > 0 && /coming in/.test(adsKit(() => adsFinalTxt(periodStart(line[soft - 1][0]), periodEnd(line[soft - 1][0]))))) soft--;
-      if (soft === line.length) soft = -1;
-      const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(line.map(x => x[1]), soft);
+      const foot = (band && adsKit(() => adsRange(v, { band, box: true }))) || spark(pts.map(k => r.get(agg[k])).filter(x => x != null));
       // (a box whose measure has a line in the side-by-side table opens it there; ROAS and Clicks have none)
       return `<div class="adx-box${tSideHas(b.k) ? '' : ' adx-static'}" style="--c:var(--adx-${b.c})" data-k="${b.k}"${tSideHas(b.k) ? ` role="button" tabindex="0" aria-label="${esc(b.n)}: show it beside the days before"` : ''}>`
         + `<div class="adx-l"><span class="adx-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[b.k]}</svg></span><span class="adx-lt" title="${esc(boxName(r.t))}">${esc(b.n)}</span><span class="adx-i" title="${esc(tip)}">i</span></div>`
-        + `<div class="adx-v"><b${grey ? ' class="adx-late"' : hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
-        + `<div class="adx-note${pill && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(note)}">${cap}</div>${soon}${foot}</div>`;
+        + `<div class="adx-v"><b${hot ? ' class="ui-neg"' : ''}${v == null ? '' : ` data-v="${v}"`}>${v == null ? '—' : r.money ? pkShort(v) : tFmt(r, v)}</b><span class="adx-chg">${pill}${r.ad && v != null ? spOnly : ''}</span></div>`
+        + `<div class="adx-note${pill && cap === esc(vsTxt(c)) ? ' adx-vs' : ''}" title="${esc(note)}">${cap}</div>${foot}</div>`;
     };
     const head = $('tKpis').querySelector('.kpihead');
     const name = head && head.querySelector('.kpiname'), when = head && head.querySelector('.kpiwhen');

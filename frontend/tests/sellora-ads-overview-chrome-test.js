@@ -5,13 +5,13 @@
  * Everything the page draws is kept, so old figures on screen for a moment are seen too. Every outside address is blocked.
  * What it checks:
  *   1. a first visit: the loading screen, and not one old figure at any moment; then Yesterday with its date beside it (also on
- *      a laptop-wide window), the figures of that day, each change against the same weekday last week, "still coming in" on the
- *      ad sales, 14 days in the charts;
+ *      a laptop-wide window), the figures of that day, each change against the same weekday last week, no box marked "still coming
+ *      in" or "not final", 14 days in the charts;
  *  1b. (23 Dec 2026) six boxes in one row, ROAS, order items, sessions and clicks under More; the side-by-side table: now, before and the
  *      change in one row, nothing cut off or scrolling sideways from a wide window to a phone, readable in dark; a box lights its line;
  *      "Compare with" changes the whole page;
- *  1c. (25 Dec 2026) figures that are not final yet: ACoS and organic share of 7 days in grey with "not final", the small lines dotted at their
- *      end, in light and dark, nothing cut off from a laptop to a phone; 30 days keep their colours;
+ *  1c. (29 Dec 2026) the newest days are not marked: on 7 days and on 30 no "not final", no "still coming in", no grey figure or change, no
+ *      dotted line, in light and dark; nothing cut off from a laptop to a phone;
  *   2. a second visit the same day: drawn at once from this browser's own copy, with the same figures; a copy made on an earlier
  *      day is not used; the copy has a name of its own, which no other page reads;
  *   3. a range picked here stays while the visit lasts, one picked on another Ads page does not move the Overview, and a new
@@ -99,7 +99,7 @@ let H = null;
   const pct = (b, want) => { const m = /([▲▼]) ([\d.]+)%/.exec(b.pill); return !!m && (m[1] === '▲') === (want > 0) && Math.abs(Number(m[2]) - Math.abs(want)) < 0.11; };
   ok('each change is against the same day last week', pct(b1.sales, change(DAILY, 0)) && pct(b1.spend, change(ADS, 2)) && pct(b1.clicks, change(ADS, 1)), JSON.stringify([b1.sales.pill, change(DAILY, 0), b1.spend.pill, change(ADS, 2)]));
   ok('…and every box says so by name', Object.values(b1).every(b => b.notes[0] === 'vs ' + named(WEEK_AGO)), JSON.stringify(Object.values(b1).map(b => b.notes)));
-  ok('"still coming in" on the ad sales only', Object.entries(b1).every(([k, b]) => b.notes.includes('still coming in') === (k === 'adSales')), JSON.stringify(b1.adSales));
+  ok('no box is marked "still coming in" or "not final": one line under each figure, what it is compared with', Object.values(b1).every(b => b.notes.length === 1 && !/coming in|not final/.test(b.notes.join())), JSON.stringify(b1.adSales));
   ok('the line above the boxes names both days', (await H.txt('#tBoxes .adx-meta')).includes(`against last week (${named(YEST)} against ${named(WEEK_AGO)})`), await H.txt('#tBoxes .adx-meta'));
   const sideRow = k => ev(`(() => { const r = document.querySelector('#tSide tr[data-k="${k}"]'); return r ? [...r.children].map(c => c.textContent.trim()) : []; })()`);
   const usd = v => '$' + Math.round(v).toLocaleString('en-US');
@@ -143,39 +143,37 @@ let H = null;
   }
   await H.theme('light');
 
-  console.log('== 1c. not final yet ==');
-  const LOOK = `(() => { const at = s => document.querySelector(s), col = e => (e ? getComputedStyle(e).color : ''), p = document.createElement('p'), root = document.getElementById('tBoxes'); root.append(p);
-    const token = v => { p.style.color = 'var(' + v + ')'; return col(p); }, grey = token('--late'), out = { grey, ink: token('--ink'), box: {}, row: {}, dots: {} }; p.remove();
-    for (const k of ['acos', 'organicPct', 'tacos', 'spend']) { const b = at('#tBoxes [data-k="' + k + '"]'), s = b.querySelector('.adx-soft'), r = s && s.getBoundingClientRect();
-      out.box[k] = [col(b.querySelector('.adx-v>b')), (b.querySelector('.adx-chip-soft') || { textContent: '' }).textContent]; out.row[k] = col(at('#tSide tr[data-k="' + k + '"] td.ts-now b'));
-      out.dots[k] = s ? [getComputedStyle(s).strokeDasharray, getComputedStyle(s).stroke !== 'none', r.width > 10] : null; }
-    return out; })()`;
+  console.log('== 1c. the newest days are not marked ==');
+  // every trace of the marks the Overview had from 25 to 29 Dec 2026: the words, the grey figures and changes, the dotted ends of the small lines
+  const LOOK = `(() => { const P = document.getElementById('paneTrends'), at = s => document.querySelector(s), cls = s => (at(s) ? at(s).className : '');
+    return { marks: P.querySelectorAll('.adx-chip-soft, .adx-late, .ts-late, .adx-soft, .ovt.is-late, .adx-spark path[stroke-dasharray]').length,
+      words: ['tBoxes', 'tSide', 'tTypes'].filter(id => /not final|still coming in/i.test((document.getElementById(id) || { textContent: '' }).textContent)),
+      lines: [...P.querySelectorAll('#tBoxes svg.adx-spark')].map(s => s.querySelectorAll('path').length),
+      chg: ['adSales', 'organicPct', 'acos'].flatMap(k => [cls('#tBoxes [data-k="' + k + '"] .pk-chg'), cls('#tSide tr[data-k="' + k + '"] .pk-chg')]) }; })()`;
+  const plain = L => !L.marks && !L.words.length && L.lines.length > 0 && L.lines.every(n => n === 2) && L.chg.every(c => !/pk-chg-neutral/.test(c));
   await Hm(`tRangePick('7')`);
   await sleep(600);
   for (const th of ['light', 'dark']) {
     await H.theme(th);
     await sleep(400);
     const L = await ev(LOOK);
-    ok(`${th}, 7 days: ACoS and organic share in grey with "not final", in the box and in the table; TACoS and ad spend are not`, ['acos', 'organicPct'].every(k => L.box[k].join() === [L.grey, 'not final'].join() && L.row[k] === L.grey) && ['tacos', 'spend'].every(k => L.box[k][0] !== L.grey && !L.box[k][1] && L.row[k] !== L.grey), JSON.stringify(L));
-    ok('…the line of organic share is dotted over those days, that of ad spend is not', !!L.dots.organicPct && L.dots.organicPct[0] !== 'none' && L.dots.organicPct[1] && L.dots.organicPct[2] && !L.dots.spend, JSON.stringify(L.dots));
-    const low = [...await H.measure('#tBoxes [data-k="acos"]'), ...await H.measure('#tBoxes [data-k="organicPct"]'), ...await H.measure('#tSide')].filter(x => x.size < 12 || (x.ratio != null && x.ratio < x.need));
-    ok('…and it can be read (4.5:1, 12 px)', !low.length, JSON.stringify(low.slice(0, 5)));
+    ok(`${th}, 7 days: no "not final", no "still coming in", no grey figure; ad sales, organic share and ACoS change in green or red; every small line full`, plain(L), JSON.stringify(L));
   }
   await H.theme('light');
   for (const [w, lines] of [[1280, 1], [390, 3]]) {
     await size(w, 900, w < 500);
     await sleep(450);
     const f = await ev(FIT);
-    ok(`${w} px: nothing cut off with the new words, the lines of the table still in one row`, f.boxes === 6 && f.lines === lines && !f.cut.length && f.one && !f.inner.length && !f.card && !f.page, JSON.stringify(f));
+    ok(`${w} px: nothing cut off, the lines of the table still in one row`, f.boxes === 6 && f.lines === lines && !f.cut.length && f.one && !f.inner.length && !f.card && !f.page, JSON.stringify(f));
     await ev('window.scrollTo(0, 0)');
     await sleep(200);
-    await shot('overview-not-final-' + w);
+    await shot('overview-plain-' + w);
   }
   await size(1440, 900);
   await Hm(`tRangePick('30')`);
   await sleep(500);
   const L30 = await ev(LOOK);
-  ok('30 days: "not final" is said, the figures keep their colours', ['acos', 'organicPct'].every(k => L30.box[k][0] !== L30.grey && L30.box[k][1] === 'not final' && L30.row[k] !== L30.grey), JSON.stringify(L30));
+  ok('30 days: nothing marked either', plain(L30), JSON.stringify(L30));
 
   const names = () => ev(`[...document.querySelectorAll('#tBoxes .adx-box')].filter(b => b.getClientRects().length).map(b => b.querySelector('.adx-lt') ? b.querySelector('.adx-lt').textContent : 'Sessions').join('|')`);
   ok('the six, in order: Organic share beside All sales', await names() === 'Ad spend|Ad sales|All sales|Organic share|ACoS|TACoS', await names());
@@ -230,7 +228,7 @@ let H = null;
   ok('…the boxes hold 30 days, all ending yesterday', Math.abs(b30.sales.v - sum30(DAILY, 0, add(TODAY, -30), YEST)) < 2, JSON.stringify([b30.sales, sum30(DAILY, 0, add(TODAY, -30), YEST)]));
   ok('…their change is the whole 30 days against the 30 before, sales and ad spend, and each box names those days', pct(b30.sales, (sum30(DAILY, 0, add(TODAY, -30), YEST) / sum30(DAILY, 0, add(TODAY, -60), add(TODAY, -31)) - 1) * 100)
     && pct(b30.spend, (sum30(ADS, 2, add(TODAY, -30), YEST) / sum30(ADS, 2, add(TODAY, -60), add(TODAY, -31)) - 1) * 100) && b30.sales.notes[0].startsWith('vs ' + dmy(add(TODAY, -60))) && !Object.values(b30).some(x => x.cut), JSON.stringify([b30.sales, b30.spend]));
-  ok('…and the line above says it', /this range against the 30 days before/.test(await H.txt('#tBoxes .adx-meta')) && b30.adSales.notes.includes('still coming in') && !b30.sales.notes.some(n => /coming in/.test(n)), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
+  ok('…and the line above says it', /this range against the 30 days before/.test(await H.txt('#tBoxes .adx-meta')) && !Object.values(b30).some(x => x.notes.some(n => /coming in|not final/.test(n))), JSON.stringify([await H.txt('#tBoxes .adx-meta'), b30.adSales.notes]));
   await go('st', 'paneSt');
   await go('trends', 'paneTrends');
   ok('another page and back: still 30 days', await range() === '30', await range());
