@@ -1103,7 +1103,7 @@ const NG_F = (typeof pkFilters === 'function') ? pkFilters('ngram', {
   form: { brand: 'ngBrand', q: 'ngFilter', mini: 'ngMinI', alo: 'ngAcosLo', ahi: 'ngAcosHi' },
   get: () => ({ win: STA_WIN, size: String(NGS.size), min: String(NGS.min), cls: NGS.cls || (NGS.picked ? 'all' : ''), prot: NGS.prot ? '1' : '' }),
   set: (o, reset) => {
-    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
+    if (staWinHas(o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
     if (['0', '1', '2', '3'].includes(o.size)) NGS.size = Number(o.size); else if (reset) NGS.size = 1;
     if ([...$('ngMin').options].some(x => x.value === o.min)) { NGS.min = Number(o.min); $('ngMin').value = o.min; } else if (reset) { NGS.min = NG.MIN_CLICKS; $('ngMin').value = String(NG.MIN_CLICKS); }
     if (o.cls && (NG_CLS.some(c => c[0] === o.cls) || o.cls in NG_WK_CLS)) { ngSetCls(o.cls); NGS.picked = true; } else if (reset || o.cls === '' || o.cls === 'all') { ngSetCls(''); NGS.picked = true; }
