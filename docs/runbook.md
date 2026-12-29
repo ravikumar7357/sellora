@@ -161,6 +161,7 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | ent: one read of both brands now (`entRunNow`, `entTest`; there is no pass, so no `--reset`) | `sellora adsjobs ent` |
 | dec: the same as match (`decRunNow` = `--reset`; `decStatus` = `status`) | `sellora adsjobs dec` · `sellora adsjobs dec --until-done` · `sellora adsjobs dec --reset` |
 | windows (22 Dec 2026): the 14- and 60-day reports of the Advertising pages; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs windows` · `sellora adsjobs windows --until-done` · `sellora adsjobs windows --reset` |
+| periods (29 Dec 2026): last week's and this month's reports of the Advertising pages; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs periods` · `sellora adsjobs periods --until-done` · `sellora adsjobs periods --reset` |
 | budgets (23 Dec 2026): each campaign's daily budget and spend, every night; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs budgets` · `sellora adsjobs budgets --until-done` · `sellora adsjobs budgets --reset` |
 | today (24 Dec 2026): Today's list and the Campaign builder's ready words, every night; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs today` · `sellora adsjobs today --reset` (made now) |
 | weeksave (25 Dec 2026): last night's figures saved into the weekly store before anybody opens a page; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs weeksave --reset` (now; while it is not switched on: a look, nothing saved) |
@@ -608,7 +609,7 @@ wrong. Every other mail (the approval mails) stays off with `MAIL_OUT=0`.
 |---|---|
 | a job the server runs by itself fails | New Sellora: the job ent failed |
 | it fails again at its next run | New Sellora: the job ent failed twice in a row |
-| a run ends well but gave up on a part (ent, dec, windows, budgets: a report Amazon did not make after 3 tries; changes: a brand whose change history could not be read; adids: a brand whose product ads could not be listed) | New Sellora: the job dec could not finish everything |
+| a run ends well but gave up on a part (ent, dec, windows, periods, budgets: a report Amazon did not make after 3 tries; changes: a brand whose change history could not be read; adids: a brand whose product ads could not be listed) | New Sellora: the job dec could not finish everything |
 | the nightly, AmazonMatch, ListingMatch or the ERP copy gives up (as before) | New Sellora: job failed: AmazonMatch |
 | Amazon answers "slow down" (429) more than 10 times in an hour | New Sellora: Amazon said "slow down" 11 times in an hour |
 

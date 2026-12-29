@@ -260,6 +260,45 @@ is live: `sudo /opt/sellora/sellora adsjobs windows --reset`; the timer's next t
 **Kill switch:** take the six names out of `MIRROR_SKIP` and restart as in step 2. The timer stops. The mirror has nothing to
 put in their place, so the two chips keep showing the last reports, with their days on the chip.
 
+## Last week and This month on the Advertising pages (from 29 Dec 2026, Vishesh)
+
+Search Term Analysis, N-Gram Analysis and Placement showed "Last week" and "This month" greyed: the page reads Amazon's reports,
+and none was asked for those days. The timer `periods` (`backend/src/modules/ads/timers/windows.ts`, beside `windows`) now
+builds them, from Amazon, read only. Old Sellora never had them: no parity step, nothing for the mirror to copy, so it can go
+live on **any day**. It is a timer of its own: `windows` (14 and 60 days) keeps running whether this one is on or not.
+
+| Caches into `MIRROR_SKIP` | What they hold | When it runs |
+|---|---|---|
+| stLastWeek, tgtLastWeek, plcLastWeek | the last full week, Sunday to Saturday (Amazon's days), both brands, with 7-day sales | a pass a day, from 16:00 India time (an hour before `windows`): 12 reports, at most 6 asked every 10 minutes |
+| stMonth, tgtMonth, plcMonth | this month from its 1st to yesterday (Amazon's day), both brands, with 7-day sales | the same pass. On the 1st no day of the month is over: 6 reports, the week's only |
+
+**What the pages do with them.** Both ranges hold days whose sales are still coming in, so, as with 14 and 60 days, Sellora
+suggests no negative and no pause from them, and no Raise or Lower on Placement: **30 days stays the window to act on**. A
+button is on only while its report is for the days the button means. Amazon's day begins at about 1 PM India time and the
+pass runs from 4 PM, so "Last week" is greyed for a few hours on a Sunday afternoon (India time), and "This month" from the
+afternoon of the 1st, when no day of the new month is over, until the pass of the 2nd.
+
+**Switch it on, on the droplet:**
+
+1. Add the six names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env`, keeping every name already there
+   (`sudo nano /opt/sellora/.env`, or this line, which does nothing when they are there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*stLastWeek' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,stLastWeek,tgtLastWeek,plcLastWeek,stMonth,tgtMonth,plcMonth/' /opt/sellora/.env
+   ```
+2. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: `periods` says `LIVE`. Before 16:00 it waits; switched on after 16:00, it starts
+   at its next 10-minute tick. The two buttons switch on by themselves as each report comes in.
+4. For the first 2–3 days, the 429 check ("Kill switch and watching old Sellora" above): old Sellora uses the same Amazon
+   Ads keys. The timer stops for that tick at Amazon's first "slow down" and carries on 10 minutes later.
+
+To look before switching it on (side copies only, the pages do not change): `sudo /opt/sellora/sellora adsjobs periods
+--until-done`, from about 16:00. It refuses until Apps Script's own ads pass of the day is done. Its last lines give the days
+it read: `last week 2026-12-20 – 2026-12-26 · this month 2026-12-01 – 2026-12-28`. A new pass by hand once it is live:
+`sudo /opt/sellora/sellora adsjobs periods --reset`.
+
+**Kill switch:** take the six names out of `MIRROR_SKIP` and restart as in step 2. The timer stops; the two buttons keep
+their last reports until their days are over, then grey out again.
+
 ## Campaign budgets, every night (from 23 Dec 2026, Vishesh)
 
 The Advertising menu's Budgets page and the Overview's Out of budget card say which campaigns run out of their daily budget. Since
