@@ -25,7 +25,7 @@ function campsOpenOn(key) {
 function campsOpenHtml(x) {
   if (!x) return '';
   const c = staRlChange(x);
-  return `<small class="camps-wait" title="${campsEsc(staKindName(x))}: ${campsEsc(staRlWhy(x))}">→ ${campsEsc(c.to || x.what || '')} ${x.hand ? 'done by hand' : 'waiting'} · <button type="button" class="sta-linkbtn" data-openrl="${campsEsc(staRlPage(x))}">Open the list</button></small>`;
+  return `<small class="camps-wait" title="${campsEsc(staKindName(x))}: ${campsEsc(staRlWhy(x))}"><span>→ ${campsEsc(c.to || x.what || '')} ${x.hand ? 'done by hand' : 'waiting'}</span> <button type="button" class="sta-linkbtn" data-openrl="${campsEsc(staRlPage(x))}">Open the list</button></small>`;
 }
 
 /* ---------- the values ---------- */

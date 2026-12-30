@@ -76,8 +76,8 @@ function campsStateItem(r, act) {
   return it;
 }
 const campsActOf = r => (campsStateOf(r) === 'enabled' ? 'pause-cp' : 'enable-cp');
-// Sends changes to the review list and says so, with Undo for 30 seconds (core/page-kit.js pkSaySent). The ticks of the campaigns sent come off. CAMPS_ED.sent counts what went.
-async function campsSendItems(items, btn) {
+// Sends changes to the review list and says so, with Undo for 30 seconds (core/page-kit.js pkSaySent). untick: the ticks of the campaigns sent come off. CAMPS_ED.sent counts what went.
+async function campsSendItems(items, btn, untick) {
   if (CAMPS_ED.busy || !items.length) return '';
   CAMPS_ED.busy = true;
   const sw = !!(btn && btn.dataset && (btn.dataset.campssw || btn.dataset.campssw2)), saved = sw ? () => {} : staSaving(btn);
@@ -88,7 +88,7 @@ async function campsSendItems(items, btn) {
     if (!go.length) return pkMsg('Nothing sent: that change is in the review list already.', true);
     const R = await pkReviewItems(go);
     CAMPS_ED.sent = (CAMPS_ED.sent || 0) + R.added.length;
-    R.added.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
+    if (untick) R.added.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
     staRlBadge();
     return pkSaySent({ msg: R.msg, added: R.added, bad: R.bad, view: 'camp' }, () => { renderCamps(); campsPanelDraw(); });
   } catch (e) {
@@ -100,7 +100,7 @@ async function campsSendItems(items, btn) {
   }
 }
 // Changes straight into a bulk file, each kept in the review list as downloaded.
-async function campsBulkItems(items, btn) {
+async function campsBulkItems(items, btn, untick) {
   if (CAMPS_ED.busy || !items.length) return '';
   CAMPS_ED.busy = true;
   const saved = staSaving(btn);
@@ -109,7 +109,7 @@ async function campsBulkItems(items, btn) {
     await staPfWait();
     const msg = await pkBulkItems(items, 'campaigns');
     CAMPS_ED.sent = (CAMPS_ED.sent || 0) + items.length;
-    items.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
+    if (untick) items.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
     staRlBadge();
     return pkMsg(msg, /could not|not downloaded/i.test(msg));
   } catch (e) {
@@ -120,7 +120,7 @@ async function campsBulkItems(items, btn) {
     renderCamps();
   }
 }
-const campsSend = (rows, act, btn) => campsSendItems(rows.map(r => campsStateItem(r, act || campsActOf(r))), btn);
+const campsSend = (rows, act, btn) => campsSendItems(rows.map(r => campsStateItem(r, act || campsActOf(r))), btn, true);
 // A press on one campaign's switch: the other state, asked for through the review list.
 function campsFlip(key, btn) {
   const r = CAMPS.ix && CAMPS.ix.cp.get(key);
@@ -192,6 +192,6 @@ function campsSelBar(L) {
 async function campsBarDo(what, btn) {
   if (what === 'clear') { CAMPS_ED.sel.clear(); CAMPS_ED.act = ''; renderCamps(); return ''; }
   if (what === 'pause' || what === 'on' || what === 'budget') { CAMPS_ED.act = what; renderCamps(); return ''; }
-  if (what === 'review') return campsSendItems(campsBarItems(campsBarPlan()), btn);
-  return what === 'bulk' ? campsBulkItems(campsBarItems(campsBarPlan(), true), btn) : '';
+  if (what === 'review') return campsSendItems(campsBarItems(campsBarPlan()), btn, true);
+  return what === 'bulk' ? campsBulkItems(campsBarItems(campsBarPlan(), true), btn, true) : '';
 }

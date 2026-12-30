@@ -9097,6 +9097,7 @@
   @media (prefers-reduced-motion:reduce){ button.camps-sw>i{transition:none} }
   .camps-swl{font-size:12px;font-weight:600;color:var(--muted)}
   .camps-swl.is-on{color:var(--accent-ink)}
+  .camps-wait>span,.camps-wait .sta-linkbtn{white-space:nowrap}
   .camps-wait{display:block;margin-top:4px;max-width:150px;font-size:12px;font-weight:600;color:var(--act-ink);white-space:normal}
   /* A value that can be changed (step 2, ads/campaigns-panel.js): a daily budget, a default bid, a bid. The figure on a dashed line. */
   button.camps-val{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:2px 8px;margin-left:-8px;border-radius:var(--r-ctl);font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;white-space:nowrap}

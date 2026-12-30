@@ -41,7 +41,7 @@ const AG = '#camp?pf=SP%3Ap1&cp=SP%3Ac1', TG = AG + '&ag=SP%3Aa1';
     eq('sent: ONE review item, the budget from $25 to $30, from this page', [live(S).length, x.kind, x.brand, x.cid, x.cn, x.budget, x.what, x.status, x.reason], [1, 'budget', 'SP', 'c1', 'SP - Runner - Broad', { from: 25, to: 30 }, 'Daily budget $25.00 → $30.00', 'review', 'camp']);
     ok('…with the figures on screen as its reason, and as the list\'s own line', /^Set on Campaigns: \$127 spend, \$500 sales, ACoS 25\.5% · /.test(x.why) && /^290 clicks · \$127\.40 · 20 orders · 30 days, final figures/.test(C.staRlFigs(x)), [x.why, C.staRlFigs(x)]);
     const h = C.campsValueHtml('budget', r);
-    ok('the table: still $25.00 as Amazon has it, shut, "→ $30.00 waiting · Open the list"', / disabled/.test(h) && strip(h) === '$25.00 → $30.00 waiting · Open the list' && /data-openrl="camp"/.test(h), strip(h));
+    ok('the table: still $25.00 as Amazon has it, shut, "→ $30.00 waiting Open the list"', / disabled/.test(h) && strip(h) === '$25.00 → $30.00 waiting Open the list' && /data-openrl="camp"/.test(h), strip(h));
     eq('the chip "Changes waiting" has it', C.campsShows(r, 'waiting'), true);
     await C.campsSendItems([F.make(35)], btn());
     eq('asked again: nothing twice', live(S).length, 1);
