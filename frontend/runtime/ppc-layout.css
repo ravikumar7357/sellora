@@ -1840,6 +1840,7 @@ html.sx-on body.sx-ads .camps-pick{display:inline-flex;align-items:center;flex-w
 html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name.camps-ticked{padding-left:44px}
 @media (min-width:621px) and (max-width:1340px){html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:226px}}   /* (seven columns with the budget: the name gives way, not the table) */
 html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-kid>td.camps-name{padding-left:32px}
+html.sx-on body.sx-ads #campsTable .cpar-v>.camps-wait{display:block;margin-left:0}
 html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run>td.camps-name{padding-left:104px}
 @media (min-width:621px) and (max-width:1340px){html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run>td.camps-name{padding-left:52px}}
 html.sx-on body.sx-ads .camps-pop #campsPopGo:disabled{color:var(--on-brand);opacity:.55}
