@@ -1419,7 +1419,7 @@
   <!-- ============ Campaigns (UI 5, 17 Dec 2026): Portfolio → Campaign → Ad group → Target → Search term (ads/campaigns.js, its maths in
        ads/campaigns-calc.js). From 30 Dec 2026 a campaign can be switched on or paused at the campaign level, one by its switch or several
        by their ticks (ads/campaigns-edit.js): the change goes to the review list and the bulk file, and Apply to Amazon stands in the bar,
-       locked. Budgets, bidding and bids are still read only. It reads Search Term Analysis's loaded data (one load, shared) and the backend's adPortfolios. -->
+       locked. Budgets, bidding, placements, bids and ad groups are changed in the table or in the edit panel (ads/campaigns-panel.js). It reads Search Term Analysis's loaded data (one load, shared) and the backend's adPortfolios. -->
   <div id="paneCamp" class="hide sta-scope camps-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
     <div class="pk-head" data-pkhead="camp"></div>
@@ -1456,6 +1456,8 @@
     </div>
     <!-- the ticked campaigns: what to ask for, and where it goes (ads/campaigns-edit.js campsSelBar) -->
     <div id="campsSelBar" class="sta-selbar camps-selbar hide" role="region" aria-label="The ticked campaigns"></div>
+    <!-- the small box beside a value that is being changed: a daily budget, a default bid, a target's bid (ads/campaigns-panel.js campsPopOpen) -->
+    <div id="campsPop" class="camps-pop hide" role="dialog" aria-label="Change this value"></div>
     <div class="pk-foot" data-pkfoot="camp"></div>
   </div><!-- /paneCamp -->
 

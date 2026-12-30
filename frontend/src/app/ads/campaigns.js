@@ -4,8 +4,9 @@
  *
  * WHAT CAN BE CHANGED HERE (30 Dec 2026, vishesh: "give more flexibility to edit and take action in campaigns via Sellora"): at the CAMPAIGN level a
  * campaign is switched on or paused, one by its switch or several by their ticks (ads/campaigns-edit.js). A change goes where every Advertising page's
- * changes go: the review list, and from there the bulk file. Apply to Amazon stands in the bar of ticked rows, locked. Every other level, and budgets,
- * bidding, placement % and bids, are still Amazon's record (adEntities) shown as plain text: they come in the next steps.
+ * changes go: the review list, and from there the bulk file. Apply to Amazon stands in the bar of ticked rows, locked. A campaign's daily budget, an ad group's
+ * default bid and state, and a target's bid and state are changed in the table, and a campaign's bidding and placement % in its edit panel (ads/campaigns-panel.js).
+ * Portfolios and search terms are read only here.
  *
  * Data: NOTHING NEW is read where the page already has it. Search Term Analysis's one load (staLoadSure: the target, search-
  * term and ad-group reports, the settled and recent windows, adEntities) is shared — opened once, never fetched twice — and the
@@ -41,8 +42,8 @@ const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 
 // The page kit's header and footer for this page (core/page-kit.js PK_PAGES; this file is joined after the kit, so it adds its own).
 if (typeof PK_PAGES !== 'undefined') {
   PK_PAGES.camp = { t: 'Campaigns', q: 'Where does the ad money go, from portfolio down to the search term?',
-    how: 'Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it: on 30 days, over the days with final figures (8–37 ago). Names, states, budgets and bids are Amazon\'s record, as last read. A campaign can be switched on or paused here, one by its switch or several by their ticks: the change goes to the review list, and from there into the bulk file. Nothing is sent to Amazon from this page: Apply to Amazon is locked.',
-    soon: ['Budgets, bidding, bids and ad groups: the next steps'] };
+    how: 'Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it: on 30 days, over the days with final figures (8–37 ago). Names, states, budgets and bids are Amazon\'s record, as last read. A campaign can be switched on or paused here, one by its switch or several by their ticks; its daily budget, an ad group\'s default bid and a target\'s bid are changed in the table, and Edit under a campaign\'s name opens all of its settings, its bidding and placements too. A change goes to the review list, and from there into the bulk file. Nothing is sent to Amazon from this page: Apply to Amazon is locked.',
+    soon: ['A campaign\'s name, end date and portfolio'] };
 }
 
 /* ---------- three sets of columns (the new look, 23 Dec 2026) ----------
@@ -50,13 +51,23 @@ if (typeof PK_PAGES !== 'undefined') {
  * only picks what the page kit's Columns menu shows and hides (sellora.cols.camp; the search terms, which have no settings, keep their own
  * choice: camp-st), so any column can still be added there. The Excel file always holds every column. With the layout off: every column. */
 const CAMPS_SETS = {
-  money: ['Money', ['Spend', 'Sales', 'ACoS', 'Orders', 'State', 'Campaigns']],
+  money: ['Money', ['Spend', 'Sales', 'ACoS', 'Orders', 'State', 'Daily budget', 'Campaigns', 'Default bid', 'Bid']],
   traffic: ['Traffic', ['Spend', 'Impressions', 'Clicks', 'CPC', 'CVR']],
   settings: ['Settings', ['State', 'Daily budget', 'Bidding', 'Targeting', 'Top of search', 'Product pages', 'Campaigns', 'Default bid', 'Targets', 'Match', 'Bid', 'Search terms']],
 };
 const CAMPS_COLS_ALL = ['Spend', 'Sales', 'ACoS', 'Orders', 'CPC', 'CVR', 'Impressions', 'Clicks', 'Brand', 'State', 'Daily budget', 'Bidding', 'Top of search', 'Rest of search', 'Product pages',
   'Targeting', 'Ad groups', 'Campaigns', 'Default bid', 'Targets', 'Match', 'Bid', 'Search terms'];
 const campsSetHides = k => CAMPS_COLS_ALL.filter(c => !CAMPS_SETS[k][1].includes(c));
+// Who has the Money columns as they were until 30 Dec 2026 gets the new ones among them (the budget and the bids that can be changed) once; any other choice of columns stays as it is.
+const CAMPS_MONEY_NEW = ['Daily budget', 'Default bid', 'Bid'];
+function campsMoneyMore(page) {
+  try {
+    if (localStorage.getItem('sellora.camps.money2')) return;
+    localStorage.setItem('sellora.camps.money2', '1');
+    const hid = pkColsOf(page), old = campsSetHides('money').concat(CAMPS_MONEY_NEW);
+    if (hid.length === old.length && old.every(c => hid.includes(c))) pkColsSet(page, campsSetHides('money'));
+  } catch (e) { /* no storage: the columns stay */ }
+}
 const campsNewLook = () => { try { return document.documentElement.classList.contains('sx-on'); } catch (e) { return false; } };
 const campsColsPage = lvl => (lvl === 'st' ? 'camp-st' : 'camp');
 // The buttons over the table: the set the columns on view are, or none once a column was added or taken away.
@@ -168,6 +179,7 @@ function campsFromHash(reset) {
 window.addEventListener('hashchange', () => {
   if (typeof TAB_NOW === 'undefined' || TAB_NOW !== 'camp' || $('paneCamp').classList.contains('hide')) return;
   if (String(location.hash || '').slice(1).split('?')[0] !== 'camp') return;
+  campsPopClose();
   campsFromHash(true);
   renderCamps();
 });
@@ -263,7 +275,7 @@ function campsCols(level) {
   if (level === 'cp') {
     return [brand,
       ['State', r => campsSwitchHtml(r) || state((cpE(r) || [])[1]), r => (cpE(r) || [])[1] || null, 'text'],
-      ['Daily budget', r => { const v = (cpE(r) || [])[2]; return v > 0 ? staMoney(v) : txt(''); }, r => (cpE(r) || [])[2] || null, 'money'],
+      ['Daily budget', r => campsValueHtml('budget', r) || (() => { const v = (cpE(r) || [])[2]; return v > 0 ? staMoney(v) : txt(''); })(), r => (cpE(r) || [])[2] || null, 'money'],
       ['Bidding', r => txt(strat[(cpE(r) || [])[3]] || (cpE(r) || [])[3]), r => strat[(cpE(r) || [])[3]] || (cpE(r) || [])[3] || null, 'text'],
       ['Top of search', r => pct(cpE(r) ? cpE(r)[4] : null), r => (cpE(r) ? cpE(r)[4] : null), 'pct'],
       ['Rest of search', r => pct(cpE(r) ? cpE(r)[5] : null), r => (cpE(r) ? cpE(r)[5] : null), 'pct'],
@@ -272,15 +284,15 @@ function campsCols(level) {
       ['Ad groups', r => staInt(r.kids.size), r => r.kids.size, 'int']];
   }
   if (level === 'ag') {
-    return [['State', r => state((agE(r) || [])[3]), r => (agE(r) || [])[3] || null, 'text'],
-      ['Default bid', r => { const v = (agE(r) || [])[2]; return v > 0 ? staMoney(v) : txt(''); }, r => (agE(r) || [])[2] || null, 'money'],
+    return [['State', r => campsSmallSwitch(r) || state((agE(r) || [])[3]), r => (agE(r) || [])[3] || null, 'text'],
+      ['Default bid', r => campsValueHtml('agbid', r) || txt(''), r => (agE(r) || [])[2] || null, 'money'],
       ['Targets', r => staInt(r.kids.size), r => r.kids.size, 'int']];
   }
   if (level === 'tg') {
     const match = r => (/^(broad|phrase|exact)$/i.test(r.mt || '') ? String(r.mt).toLowerCase() : r.mt ? 'auto / product' : '');
     return [['Match', r => txt(match(r)), r => match(r) || null, 'text'],
-      ['State', r => state((tgE(r) || {}).st), r => (tgE(r) || {}).st || null, 'text'],
-      ['Bid', r => { const v = (tgE(r) || {}).bid; return v > 0 ? staMoney(v) : txt(''); }, r => (tgE(r) || {}).bid || null, 'money'],
+      ['State', r => campsSmallSwitch(r) || state((tgE(r) || {}).st), r => (tgE(r) || {}).st || null, 'text'],
+      ['Bid', r => campsValueHtml('bid', r) || txt(''), r => (tgE(r) || {}).bid || null, 'money'],
       ['Search terms', r => staInt(r.terms.length), r => r.terms.length, 'int']];
   }
   return [];
@@ -364,7 +376,7 @@ function campsMsgHtml(IX) {
   } else if (CAMPS.pfFrom === 'side_adPortfolios') bits.push('<span class="sta-dash" title="Written by a side run of the backend\'s ent job (the test server)">portfolios from a side run</span>');
   if (CAMPS.pf && CAMPS.pf.at) bits.push(`<span class="sta-dash">portfolios read ${campsEsc(CAMPS.pf.at)}</span>`);
   if (ST.extraErr) bits.push(`<span class="sta-bad">Some optional data could not be read: ${campsEsc(ST.extraErr)}</span>`);
-  if ((CAMPS.last || {}).level !== 'cp') bits.push('<span class="camps-ro" title="Campaigns are switched on or paused at the campaign level. Changes at this level come in the next steps.">Read only at this level</span>');
+  if (/^(pf|st)$/.test((CAMPS.last || {}).level)) bits.push('<span class="camps-ro" title="Campaigns, ad groups and targets can be changed at their own levels. A search term is acted on in Search Term Analysis.">Read only at this level</span>');
   return bits.join('');
 }
 // The line under the table: where the brands' ad spend sits (top level), or how much of a target the listed terms cover.
@@ -410,7 +422,7 @@ function campsTableHtml(L) {
   const nameCell = r => {
     const p = down ? campsPathOf(L, r) : null;
     const share = Math.max(0, Math.min(100, (r.f.sp || 0) / max * 100));
-    const sub = lvl === 'pf' || lvl === 'cp' ? `<small class="camps-sub">${campsEsc(staBrandName(r.b))}</small>` : '';
+    const sub = lvl === 'pf' || lvl === 'cp' ? `<small class="camps-sub">${campsEsc(staBrandName(r.b))}${ticks && campsStateOf(r) ? ` · <button type="button" class="sta-linkbtn camps-edit" data-campsedit="${campsEsc(r.key)}" aria-label="Edit ${campsEsc(r.name)}">Edit</button>` : ''}</small>` : '';
     const label = campsEsc(r.name || '(no name)');
     return `<td class="sta-stick camps-name${ticks ? ' camps-ticked' : ''}">${ticks ? campsTickHtml(r) : ''}<div class="camps-nm">${p ? `<a class="camps-down is-${lvl}" href="${campsEsc(campsHref(p))}" title="Open ${campsEsc(r.name)}: its ${campsEsc(CAMPS_KIND[down].toLowerCase())}s">${label}</a>` : `<span class="camps-leaf">${label}</span>`}${sub}</div>`
       + `<span class="camps-bar is-${lvl}" style="width:${share.toFixed(1)}%" aria-hidden="true"></span></td>`;
@@ -492,6 +504,7 @@ function renderCamps() {
       let had = null;
       try { had = localStorage.getItem('sellora.cols.' + page); } catch (e) { had = null; }
       if (had == null && !pkColsOf(page).length) pkColsSet(page, campsSetHides('money'));   // the first time: the money
+      else campsMoneyMore(page);
       if ($('campsSets')) $('campsSets').innerHTML = campsSetsHtml(L.level);
     }
     pkTableKit('campsTable', { page, picker: 'campsCols' });
@@ -534,6 +547,7 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
   pane.addEventListener('change', e => {
     if (!e.target.closest) return;
     if (e.target.closest('#campsCols')) campsSetsSoon();
+    if (e.target.closest('[data-campsbarpct]')) { CAMPS_ED.pct = Number(e.target.value) || 10; renderCamps(); campsFocus('#campsBarPct'); return; }
     const one = e.target.closest('[data-campstick]'), all = one ? null : e.target.closest('[data-campstickall]');
     // (the table is drawn again: the keyboard stays on the box that was ticked)
     if (one) { campsTick([one.dataset.campstick], !!one.checked); campsFocus(`[data-campstick="${one.dataset.campstick}"]`); }
@@ -568,13 +582,17 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
     if (show) { CAMPS.show = show.dataset.campsshow; CAMPS.pg = 0; renderCamps(); campsFocus(`#campsChips [data-campsshow="${CAMPS.show}"]`); return; }
     const sw = t.closest('[data-campssw]');
     if (sw) { if (!sw.disabled) campsFlip(sw.dataset.campssw, sw); return; }
+    const sw2 = t.closest('[data-campssw2]'), val = t.closest('[data-campsval]'), ed = t.closest('[data-campsedit]');
+    if (sw2) { if (!sw2.disabled) campsFlip2(sw2.dataset.campssw2, sw2); return; }
+    if (val) { if (!val.disabled) campsPopOpen(val.dataset.campsval, val.dataset.k, val); return; }
+    if (ed) { campsPanelOpen(ed.dataset.campsedit); return; }
     const bar = t.closest('[data-campsbar]');
-    if (bar) { if (!bar.disabled) { const k = bar.dataset.campsbar; campsBarDo(k, bar); if (k === 'pause' || k === 'on') campsFocus(`[data-campsbar="${k}"]`); } return; }
+    if (bar) { if (!bar.disabled) { const k = bar.dataset.campsbar; campsBarDo(k, bar); if (k === 'pause' || k === 'on' || k === 'budget') campsFocus(`[data-campsbar="${k}"]`); } return; }
     if (t.closest('[data-campsretry]')) { ST.loadErr = ''; ensureCamps(); return; }
     const pg = t.closest('#campsFoot [data-pkpg]');
     if (pg && !pg.disabled) { CAMPS.pg = Number(pg.dataset.pkpg) || 0; renderCamps(); $('campsBody').scrollIntoView({ block: 'start' }); return; }
     // a click anywhere on a row (not on its own link or a control) follows the row's link one level down
-    if (t.closest('a, button, input, select, label, .camps-swbox, .camps-wait')) return;      // (nor does a press just beside a campaign's switch)
+    if (t.closest('a, button, input, select, label, .camps-swbox, .camps-wait')) return;      // (nor does a press just beside a switch)
     const row = t.closest('tr.camps-go');
     const a = row && row.querySelector('a.camps-down');
     if (a) location.hash = a.getAttribute('href').slice(1);

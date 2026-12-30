@@ -267,7 +267,8 @@ function ppchAll() {
   const own = [...m.values()].filter(x => x.status !== 'draft' && !x.draft);   // (a draft of the Campaign builder is no change yet; a deleted one never was)
   return adsKit(() => achAll(own)) || own;
 }
-const ppchKind = x => (x.kind === 'exact' || x.kind === 'asinT' ? 'kw' : x.kind);
+const ppchMore = x => (typeof staMoreKind === 'function' ? staMoreKind(x) : null);      // (a campaign's own settings: ads/camp-kinds.js; they go under the types that Amazon's own record has)
+const ppchKind = x => (x.kind === 'exact' || x.kind === 'asinT' ? 'kw' : ppchMore(x) ? (x.kind === 'agstate' && x.agstate.to === 'PAUSED' ? 'pause' : ppchMore(x).hist) : x.kind);
 const ppchKindLabel = k => (PPCH_KINDS.find(y => y[0] === k) || [k, k || '—'])[1];
 function ppchKindName(x) { if (x.ach) return x.ach.name; try { return staKindName(x); } catch (e) { return ppchKindLabel(ppchKind(x)); } }
 // What changes, from → to: the words the review list shows (x.what), and the two ends apart for the CSV.
@@ -276,6 +277,7 @@ function ppchChange(x) {
   if (x.ach) return { from: x.ach.from, to: x.ach.to, text: x.what };   // made at Amazon: in Amazon's words already
   if (x.kind === 'bid' && x.bid) { from = x.bid.from ? staMoney(x.bid.from) : x.bid.cpc ? 'CPC ' + staMoney(x.bid.cpc) : ''; to = staMoney(x.bid.to); }
   else if (x.kind === 'plc' && x.plc) { from = plxPct(x.plc.from); to = plxPct(x.plc.to); }
+  else if (ppchMore(x)) { const c = ppchMore(x).change(x); from = c.now === '—' ? '' : c.now; to = c.to; }
   else if (x.kind === 'pause') { from = 'Enabled'; to = 'Paused'; }
   else if ((x.kind === 'exact' || x.kind === 'asinT') && x.newBid != null) to = staMoney(x.newBid);
   else if ((x.kind === 'neg' && x.neg) || x.kind === 'launch') to = x.what || '';
@@ -616,6 +618,7 @@ function ppchNums(x) {
   if ((x.kind === 'exact' || x.kind === 'asinT') && x.newBid != null) return { bt: x.newBid };
   if (x.kind === 'stock' && x.stock && x.stock.bid) return { bf: x.stock.bid.from, bt: x.stock.bid.to };
   if (x.kind === 'plc' && x.plc) return { pf: x.plc.from, pt: x.plc.to };
+  if (ppchMore(x) && ppchMore(x).nums) return ppchMore(x).nums(x);
   return {};
 }
 function ppchXlSpec() {

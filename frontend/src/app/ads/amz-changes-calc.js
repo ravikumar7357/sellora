@@ -114,6 +114,7 @@ function achItem(brand, pack, row, labels) {
 const achOf = (x, w) => Object.assign({ cid: x.cid, ag: x.ag }, w);
 const achBid = (x, b, kw, mt, id) => [achOf(x, { w: ['kw', 'pt'], c: 'bid', id, l: achKey(kw, mt), to: b.to, back: b.from })];
 const achState = (x, w, on, more) => [achOf(x, Object.assign({ w, c: 'st', to: on ? 'ENABLED' : 'PAUSED', back: on ? 'PAUSED' : 'ENABLED' }, more))];
+const ACH_SAME_STRAT = { LEGACY_FOR_SALES: ['LEGACY_FOR_SALES', 'LEGACY'], AUTO_FOR_SALES: ['AUTO_FOR_SALES', 'AUTO'] };      // (Amazon's record of changes writes some of them shorter)
 const ACH_OFF = ['ARCHIVED', 'PAUSED'];                    // a new thing taken back
 /** Kind of item → what Amazon's record says when it was made: { w: kinds of thing, c: the change, cid, ag ('' = the campaign's own), id, l: its
  *  words (achKey), to: the new value, back: the value once it is undone; names: a new campaign is found by its name; born: with everything put
@@ -122,6 +123,9 @@ const ACH_WANT = {
   bid: x => x.bid && achBid(x, x.bid, x.kw, x.mt, x.kid),
   pause: x => achState(x, ['kw', 'pt'], false, { id: x.kid, l: achKey(x.kw, x.mt) }),
   budget: x => x.budget && [achOf(x, { w: ['cp'], c: 'bud', ag: '', to: x.budget.to, back: x.budget.from })],
+  strat: x => x.strat && [achOf(x, { w: ['cp'], c: 'str', ag: '', to: ACH_SAME_STRAT[x.strat.to] || x.strat.to, back: ACH_SAME_STRAT[x.strat.from] || x.strat.from })],
+  agbid: x => x.agbid && [achOf(x, { w: ['ag'], c: 'bid', to: x.agbid.to, back: x.agbid.from })],
+  agstate: x => x.agstate && achState(x, ['ag'], x.agstate.to !== 'PAUSED', {}),
   plc: x => { const p = x.plc && Object.keys(ACH_PLACE).find(k => ACH_PLACE[k][0] === x.plc.pk); return p && [achOf(x, { w: ['cp'], c: 'plc', ag: '', l: p, to: x.plc.to, back: x.plc.from })]; },
   neg: x => x.neg && [achOf(x, { w: ['nk', 'pt'], c: 'new', ag: x.neg.level === 'cp' ? '' : x.ag, l: x.neg.type === 'na' ? achTarget(x.term) : achKey(x.term, x.neg.type === 'negativePhrase' ? 'phrase' : 'exact'), back: ACH_OFF })],
   exact: x => x.dest && [{ w: ['kw'], c: 'new', cid: x.dest.cid, ag: x.dest.ag, l: achKey(x.term, 'exact'), back: ACH_OFF }],
