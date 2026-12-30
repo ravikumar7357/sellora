@@ -120,14 +120,14 @@ function cparParHtml(P, on) {
   const kids = [...P.kids.values()], ads = kids.filter(K => K.runs.length).length, name = cparName(P);
   return `<tr class="camps-row cpar-par${on ? ' is-open' : ''}" data-cparrow="par" data-k="${campsEsc(P.key)}"><td class="sta-stick camps-name"><div class="cpar-n">${cparToggle('par', P.key, on, name)}${cparPic([P.asin, ...kids.map(K => K.asin)], name)}`
     + `<div class="camps-nm"><b class="cpar-t">${campsEsc(name)}</b><small class="camps-sub">${campsEsc(staBrandName(P.b))} · ${campsEsc(P.asin)}</small><small class="camps-sub">${ads === kids.length ? cparPlural(ads, 'child', 'children') : `${staInt(ads)} of ${cparPlural(kids.length, 'child', 'children')} with an ad shown`} · ${cparPlural(P.cids.size, 'campaign')}</small></div></div></td>`
-    + cparFigs(P) + '<td data-l="This product\'s ad"></td><td data-l="Budget and bid"></td></tr>';
+    + cparFigs(P) + '<td data-l="Product ad"></td><td data-l="Budget and bid"></td></tr>';
 }
 function cparKidHtml(K, on) {
   const name = cparKidName(K), run = K.runs.filter(r => r.st === 'E').length, cids = new Set(K.runs.map(r => r.cid)).size;
   return `<tr class="camps-row cpar-kid${on ? ' is-open' : ''}" data-cparrow="kid" data-k="${campsEsc(K.key)}"><td class="sta-stick camps-name"><div class="cpar-n">${K.runs.length ? cparToggle('kid', K.key, on, name) : '<span class="cpar-x" aria-hidden="true"></span>'}${cparPic([K.asin], name)}`
     + `<div class="camps-nm"><span class="cpar-t">${campsEsc(name)}</span><small class="camps-sub">${pkAsinLink(K.asin)}${K.skus.size ? ' · ' + campsEsc([...K.skus][0]) + (K.skus.size > 1 ? ` +${K.skus.size - 1}` : '') : ''}</small></div></div></td>`
     + (K.runs.length ? cparFigs(K) : CPAR_FIGS.map(([, l]) => `<td data-l="${l}" class="num"><span class="sta-dash">—</span></td>`).join(''))
-    + `<td data-l="This product's ad">${K.runs.length ? `<span class="cpar-c">${run} of ${K.runs.length} on</span>` : '<span class="sta-dash" title="No impression in these 30 days, or it is in no campaign">No ad shown</span>'}</td><td data-l="Budget and bid">${K.runs.length ? `<span class="cpar-c">${cparPlural(cids, 'campaign')}</span>` : ''}</td></tr>`;
+    + `<td data-l="Product ad">${K.runs.length ? `<span class="cpar-c">${run} of ${K.runs.length} on</span>` : '<span class="sta-dash" title="No impression in these 30 days, or it is in no campaign">No ad shown</span>'}</td><td data-l="Budget and bid">${K.runs.length ? `<span class="cpar-c">${cparPlural(cids, 'campaign')}</span>` : ''}</td></tr>`;
 }
 // This product's own ad in one ad group: its switch, or what stands in its way.
 const cparAdKey = r => `a|${r.b}|${r.ag}|${staLow(r.sku)}`;
@@ -144,14 +144,14 @@ function cparRunHtml(r) {
   return `<tr class="camps-row cpar-run" data-k="${campsEsc(r.key)}"><td class="sta-stick camps-name"><div class="camps-nm"><a class="camps-down" href="${campsEsc(href)}" title="Open this ad group on the Campaigns tab: its keywords and targets">${campsEsc(C.name)}</a>`
     + `<small class="camps-sub">${campsEsc(G.name)}${known ? ` · <button type="button" class="sta-linkbtn camps-edit" data-campsedit="${campsEsc(C.key)}" aria-label="Edit ${campsEsc(C.name)}">Edit</button>` : ''}</small>`
     + `<small class="cpar-sh${r.n > 1 ? '' : ' is-own'}" title="${r.n > 1 ? `The ad group advertises ${r.n} products: its bid, and the campaign's budget, are for all of them` : 'The ad group advertises this product alone'}">${r.n > 1 ? `Shared by ${staInt(r.n)} products` : 'Only this product'}</small>${cw ? campsOpenHtml(cw) : ''}</div></td>`
-    + cparFigs(r) + `<td data-l="This product's ad">${cparAdHtml(r)}</td><td data-l="Budget and bid"><span class="cpar-v">${bud ? bud + '<small>a day</small>' : '<span class="sta-dash">—</span>'}</span><span class="cpar-v">${bid ? bid + '<small>bid</small>' : ''}</span></td></tr>`;
+    + cparFigs(r) + `<td data-l="Product ad">${cparAdHtml(r)}</td><td data-l="Budget and bid"><span class="cpar-v"><small>Budget</small>${bud || '<span class="sta-dash">—</span>'}</span><span class="cpar-v"><small>Bid</small>${bid || '<span class="sta-dash">—</span>'}</span></td></tr>`;
 }
 function cparTableHtml(X) {
   const rows = cparRows(X), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS), q = staLow(CAMPS.q), out = [], n = 2 + CPAR_FIGS.length + 1;
   CAMPS.pg = pg.page;
   const th = (k, l, cls, extra) => { const on = CAMPS.sort.k === k; return `<th class="${cls} camps-sort${on ? ' on' : ''}" data-pkcol="${l}" aria-sort="${on ? (CAMPS.sort.d > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="camps-sortbtn" data-campssort="${k}">${l}${on ? (CAMPS.sort.d > 0 ? ' ▲' : ' ▼') : ''}</button>${extra || ''}</th>`; };
   const W = atgWords(campsBrands()), head = '<thead><tr>' + th('name', 'Parent, child, campaign', 'sta-stick camps-name') + CPAR_FIGS.map(([k, l]) => th(k, l, 'num', k === 'acos' ? `<br><small class="camps-rng">good: ${W.one ? W.range : 'up to its target'}</small>` : '')).join('')
-    + '<th data-pkcol="This product\'s ad">This product\'s ad</th><th data-pkcol="Budget and bid" title="The campaign\'s daily budget and the ad group\'s default bid: for every product in them">Budget and bid</th></tr></thead>';
+    + '<th data-pkcol="Product ad" title="This product\'s own ad in the ad group">Product ad</th><th data-pkcol="Budget and bid" title="The campaign\'s daily budget and the ad group\'s default bid: for every product in them">Budget and bid</th></tr></thead>';
   rows.slice(pg.from, pg.to).forEach(P => {
     const inside = !!q && cparHit(P, q) === 'kid', on = CPAR.open.has(P.key) !== inside;      // (found by something in it: open, until it is closed)
     out.push(cparParHtml(P, on));

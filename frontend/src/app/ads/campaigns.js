@@ -255,7 +255,7 @@ function campsWinDraw() {
   if (!el) return;
   if (cparOn()) {      // the parents have one report, of the 30 days to yesterday
     const P = ['SP', 'CPC'].map(b => staTgtsOf(b, '30y')).find(x => x && x.from);
-    el.innerHTML = '<button type="button" class="segbtn on" data-campswin="30y" aria-pressed="true" title="Which product a spend is for is read for these 30 days only">30 days to yesterday</button>';
+    el.innerHTML = '<button type="button" class="segbtn on" data-campswin="30y" aria-pressed="true" title="Which product a spend is for is read for the 30 days to yesterday only">30 days</button>';
     adsKit(() => adsWhen('campsWhen', P && P.from, P && P.to, {}));
     return;
   }

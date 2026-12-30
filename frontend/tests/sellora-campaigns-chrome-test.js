@@ -318,7 +318,9 @@ let H = null;
   console.log('== nothing was sent anywhere ==');
   ok('still only cache reads at the backend: nothing was sent to Amazon', !posts().length, JSON.stringify(posts().slice(0, 3)));
   const kept = await saves(fb1);
-  ok('what was saved: the review list\'s own records only (adsActions)', kept.length > 0 && kept.every(p => /^(delete )?adsActions\//.test(p)), JSON.stringify(kept));
+  // (Sellora itself takes the day's sales-rank snapshot a while after anyone signs in, whatever page is open: listing/bsr-audit.js bsrDaily)
+  const own = kept.filter(p => p !== 'bsrweeks/__days');
+  ok('what was saved: the review list\'s own records only (adsActions)', own.length > 0 && own.every(p => /^(delete )?adsActions\//.test(p)), JSON.stringify(kept));
   const pageErrs = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
   ok('no error in the page', !pageErrs.length, pageErrs.slice(0, 3).join(' | '));
   ok('nothing outside reached (blocked: ' + blocked.length + ')', true);

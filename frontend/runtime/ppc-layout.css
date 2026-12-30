@@ -2094,6 +2094,7 @@ html.sx-on body.sx-ads #paneDaypart tr.dsc-avg th{white-space:normal;line-height
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name{padding-left:0 !important;box-shadow:none !important}
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name::after{content:none !important}
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name.camps-ticked{padding-left:34px !important}
+  html.sx-on body.sx-ads #campsTable>:is(tbody,tfoot)>tr:is(.cpar-par,.cpar-kid,.camps-total)>td:empty{display:none}
   html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-kid{margin-left:14px}
   html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run{margin-left:28px;border-color:var(--brand)}
   html.sx-on body.sx-ads .camps-tabs button.camps-tab{padding:10px 12px}

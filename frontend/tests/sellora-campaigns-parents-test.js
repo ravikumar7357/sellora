@@ -41,7 +41,7 @@ const live = S => S.C.ST_RL.items.filter(x => ['review', 'approved', 'exported']
     const S = await open(), C = S.C, X = C.cparIndex();
     eq('#camp?tab=par opens the Parents tab: one row for each parent, the highest spend first', names(S), ['par Hand block table runner', 'par B0NAPKNPAR', 'par B0PILLOW01']);
     eq('…and stays in the address', C.campsQuery().tab, 'par');
-    ok('the days are the 30 to yesterday, the one window this tab has', /30 days to yesterday/.test(S.$('campsWin').innerHTML) && (S.$('campsWin').innerHTML.match(/data-campswin/g) || []).length === 1, S.$('campsWin').innerHTML);
+    ok('the days are the 30 to yesterday, the one window this tab has', /the 30 days to yesterday only/.test(S.$('campsWin').innerHTML) && (S.$('campsWin').innerHTML.match(/data-campswin/g) || []).length === 1, S.$('campsWin').innerHTML);
     const pars = [...X.par.values()], add = (l, k) => cents(l.reduce((t, x) => t + x.f[k], 0));
     ok('each parent = the sum of its children, each child = the sum of its campaigns, all of them = the report', ['sp', 's', 'o', 'c', 'i'].every(k => pars.every(P => cents(P.f[k]) === add([...P.kids.values()], k) && [...P.kids.values()].every(K => cents(K.f[k]) === add(K.runs, k)))
       && cents(X.all[k]) === cents(ROWS.concat(C.ST.ag.CPC.rows).reduce((t, r) => t + r[k], 0)) && add(pars, k) === cents(X.all[k])));
