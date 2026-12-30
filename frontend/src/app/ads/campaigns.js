@@ -1,9 +1,11 @@
-/* ================= ADS · CAMPAIGNS: Portfolio → Campaign → Ad group → Target → Search term, READ ONLY (UI 5, 17 Dec 2026) =================
+/* ================= ADS · CAMPAIGNS: Portfolio → Campaign → Ad group → Target → Search term (UI 5, 17 Dec 2026; the first edits 30 Dec 2026) =================
  * Screen: Advertising › Optimise › Campaigns (tab 'camp', pane paneCamp, address #camp; core/nav.js calls ensureCamps). It comes
  * with Search Term Analysis's right (TAB_INHERIT camp: 'st'), like N-Gram Analysis and PPC History.
  *
- * READ ONLY. No bid, budget or on/off control, no Apply, no review list, no bulk file: editing comes after switch day. Names,
- * states, budgets, bidding strategy, placement % and bids are Amazon's record (adEntities), shown as plain text.
+ * WHAT CAN BE CHANGED HERE (30 Dec 2026, vishesh: "give more flexibility to edit and take action in campaigns via Sellora"): at the CAMPAIGN level a
+ * campaign is switched on or paused, one by its switch or several by their ticks (ads/campaigns-edit.js). A change goes where every Advertising page's
+ * changes go: the review list, and from there the bulk file. Apply to Amazon stands in the bar of ticked rows, locked. Every other level, and budgets,
+ * bidding, placement % and bids, are still Amazon's record (adEntities) shown as plain text: they come in the next steps.
  *
  * Data: NOTHING NEW is read where the page already has it. Search Term Analysis's one load (staLoadSure: the target, search-
  * term and ad-group reports, the settled and recent windows, adEntities) is shared — opened once, never fetched twice — and the
@@ -23,11 +25,12 @@
  * columns; a totals row that equals the row above; the column picker (core/page-kit.js pkTableKit); 25 rows a page.
  * At the search-term level the next step is Search Term Analysis's own verdict (staModel, read — never worked out again here),
  * with "Open in Search Term Analysis" as a real link (#st?brand=…&win=…&q=…). Download Excel: the level on screen (pkExport).
+ * The chips over the campaigns (All · On · Paused · Above target ACoS · Changes waiting) only pick which rows show; the one picked is in the address (show=).
  * Main functions: ensureCamps, renderCamps, campsXlSpec. */
 
-// The page's state: brand ('ALL' | 'SP' | 'CPC'), window (a key of STA_WINS), the search, the sort, the page of rows, the level's keys
+// The page's state: brand ('ALL' | 'SP' | 'CPC'), window (a key of STA_WINS), the search, the chip picked over the campaigns (show), the sort, the page of rows, the level's keys
 // (address keys, see campsLevel), and adPortfolios as read (pf: the cache or null; pfFrom: which name answered; pfErr).
-const CAMPS = { brand: 'ALL', win: '30', q: '', sort: { k: 'sp', d: -1 }, pg: 0, path: {}, pf: null, pfFrom: '', pfErr: '', pfRead: false,
+const CAMPS = { brand: 'ALL', win: '30', q: '', show: 'all', sort: { k: 'sp', d: -1 }, pg: 0, path: {}, pf: null, pfFrom: '', pfErr: '', pfRead: false,
   ix: null, ixKey: '', model: null, last: null, hold: false };
 const CAMPS_PF_NAMES = ['adPortfolios', 'side_adPortfolios'];
 // The figure columns, in the agreed order (after the name and the next step): [key, heading, tip].
@@ -38,8 +41,8 @@ const CAMPS_FIGS = [['sp', 'Spend', 'Ad spend over the window'], ['s', 'Sales', 
 // The page kit's header and footer for this page (core/page-kit.js PK_PAGES; this file is joined after the kit, so it adds its own).
 if (typeof PK_PAGES !== 'undefined') {
   PK_PAGES.camp = { t: 'Campaigns', q: 'Where does the ad money go, from portfolio down to the search term?',
-    how: 'Read only. Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it: on 30 days, over the days with final figures (8–37 ago). Names, states, budgets and bids are Amazon\'s record, as last read. Nothing here changes anything at Amazon.',
-    soon: ['Editing bids, budgets and states: after switch day'] };
+    how: 'Every figure from portfolio down to target is the keyword-and-target report of the window picked: a target is its own row, an ad group, a campaign and a portfolio add up their targets, so each level\'s total is the row above. Under a target, its search terms come from the search-term report; the two reports never match to the cent, and terms under 3 clicks with no order are kept only as a total per brand, so what the listed terms do not cover is one row of its own, "Small terms and report difference". A search term\'s next step is Search Term Analysis\'s, as that page judges it: on 30 days, over the days with final figures (8–37 ago). Names, states, budgets and bids are Amazon\'s record, as last read. A campaign can be switched on or paused here, one by its switch or several by their ticks: the change goes to the review list, and from there into the bulk file. Nothing is sent to Amazon from this page: Apply to Amazon is locked.',
+    soon: ['Budgets, bidding, bids and ad groups: the next steps'] };
 }
 
 /* ---------- three sets of columns (the new look, 23 Dec 2026) ----------
@@ -142,7 +145,7 @@ function campsModel() {
 function campsQuery(path) {
   const P = path || CAMPS.path;
   const o = { brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CAMPS.win !== '30' ? CAMPS.win : '', pf: P.pf || '', cp: P.cp || '', ag: P.ag || '', tg: P.tg || '',
-    q: CAMPS.q || '', sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' };
+    q: CAMPS.q || '', show: CAMPS.show !== 'all' ? CAMPS.show : '', sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' };
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v));
 }
 const campsHref = path => { const q = new URLSearchParams(campsQuery(path)).toString(); return '#camp' + (q ? '?' + q : ''); };
@@ -153,6 +156,7 @@ function campsFromHash(reset) {
   CAMPS.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
   CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
   CAMPS.q = h.q || '';
+  CAMPS.show = CAMPS_SHOWS.some(x => x[0] === h.show) ? h.show : 'all';
   const s = /^(\w+)(\.up)?$/.exec(h.sort || '');
   CAMPS.sort = s && (['name'].concat(CAMPS_FIGS.map(f => f[0]))).includes(s[1]) ? { k: s[1], d: s[2] ? 1 : -1 } : { k: 'sp', d: -1 };
   CAMPS.path = { pf: h.pf || '', cp: h.cp || '', ag: h.ag || '', tg: h.tg || '' };
@@ -175,6 +179,7 @@ async function ensureCamps() {
   const load = staLoadSure();   // started first: the page then draws "loading", not the last failure's error
   if (!staHave()) renderCamps();
   await Promise.all([load.catch(e => { ST.loadErr = String((e && e.message) || e); }), campsPfLoad()]);
+  staRlHave().then(read => { if (read) { staRlBadge(); if (!$('paneCamp').classList.contains('hide')) renderCamps(); } });   // (not waited for: the figures show first)
   staTitlesLater();
   if (campsLate(CAMPS.win)) await campsMoreWait();   // a link to 14 or 60 days: the page opens on it
   renderCamps();
@@ -257,7 +262,7 @@ function campsCols(level) {
   if (level === 'pf') return [brand, ['Campaigns', r => staInt(r.kids.size), r => r.kids.size, 'int']];
   if (level === 'cp') {
     return [brand,
-      ['State', r => state((cpE(r) || [])[1]), r => (cpE(r) || [])[1] || null, 'text'],
+      ['State', r => campsSwitchHtml(r) || state((cpE(r) || [])[1]), r => (cpE(r) || [])[1] || null, 'text'],
       ['Daily budget', r => { const v = (cpE(r) || [])[2]; return v > 0 ? staMoney(v) : txt(''); }, r => (cpE(r) || [])[2] || null, 'money'],
       ['Bidding', r => txt(strat[(cpE(r) || [])[3]] || (cpE(r) || [])[3]), r => strat[(cpE(r) || [])[3]] || (cpE(r) || [])[3] || null, 'text'],
       ['Top of search', r => pct(cpE(r) ? cpE(r)[4] : null), r => (cpE(r) ? cpE(r)[4] : null), 'pct'],
@@ -296,6 +301,7 @@ function campsRows(L) {
   const q = staLow(CAMPS.q), k = CAMPS.sort.k, d = CAMPS.sort.d;
   let rows = L.rows.slice();
   if (q) rows = rows.filter(r => staLow(r.name).includes(q) || (L.level === 'cp' && staLow(staBrandName(r.b)).includes(q)));
+  if (L.level === 'cp' && CAMPS.show !== 'all') rows = rows.filter(r => campsShows(r, CAMPS.show));
   const val = r => (k === 'name' ? r.name : campsFigVal(k, r.f));
   return rows.sort((a, z) => {
     const x = val(a), y = val(z), ea = x == null, ez = y == null;
@@ -358,7 +364,7 @@ function campsMsgHtml(IX) {
   } else if (CAMPS.pfFrom === 'side_adPortfolios') bits.push('<span class="sta-dash" title="Written by a side run of the backend\'s ent job (the test server)">portfolios from a side run</span>');
   if (CAMPS.pf && CAMPS.pf.at) bits.push(`<span class="sta-dash">portfolios read ${campsEsc(CAMPS.pf.at)}</span>`);
   if (ST.extraErr) bits.push(`<span class="sta-bad">Some optional data could not be read: ${campsEsc(ST.extraErr)}</span>`);
-  bits.push('<span class="camps-ro" title="No bid, budget or on/off control on this page: editing comes after switch day">Read only</span>');
+  if ((CAMPS.last || {}).level !== 'cp') bits.push('<span class="camps-ro" title="Campaigns are switched on or paused at the campaign level. Changes at this level come in the next steps.">Read only at this level</span>');
   return bits.join('');
 }
 // The line under the table: where the brands' ad spend sits (top level), or how much of a target the listed terms cover.
@@ -392,8 +398,9 @@ function campsTableHtml(L) {
     return `<th class="${cls || 'num'} camps-sort${on ? ' on' : ''}" data-pkcol="${campsEsc(label)}" aria-sort="${on ? (CAMPS.sort.d > 0 ? 'ascending' : 'descending') : 'none'}"`
       + `${tip ? ` title="${campsEsc(tip)}"` : ''}><button type="button" class="camps-sortbtn" data-campssort="${k}">${campsEsc(label)}${arrow}</button>${k === 'acos' ? campsGood(L) : ''}</th>`;
   };
-  const next = lvl === 'st';
-  let head = '<thead><tr>' + sortTh('name', CAMPS_KIND[lvl], 'Sort by name', 'sta-stick camps-name') + (next ? '<th data-pkcol="Next step" title="Search Term Analysis\'s verdict for this search term">Next step</th>' : '')
+  const next = lvl === 'st', ticks = lvl === 'cp';
+  // (the campaign level: one tick over the column for every campaign on this page of rows, drawn into the heading that sorts by name)
+  let head = '<thead><tr>' + (ticks ? sortTh('name', CAMPS_KIND[lvl], 'Sort by name', 'sta-stick camps-name').replace('<button ', campsTickAllHtml(page) + '<button ') : sortTh('name', CAMPS_KIND[lvl], 'Sort by name', 'sta-stick camps-name')) + (next ? '<th data-pkcol="Next step" title="Search Term Analysis\'s verdict for this search term">Next step</th>' : '')
     + CAMPS_FIGS.map(([k, l, t]) => sortTh(k, l, t)).join('') + cols.map(c => `<th data-pkcol="${campsEsc(c[0])}">${campsEsc(c[0])}</th>`).join('') + '</tr></thead>';
   const down = CAMPS_DOWN[lvl];
   const figs = (r, b) => CAMPS_FIGS.map(([k, l]) => {
@@ -405,10 +412,10 @@ function campsTableHtml(L) {
     const share = Math.max(0, Math.min(100, (r.f.sp || 0) / max * 100));
     const sub = lvl === 'pf' || lvl === 'cp' ? `<small class="camps-sub">${campsEsc(staBrandName(r.b))}</small>` : '';
     const label = campsEsc(r.name || '(no name)');
-    return `<td class="sta-stick camps-name"><div class="camps-nm">${p ? `<a class="camps-down is-${lvl}" href="${campsEsc(campsHref(p))}" title="Open ${campsEsc(r.name)}: its ${campsEsc(CAMPS_KIND[down].toLowerCase())}s">${label}</a>` : `<span class="camps-leaf">${label}</span>`}${sub}</div>`
+    return `<td class="sta-stick camps-name${ticks ? ' camps-ticked' : ''}">${ticks ? campsTickHtml(r) : ''}<div class="camps-nm">${p ? `<a class="camps-down is-${lvl}" href="${campsEsc(campsHref(p))}" title="Open ${campsEsc(r.name)}: its ${campsEsc(CAMPS_KIND[down].toLowerCase())}s">${label}</a>` : `<span class="camps-leaf">${label}</span>`}${sub}</div>`
       + `<span class="camps-bar is-${lvl}" style="width:${share.toFixed(1)}%" aria-hidden="true"></span></td>`;
   };
-  let body = page.map(r => `<tr class="camps-row${down ? ' camps-go' : ''}" data-campskey="${campsEsc(r.key)}">${nameCell(r)}${next ? `<td class="camps-nextc">${campsNext(r).html}</td>` : ''}`
+  let body = page.map(r => `<tr class="camps-row${down ? ' camps-go' : ''}${ticks && campsTicked(r) ? ' is-sel' : ''}" data-campskey="${campsEsc(r.key)}">${nameCell(r)}${next ? `<td class="camps-nextc">${campsNext(r).html}</td>` : ''}`
     + figs(r, r.b) + cols.map(c => `<td data-l="${campsEsc(c[0])}">${c[1](r)}</td>`).join('') + '</tr>').join('');
   const lastPage = !pg.on || pg.page === pg.pages - 1;
   if (L.rest && lastPage && !CAMPS.q) {
@@ -416,11 +423,13 @@ function campsTableHtml(L) {
       + `<td class="sta-stick camps-name"><div class="camps-nm"><span class="camps-leaf">${CAMPS_REST}</span><small class="camps-sub">not one search term</small></div></td>`
       + (next ? '<td><span class="sta-dash">—</span></td>' : '') + CAMPS_FIGS.map(([k, l]) => `<td data-l="${campsEsc(l)}" class="num">${campsFigTxt(k, L.rest.f)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr>';
   }
-  if (!body) body = `<tr><td colspan="${1 + (next ? 1 : 0) + CAMPS_FIGS.length + cols.length}">${pkEmpty(CAMPS.q ? `Nothing at this level matches "${CAMPS.q}".` : 'Nothing at this level.', CAMPS.q ? '<button type="button" class="sta-btn sm" data-campsclear="1">Clear the search</button>' : '')}</td></tr>`;
+  const some = ticks && CAMPS.show !== 'all';      // (a chip picked: only some of the level's rows)
+  if (!body) body = `<tr><td colspan="${1 + (next ? 1 : 0) + CAMPS_FIGS.length + cols.length}">${pkEmpty(CAMPS.q ? `Nothing at this level matches "${CAMPS.q}".` : some ? `No campaign here is "${campsShowName(CAMPS.show)}".` : 'Nothing at this level.',
+    CAMPS.q ? '<button type="button" class="sta-btn sm" data-campsclear="1">Clear the search</button>' : some ? '<button type="button" class="sta-btn sm" data-campsshow="all">Show all campaigns</button>' : '')}</td></tr>`;
   // the totals row: every row on screen after the search (with the remainder): with no search, exactly the row above
   const shown = rows.reduce((f, r) => campsAdd(f, r.f), campsZero());
   if (L.rest && !CAMPS.q) campsAdd(shown, L.rest.f);
-  const tie = !CAMPS.q;
+  const tie = !CAMPS.q && !some;
   const foot = `<tfoot><tr class="camps-total"><td class="sta-stick camps-name"><b>${tie ? 'Total' : 'Total of the rows found'}</b> <small class="camps-sub">${tie ? (L.parent.kind === 'all' ? '= ' + campsEsc(L.parent.name.toLowerCase()) : '= this ' + campsEsc(CAMPS_KIND[L.parent.kind].toLowerCase())) : staInt(rows.length) + ' of ' + staInt(L.rows.length)}</small></td>`
     + (next ? '<td></td>' : '') + CAMPS_FIGS.map(([k, l]) => `<td data-l="${campsEsc(l)}" class="num">${campsFigTxt(k, shown)}</td>`).join('') + cols.map(() => '<td></td>').join('') + '</tr></tfoot>';
   return { html: head + '<tbody>' + body + '</tbody>' + foot, rows, shown: page.length };
@@ -433,7 +442,7 @@ function renderCamps() {
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
   adsKit(() => adsAsOfPaint('campsAsOf', campsBrands(), CAMPS.brand));
   if (staHave()) atgPaint('campsTgt', campsBrands());
-  const body = $('campsTable'), clear = () => { ['campsSum', 'campsCrumbs', 'campsFoot', 'campsSets', 'campsCols'].forEach(id => { if ($(id)) $(id).innerHTML = ''; }); };
+  const body = $('campsTable'), clear = () => { ['campsSum', 'campsCrumbs', 'campsFoot', 'campsSets', 'campsCols', 'campsChips'].forEach(id => { if ($(id)) $(id).innerHTML = ''; }); campsSelBar(null); };
   if (!staHave()) {
     const busy = (typeof STA_SURE !== 'undefined' && STA_SURE) || (typeof STA_LOADING !== 'undefined' && STA_LOADING);
     clear();
@@ -472,9 +481,11 @@ function renderCamps() {
   $('campsTitle').textContent = L.parent.kind === 'all' ? (L.level === 'pf' ? 'Portfolios' : 'Campaigns') : `${L.parent.name}`;
   $('campsSub').innerHTML = `<span class="camps-lvl is-${L.level}">${campsEsc(kindDown)}s</span>`
     + (L.parent.kind !== 'all' ? ` in this ${campsEsc(CAMPS_KIND[L.parent.kind].toLowerCase())}` : '') + (CAMPS_DOWN[L.level] ? ' · click a row to open it' : '');
+  if ($('campsChips')) $('campsChips').innerHTML = campsChipsHtml(L);
   const T = campsTableHtml(L);
   body.innerHTML = T.html;
   $('campsFoot').innerHTML = campsFootHtml(L, IX, T.shown, T.rows.length);
+  campsSelBar(L);
   adsKit(() => {
     const page = campsColsPage(L.level);
     if (campsNewLook()) {
@@ -516,10 +527,18 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
   const pane = $('paneCamp');
   if (!pane) return;
   $('campsBrand').addEventListener('change', e => { CAMPS.brand = e.target.value; CAMPS.pg = 0; renderCamps(); });
+  if ($('campsRlBtn')) $('campsRlBtn').addEventListener('click', () => staRlOpen('camp'));   // on this page's view of the list
   let qT = 0;
   $('campsFilter').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { CAMPS.q = e.target.value.trim(); CAMPS.pg = 0; renderCamps(); }, 180); });
   // a column ticked in the Columns menu: the set it made (or broke) shows at once
-  pane.addEventListener('change', e => { if (e.target.closest && e.target.closest('#campsCols')) campsSetsSoon(); });
+  pane.addEventListener('change', e => {
+    if (!e.target.closest) return;
+    if (e.target.closest('#campsCols')) campsSetsSoon();
+    const one = e.target.closest('[data-campstick]'), all = one ? null : e.target.closest('[data-campstickall]');
+    // (the table is drawn again: the keyboard stays on the box that was ticked)
+    if (one) { campsTick([one.dataset.campstick], !!one.checked); campsFocus(`[data-campstick="${one.dataset.campstick}"]`); }
+    if (all) { campsTick(String(all.dataset.campstickall || '').split(' ').filter(Boolean), !!all.checked); campsFocus('[data-campstickall]'); }
+  });
   pane.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
@@ -545,11 +564,17 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
     const s = t.closest('[data-campssort]');
     if (s) { const k = s.dataset.campssort; CAMPS.sort = CAMPS.sort.k === k ? { k, d: -CAMPS.sort.d } : { k, d: k === 'name' ? 1 : -1 }; CAMPS.pg = 0; renderCamps(); return; }
     if (t.closest('[data-campsclear]')) { CAMPS.q = ''; $('campsFilter').value = ''; renderCamps(); return; }
+    const show = t.closest('[data-campsshow]');
+    if (show) { CAMPS.show = show.dataset.campsshow; CAMPS.pg = 0; renderCamps(); campsFocus(`#campsChips [data-campsshow="${CAMPS.show}"]`); return; }
+    const sw = t.closest('[data-campssw]');
+    if (sw) { if (!sw.disabled) campsFlip(sw.dataset.campssw, sw); return; }
+    const bar = t.closest('[data-campsbar]');
+    if (bar) { if (!bar.disabled) { const k = bar.dataset.campsbar; campsBarDo(k, bar); if (k === 'pause' || k === 'on') campsFocus(`[data-campsbar="${k}"]`); } return; }
     if (t.closest('[data-campsretry]')) { ST.loadErr = ''; ensureCamps(); return; }
     const pg = t.closest('#campsFoot [data-pkpg]');
     if (pg && !pg.disabled) { CAMPS.pg = Number(pg.dataset.pkpg) || 0; renderCamps(); $('campsBody').scrollIntoView({ block: 'start' }); return; }
     // a click anywhere on a row (not on its own link or a control) follows the row's link one level down
-    if (t.closest('a, button, input, select, label')) return;
+    if (t.closest('a, button, input, select, label, .camps-swbox, .camps-wait')) return;      // (nor does a press just beside a campaign's switch)
     const row = t.closest('tr.camps-go');
     const a = row && row.querySelector('a.camps-down');
     if (a) location.hash = a.getAttribute('href').slice(1);

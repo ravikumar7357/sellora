@@ -116,6 +116,7 @@ ads/ppc-history.js
 ads/results.js
 ads/amz-changes.js
 ads/campaigns-calc.js
+ads/campaigns-edit.js
 ads/campaigns.js
 ads/builder-calc.js
 ads/builder-goals.js

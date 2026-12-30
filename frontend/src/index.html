@@ -1416,9 +1416,10 @@
     </div></div>
   </div><!-- /staModals -->
 
-  <!-- ============ Campaigns (UI 5, 17 Dec 2026): Portfolio → Campaign → Ad group → Target → Search term, READ ONLY (ads/campaigns.js,
-       its maths in ads/campaigns-calc.js). No bid, budget or on/off control, no Apply, no review list, no bulk file: editing
-       comes after switch day. It reads Search Term Analysis's loaded data (one load, shared) and the backend's adPortfolios. -->
+  <!-- ============ Campaigns (UI 5, 17 Dec 2026): Portfolio → Campaign → Ad group → Target → Search term (ads/campaigns.js, its maths in
+       ads/campaigns-calc.js). From 30 Dec 2026 a campaign can be switched on or paused at the campaign level, one by its switch or several
+       by their ticks (ads/campaigns-edit.js): the change goes to the review list and the bulk file, and Apply to Amazon stands in the bar,
+       locked. Budgets, bidding and bids are still read only. It reads Search Term Analysis's loaded data (one load, shared) and the backend's adPortfolios. -->
   <div id="paneCamp" class="hide sta-scope camps-scope">
     <!-- ONE PAGE LAYOUT (Stage 6): the header (title, the question, How Sellora decides) from the page kit. -->
     <div class="pk-head" data-pkhead="camp"></div>
@@ -1435,6 +1436,7 @@
         <label class="sta-fld sta-grow"><span class="sta-lab">Search</span>
           <input id="campsFilter" type="search" placeholder="Search this level by name" aria-label="Search this level by name"></label>
         <div class="sta-acts">
+          <button id="campsRlBtn" class="ghost sta-rl" type="button" title="The shared review list: every change waiting, from every Advertising page">Review list<span id="campsRlN" class="sta-n hide">0</span></button>
           <button id="campsXl" class="ghost pk-xl" type="button" data-pkxl="camp" title="The level on screen, every column, as an Excel file with a Summary sheet">Download Excel</button>
         </div>
       </div>
@@ -1446,11 +1448,14 @@
     <div class="card sta-tcard camps-card">
       <div class="sta-thead">
         <div class="tt"><b id="campsTitle">Campaigns</b><small id="campsSub"></small></div>
+        <span id="campsChips" class="camps-chiphost"></span>
         <span class="camps-pick"><span id="campsSets"></span><span id="campsCols" class="pk-colhost"></span></span>
       </div>
       <div id="campsBody" class="sta-wrap"><table id="campsTable" class="xl camps-tbl"></table></div>
       <div id="campsFoot" class="sta-more camps-foot"></div>
     </div>
+    <!-- the ticked campaigns: what to ask for, and where it goes (ads/campaigns-edit.js campsSelBar) -->
+    <div id="campsSelBar" class="sta-selbar camps-selbar hide" role="region" aria-label="The ticked campaigns"></div>
     <div class="pk-foot" data-pkfoot="camp"></div>
   </div><!-- /paneCamp -->
 

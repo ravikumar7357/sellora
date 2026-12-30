@@ -4436,20 +4436,23 @@ function staRlIndex() {
   return m;
 }
 /* THE VIEWS (4 Dec 2026): every page that sends changes here has its own view of the list — All · Search terms · N-Gram ·
- * Placement · Inventory Guard · Dayparting · Campaign builder — and its own "Review list (N)" button opening on it (N: that page's open items:
+ * Placement · Inventory Guard · Dayparting · Campaign builder · Campaigns — and its own "Review list (N)" button opening on it (N: that page's open items:
  * waiting, approved, or an apply that failed). An item's page is read from its kind (staRlPage); a kind this release does
  * not know goes under Other and is still drawn. [key, chip, page name] */
 const STA_RL_PAGES = [['st', 'Search terms', 'Search Term Analysis'], ['ngram', 'N-Gram', 'N-Gram Analysis'], ['plc', 'Placement', 'Placement'],
-  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['cbuild', 'Campaign builder', 'Campaign builder'], ['other', 'Other', 'another page']];
+  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['cbuild', 'Campaign builder', 'Campaign builder'], ['camp', 'Campaigns', 'Campaigns'],
+  ['other', 'Other', 'another page']];
 const STA_RL_VIEWS = ['all'].concat(STA_RL_PAGES.map(p => p[0]));
 const STA_RL_OPEN = ['review', 'approved', 'failed'];
 // Each page's button and its count.
-const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'], cbuild: ['cbRlBtn', 'cbRlN'] };
+const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'], cbuild: ['cbRlBtn', 'cbRlN'],
+  camp: ['campsRlBtn', 'campsRlN'] };
 const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is switched on.';
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
   if (!x || typeof x !== 'object') return 'other';
   if (x.kind === 'plc') return 'plc';
+  if (x.reason === 'camp') return 'camp';             // (a campaign switched on or paused on the Campaigns page: ads/campaigns-edit.js)
   if (x.kind === 'stock' || x.reason === 'stock') return 'invguard';
   if (x.kind === 'daypart') return 'daypart';
   if (x.kind === 'launch' || x.lid) return 'cbuild';   // (lid: a negative the Campaign builder suggested for a launch)
@@ -4779,6 +4782,7 @@ function staPagesDraw() {
     if (on('paneDaypart') && typeof renderDaypart === 'function') renderDaypart();
     if (on('paneNgram') && typeof renderNg === 'function') renderNg();
     if (on('panePlc') && typeof renderPlx === 'function') renderPlx();
+    if (on('paneCamp') && typeof renderCamps === 'function') renderCamps();
     if (on('paneToday')) tdyAfterChange();
     if (on('paneCbuild') && typeof cbAfterChange === 'function') cbAfterChange();
   } catch (e) { /* the page redraws on its next change */ }
