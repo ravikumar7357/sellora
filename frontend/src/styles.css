@@ -9103,7 +9103,7 @@
   .camps-tick{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;width:44px;cursor:pointer}
   .camps-tick input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--brand)}
   .camps-tick input:disabled{cursor:not-allowed}
-  th .camps-tick.camps-tickall{position:static;display:inline-flex;width:24px;height:24px;vertical-align:middle;margin:-4px 8px -4px 0}
+  th .camps-tick.camps-tickall{position:static;display:inline-flex;width:24px;height:24px;vertical-align:middle;margin:-4px 8px -4px -2px}
   table.camps-tbl tbody tr.is-sel td{background:color-mix(in srgb,var(--brand) 7%,var(--card))}
   .sta-selbar.camps-selbar{flex-wrap:wrap}
   .camps-selbar .camps-selact{background:color-mix(in srgb,var(--card) 14%,transparent)}

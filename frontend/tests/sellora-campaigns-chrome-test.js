@@ -160,7 +160,6 @@ let H = null;
   ok('…the page still shows the campaign level (the click did not open the campaign)', await ev(`window.__H('CAMPS.last.level')`) === 'cp' && /pf=SP:p1$/.test(c.hash), c.hash);
   const said = await ev(`(() => { const t = document.getElementById('pkToast'); return t.classList.contains('hide') ? '' : t.textContent.replace(/\\s+/g, ' ').trim(); })()`);
   ok('…and it says so, with Undo', /1 change sent to the review list/.test(said) && await ev(`!!document.querySelector('#pkToast [data-undoadd]')`), said);
-  await shot('camps-4-switch-pressed');
 
   await click('#pkToast [data-undoadd]');
   await until(`!document.querySelector('#campsTable tr[data-campskey="SP:c1"] .camps-wait')`, 15000, 'the change taken back');
@@ -179,7 +178,7 @@ let H = null;
   await ev(`document.querySelector('#campsSelBar button.pk-apply').click()`);
   await click('#campsSelBar [data-campsbar="on"]');
   await until(`document.querySelector('#campsSelBar [data-campsbar="on"]').getAttribute('aria-pressed') === 'true'`, 8000, 'Turn on picked');
-  await shot('camps-5-ticked-bar');
+  await shot('camps-4-ticked-bar');
   await click('#campsSelBar [data-campsbar="review"]');
   await until(`!!document.querySelector('#campsTable tr[data-campskey="SP:c3"] .camps-wait')`, 15000, 'the paused campaign\'s change');
   c = await cpNow();
@@ -197,7 +196,7 @@ let H = null;
   await until(`!document.getElementById('stRl').classList.contains('hide') && !!document.querySelector('#stRlTable tbody tr')`, 15000, 'the review list');
   const rl = await ev(`({ view: [...document.querySelectorAll('#stRlViews [aria-pressed="true"]')].map(b => b.dataset.rlview).join(), text: document.getElementById('stRlTable').textContent.replace(/\\s+/g, ' ') })`);
   ok('"Open the list": the review list, on the Campaigns view, with the campaign and what was asked', rl.view === 'camp' && /SP - Runner - Phrase/.test(rl.text), JSON.stringify(rl).slice(0, 300));
-  await shot('camps-6-review-list');
+  await shot('camps-5-review-list');
   await click('#stRlX');
   await until(`document.getElementById('stRl').classList.contains('hide')`, 8000, 'the review list shut');
 
@@ -217,7 +216,7 @@ let H = null;
   ok('the page is no wider than the phone', ph.page <= ph.w + 1, JSON.stringify([ph.page, ph.w]));
   ok('the bar and each of its buttons inside the window', ph.bar && ph.btns.length >= 5 && ph.btns.every(b => b[1]), JSON.stringify(ph.btns));
   ok('each campaign\'s switch and tick, and the chips, inside the window', ph.sw.length === 2 && ph.sw.every(Boolean) && ph.ticks.length === 2 && ph.ticks.every(Boolean) && ph.chips.length === 5 && ph.chips.every(Boolean), JSON.stringify([ph.sw, ph.ticks, ph.chips]));
-  await shot('camps-7-phone', true);
+  await shot('camps-6-phone', true);
   await H.size(1366, 900);
 
   console.log('== nothing was sent anywhere ==');
