@@ -154,7 +154,7 @@ function campsModel() {
 /* ---------- the address ---------- */
 // The page's state as the address holds it (only what is not the default).
 function campsQuery(path) {
-  if (cparOn()) return Object.fromEntries(Object.entries({ tab: 'par', brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', q: CAMPS.q || '', show: CPAR.show !== 'all' ? CPAR.show : '',
+  if (cparOn()) return Object.fromEntries(Object.entries({ tab: 'par', brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CPAR.win !== '30' ? CPAR.win : '', q: CAMPS.q || '', show: CPAR.show !== 'all' ? CPAR.show : '',
     sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' }).filter(([, v]) => v));
   const P = path || CAMPS.path;
   const o = { brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CAMPS.win !== '30' ? CAMPS.win : '', pf: P.pf || '', cp: P.cp || '', ag: P.ag || '', tg: P.tg || '',
@@ -167,9 +167,9 @@ function campsFromHash(reset) {
   const h = adsKit(() => pkHashGet('camp')) || {};
   if (!reset && !Object.keys(h).length) return;
   CAMPS.tab = h.tab === 'par' ? 'par' : '';
-  if (cparOn()) CPAR.show = CPAR_SHOWS.some(x => x[0] === h.show) ? h.show : 'all';
+  if (cparOn()) Object.assign(CPAR, { show: CPAR_SHOWS.some(x => x[0] === h.show) ? h.show : 'all', win: CPAR_WINS.some(x => x[0] === h.win) ? h.win : '30' });
   CAMPS.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
-  CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
+  if (!cparOn()) CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
   CAMPS.q = h.q || '';
   CAMPS.show = CAMPS_SHOWS.some(x => x[0] === h.show) ? h.show : 'all';
   const s = /^(\w+)(\.up)?$/.exec(h.sort || '');
@@ -253,12 +253,7 @@ function campsWinTxt(IX) {
 function campsWinDraw() {
   const el = $('campsWin');
   if (!el) return;
-  if (cparOn()) {      // the parents have one report, of the 30 days to yesterday
-    const P = ['SP', 'CPC'].map(b => staTgtsOf(b, '30y')).find(x => x && x.from);
-    el.innerHTML = '<button type="button" class="segbtn on" data-campswin="30y" aria-pressed="true" title="Which product a spend is for is read for the 30 days to yesterday only">30 days</button>';
-    adsKit(() => adsWhen('campsWhen', P && P.from, P && P.to, {}));
-    return;
-  }
+  if (cparOn()) { cparWinDraw(el); return; }      // (the parents have reports of their own)
   const wait = !!CAMPS.hold && !campsWinOn(CAMPS.win), on = wait ? CAMPS.win : campsWin(), late = k => k === '14' || k === '60';
   const daysOf = k => (campsWinOn(k) ? ['SP', 'CPC'].map(b => staTgtsOf(b, k)).find(x => x && x.from) : null);
   el.innerHTML = STA_WINS.map(w => {

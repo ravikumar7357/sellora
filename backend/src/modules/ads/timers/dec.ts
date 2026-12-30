@@ -53,6 +53,10 @@ export const DEC_CFG: Record<string, { reportTypeId: string; groupBy: string[]; 
   plc: { reportTypeId: 'spCampaigns', groupBy: ['campaign', 'campaignPlacement'],
     columns: ['campaignId', 'campaignName', 'placementClassification', 'impressions', 'clicks', 'cost', 'purchases7d', 'sales7d'],
     optional: [] },
+  // Which product an ad was for (the last 7, 14 and 60 days of ad-products.ts; dec itself does not ask for it).
+  ag: { reportTypeId: 'spAdvertisedProduct', groupBy: ['advertiser'],
+    columns: ['advertisedAsin', 'advertisedSku', 'campaignId', 'campaignName', 'adGroupId', 'adGroupName', 'impressions', 'clicks', 'cost', 'purchases7d', 'sales7d'],
+    optional: [] },
 };
 // Words left out of the word roll-up, and its limits.
 const DEC_STOP: Record<string, number> = { a: 1, an: 1, and: 1, the: 1, for: 1, of: 1, with: 1, in: 1, on: 1, to: 1, by: 1, x: 1, set: 1, inch: 1,
@@ -161,9 +165,9 @@ export async function decAsk_(d: TimerDeps, st: J, j: J): Promise<string> {
   return decAskRep_(d, st, { b: j.b as Brand, rep: DEC_JOBS[j.k]!.rep, kind: j.k, s: j.s, e: j.e, t: j.t || 0, name: 'dec-' + j.k + '-' + j.b });
 }
 
-/** The ask itself, for any window (dec's own two, and the 14 and 60 days of windows.ts): `name` starts the report's name,
+/** The ask itself, for any window (dec's own two, the 14 and 60 days of windows.ts, the days of ad-products.ts): `name` starts the report's name,
  *  `t` = the tries before this one. st.noOpt remembers a refusal of the optional columns. */
-export async function decAskRep_(d: TimerDeps, st: J, a: { b: Brand; rep: 'st' | 'tgt' | 'plc'; kind: string; s: string; e: string; t: number; name: string }): Promise<string> {
+export async function decAskRep_(d: TimerDeps, st: J, a: { b: Brand; rep: 'st' | 'tgt' | 'plc' | 'ag'; kind: string; s: string; e: string; t: number; name: string }): Promise<string> {
   const cfg = DEC_CFG[a.rep]!;
   const cols = cfg.columns.concat(st.noOpt ? [] : cfg.optional);
   const body = (c: string[]) => ({

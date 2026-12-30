@@ -11,6 +11,7 @@
  *   25 Dec 2026: weeksave (last night's figures into the weekly store before anybody opens a page; new, no Apps Script twin, no Amazon call).
  *   26 Dec 2026: changes (Amazon's own record of ad changes, every night, for PPC History; new, no Apps Script twin).
  *   26 Dec 2026: adids (Amazon's Ad ID of every product ad, once a day, so that one can be paused in the bulk file; new, no Apps Script twin).
+ *   30 Dec 2026: adproducts (which product an ad was for, the last 7, 14 and 60 days, for Campaigns' Parents tab; new, no Apps Script twin).
  *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
@@ -46,6 +47,7 @@ import { CH_CACHE, CH_JOB, CH_KEY, chReset, chSummary, chTick } from './changes.
 import { AID_CACHE, AID_JOB, AID_KEY, aidReset, aidSummary, aidTick } from './ad-ids.ts';
 import { TL_CACHES, TL_JOB, TL_KEY, tlReset, tlSummary, tlTick, tlWaiting } from './today.ts';
 import { WS_CACHES, WS_JOB, WS_KEY, wsReset, wsSummary, wsTick } from './week-save.ts';
+import { APR_JOB, APR_JOBS, APR_KEY, aprReset, aprSummary, aprTick } from './ad-products.ts';
 import { WIN_JOB, WIN_JOBS, WIN_KEY, winReset, winSummary, winTick } from './windows.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
@@ -324,12 +326,12 @@ export const WINDOWS_TIMER: AdsTimer = {
   stateKey: WIN_KEY,
   writes: Object.keys(WIN_JOBS),
   waiting: () => [],                                  // it needs no other timer: it can move on its own
-  tick: winTick,
+  tick: d => winTick(d),
   // No pass of its own to wait for: a side run waits for Apps Script's dec pass, which asks Amazon for the same kinds of report.
   appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'dec pass', Object.keys(DEC_JOBS), DEC_START_HOUR),
   passDone: (st, today) => st.day === today && st.phase === 'done',
-  reset: winReset,
-  summary: winSummary,
+  reset: d => winReset(d),
+  summary: st => winSummary(st),
 };
 
 /** Each campaign's daily budget and spend, saved every night (budgets.ts, 23 Dec 2026). As windows: Apps Script never built this
@@ -382,6 +384,23 @@ export const AD_IDS_TIMER: AdsTimer = {
   summary: aidSummary,
 };
 
+/** Which product an ad was for, the last 7, 14 and 60 days (ad-products.ts, 30 Dec 2026). As windows: its names in MIRROR_SKIP are only the switch. */
+export const AD_PRODUCTS_TIMER: AdsTimer = {
+  name: APR_JOB,
+  replaces: 'nothing in Apps Script (new, 30 Dec 2026): the spend and sales of every advertised product in each campaign, the last 7, 14 and 60 days, a pass a day after 19:00',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,
+  stateKey: APR_KEY,
+  writes: Object.keys(APR_JOBS),
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: aprTick,
+  // As windows: a side run waits for Apps Script's dec pass, which asks Amazon for the same kind of report.
+  appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'dec pass', Object.keys(DEC_JOBS), DEC_START_HOUR),
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: aprReset,
+  summary: aprSummary,
+};
+
 /** Today's list and the Campaign builder's ready words, made every night with the page's own code (today.ts, 24 Dec 2026). As budgets: its names in
  *  MIRROR_SKIP are only the switch that starts it. It makes no Amazon call, and needs no Amazon login: the database alone. */
 export const TODAY_TIMER: AdsTimer = {
@@ -420,7 +439,7 @@ export const WEEK_SAVE_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

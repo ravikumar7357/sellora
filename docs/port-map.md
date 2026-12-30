@@ -301,6 +301,7 @@ Campaign builder, are written by the ads job `today` (NEW in the same way; `back
 asks for, by the ads job `weeksave`: it says what that job last saved into Sellora's own weekly store (`docs/fill-listing.md`).
 **26 Dec 2026: `adChanges`**, asked for by PPC History, by the ads job `changes` (NEW in the same way; `backend/src/modules/ads/timers/changes.ts`).
 **26 Dec 2026: `adIds`**, Amazon's Ad ID of every product ad, by the ads job `adids` (NEW in the same way; `backend/src/modules/ads/timers/ad-ids.ts`).
+**30 Dec 2026: `agD7`, `agD14`, `agD60`**, which product an ad was for in the last 7, 14 and 60 days, by the ads job `adproducts` (NEW in the same way; `backend/src/modules/ads/timers/ad-products.ts`).
 
 ### 3c. Script Properties that are stored values (not keys)
 
