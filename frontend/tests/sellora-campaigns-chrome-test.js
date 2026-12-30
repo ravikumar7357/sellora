@@ -12,11 +12,15 @@
  * window. Nothing but cache reads reaches the backend in all of it: nothing is sent to Amazon.
  * THE VALUES AND THE EDIT PANEL (ads/campaigns-panel.js): a click on a daily budget opens the small box, a step and Send to review send it; Edit opens the panel, where the
  * bidding and a placement are changed together; an ad group's default bid; both stay inside a phone's window.
+ * THE PARENTS TAB (ads/campaigns-parents.js): a click on it, a parent and a child open in place, the switch of that product's ad and the small box from a campaign row, Back to the campaigns, a phone.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: CAMPS_SHOTS=<dir>, else <OS temp>/sellora-campaigns-chrome.   CHROME=<path> for another browser.
  *   node tests/sellora-campaigns-chrome-test.js */
 'use strict';
-const { canRun, start, sleep, SP30, CPC30, sum } = require('./sellora-campaigns-harness.js');
+const { canRun, start, sleep, SP30, CPC30, sum, CACHE } = require('./sellora-campaigns-harness.js');
+// Two runners under one parent; the second is advertised in the napkins' ad group too, paused there.
+CACHE.adGroup.d.SP.parent = { B0RUNNER01: 'B0RUNNRPAR', B0RUNNER02: 'B0RUNNRPAR' };
+CACHE.adGroup.d.SP.rows.push({ ag: 'a2', cid: 'c2', a: 'B0RUNNER02', sku: 'RUN-02', s: 40, sp: 12, c: 30, o: 1, i: 700, st: 'a' });
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 400) : '')); } };
@@ -277,6 +281,39 @@ let H = null;
   await shot('camps-11-phone-panel');
   await click('#pkDrClose');
   await H.size(1366, 900);
+
+  console.log('== the Parents tab ==');
+  await send('Page.navigate', { url: BASE + '/#camp' });
+  await drawn('pf');
+  await click('#campsTabs [data-campstab="par"]');
+  await until(`document.querySelectorAll('#campsTable tr.cpar-par').length === 3`, 15000, 'the parents');
+  ok('a click on Parents: three parents, the tab in the address, one window of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-campswin]').length`) === 1, await ev('location.hash'));
+  await click('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] .cpar-x');
+  await until(`document.querySelectorAll('#campsTable tr.cpar-kid').length === 2`, 8000, 'its two children');
+  await click('#campsTable tr.cpar-kid[data-k="SP:B0RUNNER02"] .cpar-x');
+  await until(`!!document.querySelector('#campsTable tr.cpar-run')`, 8000, 'the campaigns of the child');
+  const run = () => ev(`document.querySelector('#campsTable tr.cpar-run').textContent.replace(/\\s+/g, ' ')`);
+  ok('its two children, and under one its campaign, shared by two products', /SP - Napkins - Auto.*Shared by 2 products/.test(await run()), await run());
+  const fits = () => ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()`);
+  eq('nothing to scroll sideways at 1366 px', (await fits()).map(v => v <= 1), [true, true]);
+  await H.size(1280, 800); await sleep(500);
+  eq('…nor at 1280 px', (await fits()).map(v => v <= 1), [true, true]);
+  await shot('camps-12-parents');
+  await click('#campsTable tr.cpar-run [data-cparad]');
+  await until(`/waiting/.test(document.querySelector('#campsTable tr.cpar-run').textContent)`, 15000, 'the ad waits');
+  ok('the switch of this product\'s ad: it waits in the review list, the switch stays as Amazon has it', await ev(`(() => { const b = document.querySelector('#campsTable tr.cpar-run [data-cparad]'); return b.disabled && b.getAttribute('aria-checked') === 'false'; })()`));
+  await click('#campsTable tr.cpar-run [data-campsval="budget"]');
+  q = await pop();
+  ok('the campaign\'s budget opens the same small box', !!q && /Daily budget.*Now \$15\.00/.test(q.text) && q.whole, JSON.stringify(q));
+  await click('#campsPop [data-campspop="close"]');
+  await H.size(390, 844, true); await sleep(600);
+  ok('on a phone the page is no wider than the window', (await fits())[1] <= 1, JSON.stringify(await fits()));
+  ok('…and the row\'s values are inside it', await ev(`[...document.querySelectorAll('#campsTable tr.cpar-run :is(button, a)')].filter(e => e.getClientRects().length).every(e => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= document.documentElement.clientWidth + 0.5; })`));
+  await shot('camps-13-parents-phone', true);
+  await H.size(1366, 900);
+  await ev('history.back()');
+  await until(`window.__H('CAMPS.tab') === '' && window.__H('CAMPS.last && CAMPS.last.level') === 'pf' && !document.querySelector('#campsTable tr.cpar-par')`, 8000, 'Back');
+  ok('Back: the campaigns again', true);
 
   console.log('== nothing was sent anywhere ==');
   ok('still only cache reads at the backend: nothing was sent to Amazon', !posts().length, JSON.stringify(posts().slice(0, 3)));

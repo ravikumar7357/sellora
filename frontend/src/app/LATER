@@ -41,6 +41,7 @@ ads/campaigns-calc.js
 ads/camp-kinds.js
 ads/campaigns-edit.js
 ads/campaigns-panel.js
+ads/campaigns-parents.js
 ads/campaigns.js
 ads/budgets-calc.js
 ads/budgets.js

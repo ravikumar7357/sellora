@@ -1839,6 +1839,9 @@ html.sx-on body.sx-ads .camps-pick{display:inline-flex;align-items:center;flex-w
  * dark bar of the ticked campaigns the choice Pause / Turn on reads light on dark, the one picked dark on light */
 html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name.camps-ticked{padding-left:44px}
 @media (min-width:621px) and (max-width:1340px){html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:226px}}   /* (seven columns with the budget: the name gives way, not the table) */
+html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-kid>td.camps-name{padding-left:32px}
+html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run>td.camps-name{padding-left:104px}
+@media (min-width:621px) and (max-width:1340px){html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run>td.camps-name{padding-left:52px}}
 html.sx-on body.sx-ads .camps-pop #campsPopGo:disabled{color:var(--on-brand);opacity:.55}
 html.sx-on body.sx-ads .main>[id^="pane"] .camps-selbar .camps-selact .segbtn{color:var(--card);min-height:32px}
 html.sx-on body.sx-ads .main>[id^="pane"] .camps-selbar .camps-selact .segbtn.on{background:var(--card);color:var(--ink);box-shadow:none}
@@ -2091,6 +2094,9 @@ html.sx-on body.sx-ads #paneDaypart tr.dsc-avg th{white-space:normal;line-height
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name{padding-left:0 !important;box-shadow:none !important}
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name::after{content:none !important}
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name.camps-ticked{padding-left:34px !important}
+  html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-kid{margin-left:14px}
+  html.sx-on body.sx-ads #campsTable>tbody>tr.cpar-run{margin-left:28px;border-color:var(--brand)}
+  html.sx-on body.sx-ads .camps-tabs button.camps-tab{padding:10px 12px}
   html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name .camps-tick{left:-6px;top:-6px;bottom:auto;width:36px;height:36px}
   html.sx-on body.sx-ads .sta-selbar.camps-selbar{width:auto}
   html.sx-on body.sx-ads .main>[id^="pane"] table.sx-cards>tbody>tr>td:first-child{grid-column:1/-1;font-weight:600}
