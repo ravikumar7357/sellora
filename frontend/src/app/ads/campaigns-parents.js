@@ -49,6 +49,7 @@ function cparWinDraw(el) {
   }).join('');
   const D = cparDays();
   adsKit(() => adsWhen('campsWhen', D.from, D.to, cparWin() === '30' ? {} : { note: adsFinalTxt(D.from, D.to) }));
+  if (!D.from && $('campsWhen')) $('campsWhen').textContent = 'To yesterday';
 }
 function cparPick(k) {
   CPAR.win = k;
