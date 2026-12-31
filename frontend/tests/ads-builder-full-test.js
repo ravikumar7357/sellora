@@ -71,6 +71,17 @@ if (require.main === module) (async () => {
   one('no product to advertise', '(c, g) => { g.skus = []; }', 'skus', /has no product to advertise/);
   one('nothing to target', '(c, g) => { g.words = []; }', 'target', /no keyword and no product to target/);
   one('keywords and products in one ad group', '(c, g) => { g.pages = [{ a: "B0RIVAL002", bid: 1 }]; }', 'target', /mixes keywords and products/);
+  // categories: a number, one refinement of the price, the stars
+  const cat = x => Object.assign({ id: '1063302', t: 'Cloth Napkins', path: '', pr: '', p: 0, r: 0, bid: 0.5 }, x), cats = (...l) => `(c, g) => { g.words = []; g.cats = ${JSON.stringify(l.map(cat))}; }`;
+  same('categories, plain and narrowed: their rows', C.json(`(L => { (${cats({}, { pr: '<', p: 20 }, { pr: '>', p: 9.5, r: 3, bid: 0.7 })})(L.camps[0], L.camps[0].groups[0]); return [lnfFaults(L), lnfRows(L).rows.filter(r => /^category/.test(r['Product Targeting Expression'] || '')).map(r => [r.Entity, r.State, r.Bid, r['Product Targeting Expression']]), lnfKinds(L).includes('product')]; })(${HAND})`),
+    [[], [['Product Targeting', 'enabled', 0.5, 'category="1063302"'], ['Product Targeting', 'enabled', 0.5, 'category="1063302" price<20'], ['Product Targeting', 'enabled', 0.7, 'category="1063302" price>9.5 rating>3']], true]);
+  one('a category without its number', cats({ id: '' }), 'cats', /"Cloth Napkins" has no number/);
+  one('a price that is not filled in', cats({ pr: '<' }), 'cats', /Cloth Napkins needs the price its products are under/);
+  one('the same category twice, narrowed alike', cats({ pr: '<', p: 20 }, { pr: '<', p: 20.001 }), 'cats', /Cloth Napkins, under \$20.00 is in "Core" twice/);
+  one('a category without a bid', cats({ bid: 0 }), 'cats', /needs a bid of at least/);
+  one('a refinement the file does not know', cats({ r: 7 }), 'cats', /narrowed in a way/);
+  one('keywords and a category in one ad group', `(c, g) => { g.cats = ${JSON.stringify([cat({})])}; }`, 'target', /mixes keywords and products/);
+  ok('…in the review list: its name and what narrows it, found by its name', C.json(`(L => { (${cats({ pr: '>', p: 9.5, r: 1 })})(L.camps[0], L.camps[0].groups[0]); return [lnfListHtml(L), lnfFind(L)]; })(${HAND})`).every((x, i) => (i ? x.includes('Cloth Napkins') : /Cloth Napkins, over \$9\.50, over 1 star \(category\) \$0\.50/.test(x))));
   one('a default bid under $0.02', '(c, g) => { g.bid = 0.01; }', 'bid', /at least \$0.02/);
   one('the same keyword and match type twice', '(c, g) => { g.words.push({ t: "Cloth  napkins", mt: "exact", bid: 1 }); }', 'words', /"cloth napkins" is in "Core" twice as exact/);
   one('a keyword of 11 words', '(c, g) => { g.words[1].t = "a b c d e f g h i j k"; }', 'words', /too long: a keyword takes 10 words/);

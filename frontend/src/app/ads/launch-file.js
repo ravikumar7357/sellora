@@ -30,8 +30,9 @@
  *     bud, auto: true | false, strat: a key of STA_STRATEGY_BULK, plc: { top, rest, page } (percent on top of the bid, 0 to 900), neg: [{ t, mt }] and negA: [ASIN]: blocked in the
  *     whole campaign, words: [], skus: [] (always empty: a page of before v 2 that is still open reads these two and refuses the launch, as it should),
  *     groups: [{ n, bid (its default), skus, asins, words: [{ t, mt: 'exact' | 'phrase' | 'broad', bid }], pages: [{ a, x: true (expanded), bid }],
+ *       cats: [{ id (Amazon's number of a category), t (its name), pr: '' | '<' | '>' (only products under, over the price p, in dollars), p, r: 0 or over how many stars (1 to 4), bid }],
  *       auto: [{ k: a key of LNF_AUTO, on, bid }], neg: [{ t, mt }], negA: [ASIN] }] }] }
- *   An ad group has keywords or products, never both; in an automatic campaign neither. Both forms are read as one (lnfForm), so there is one writer of rows.
+ *   An ad group has keywords or products (and categories of them), never both; in an automatic campaign neither. Both forms are read as one (lnfForm), so there is one writer of rows.
  *   What Amazon would refuse: lnfFaults, each with its place. What a row of these kinds must hold is from guides to the bulk sheets, NOT PROVEN YET with a real upload:
  *   that is what the test file of every kind is for (lnfTestAll; Launched has its button).
  * Pure: nothing here reads the page (an undo asks search-terms.js for each campaign's row: staCampRow). Main functions: lnfText, lnfName, lnfFaults, lnfRows, lnfTestAll, lnfUndoRows,
@@ -53,9 +54,12 @@ const LNF_PLC = [['top', 'Placement Top', 'Top of search'], ['rest', 'Placement 
 const LNF_AUTO = [['close', 'close-match', 'Close match'], ['loose', 'loose-match', 'Loose match'], ['subs', 'substitutes', 'Substitutes'], ['comp', 'complements', 'Complements']];
 const LNF_STRAT = { LEGACY_FOR_SALES: 'Dynamic bids - down only', AUTO_FOR_SALES: 'Dynamic bids - up and down', MANUAL: 'Fixed bids' };
 const LNF_MATCH = { broad: 'Broad', phrase: 'Phrase', exact: 'Exact' };
+// A category to target, as the bulk file wants it (category="474763" price<50 rating>3: from a guide to the bulk sheets), and in words.
+const lnfCat = x => `category="${x.id}"${x.pr ? ` price${x.pr}${staR2(x.p)}` : ''}${x.r ? ` rating>${x.r}` : ''}`;
+const lnfCatTxt = x => [x.t || `category ${x.id}`, x.pr ? `${x.pr === '<' ? 'under' : 'over'} ${staMoney(x.p)}` : '', x.r ? `over ${x.r} star${x.r === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
 const lnfHand = L => !!L && L.v >= 2;
 // The kinds of campaign of the four goals a launch holds a row of: what a test file tells about them.
-const lnfKinds = L => (!lnfHand(L) ? ((L && L.camps) || []).map(lnfType) : L.camps.flatMap(c => (c.auto ? ['auto'] : (c.groups || []).flatMap(g => (g.words || []).map(w => w.mt).concat((g.pages || []).length ? ['product'] : [])))));
+const lnfKinds = L => (!lnfHand(L) ? ((L && L.camps) || []).map(lnfType) : L.camps.flatMap(c => (c.auto ? ['auto'] : (c.groups || []).flatMap(g => (g.words || []).map(w => w.mt).concat((g.pages || []).length || (g.cats || []).length ? ['product'] : [])))));
 /** One campaign in the form that all is read from, whichever launch it is of: a campaign with its ad groups. (The four goals: one ad group, called as its type.) */
 function lnfForm(c, L) {
   if (Array.isArray(c.groups)) return c;
@@ -121,7 +125,7 @@ function lnfWrong(L) {
   return '';
 }
 /** A launch set by hand: everything Amazon would refuse, each with its place: [{ c (which campaign), g (which ad group; null: the campaign itself), f (the field: 'n', 'bud', 'end',
- *  'pf', 'strat', 'plc', 'groups', 'bid', 'skus', 'target', 'words', 'pages', 'auto', 'neg', 'negA'), i (which line of that field), t (what is wrong, in words), todo: true when
+ *  'pf', 'strat', 'plc', 'groups', 'bid', 'skus', 'target', 'words', 'pages', 'cats', 'auto', 'neg', 'negA'), i (which line of that field), t (what is wrong, in words), todo: true when
  *  nothing is wrong yet, only not filled in, dup: true when the name is in use }].
  *  taken: the names in use at Amazon, lower case (none: not looked at). */
 function lnfFaults(L, taken) {
@@ -142,7 +146,7 @@ function lnfFaults(L, taken) {
     const G = c.groups || [], used = new Set();
     if (!G.length) no(null, 'groups', `${me} has no ad group.`);
     G.forEach((g, gi) => {
-      const gn = lnfTyped(g.n), it = gn ? `Ad group "${gn}"` : 'The ad group', at = (f, t, i, todo) => no(gi, f, t, i, todo), ws = g.words || [], ps = g.pages || [], as = (g.auto || []).filter(a => a.on);
+      const gn = lnfTyped(g.n), it = gn ? `Ad group "${gn}"` : 'The ad group', at = (f, t, i, todo) => no(gi, f, t, i, todo), ws = g.words || [], ps = g.pages || [], cs = g.cats || [], tg = ps.length + cs.length, as = (g.auto || []).filter(a => a.on);
       if (!gn) at('n', 'The ad group has no name.', null, true);
       else if (gn.length > LNF.GROUP_MAX) at('n', `${it} has a name over ${LNF.GROUP_MAX} characters.`);
       else if (used.has(gn.toLowerCase())) at('n', `Two ad groups of ${me} are called "${gn}".`);
@@ -150,11 +154,11 @@ function lnfFaults(L, taken) {
       if (!(g.bid >= STA.MIN_BID)) at('bid', `${it} needs a default bid of at least $${STA.MIN_BID}.`);
       if (!(g.skus || []).length) at('skus', `${it} has no product to advertise.`, null, true);
       if (c.auto) {
-        if (ws.length || ps.length) at('target', `${it} is in an automatic campaign, which takes no keyword and no product target.`);
+        if (ws.length || tg) at('target', `${it} is in an automatic campaign, which takes no keyword and no product target.`);
         if ((g.auto || []).length && !as.length) at('auto', `${it} has all four automatic groups switched off.`);
         as.forEach(a => { const A = LNF_AUTO.find(y => y[0] === a.k); if (!A) at('auto', `${it} has an automatic group Amazon does not know.`, a.k); else if (!(a.bid >= STA.MIN_BID)) at('auto', `${A[2]} needs a bid of at least $${STA.MIN_BID}.`, a.k); });
-      } else if (ws.length && ps.length) at('target', `${it} mixes keywords and products. Amazon takes one of them in an ad group.`);
-      else if (!ws.length && !ps.length) at('target', `${it} has no keyword and no product to target.`, null, true);
+      } else if (ws.length && tg) at('target', `${it} mixes keywords and products. Amazon takes one of them in an ad group.`);
+      else if (!ws.length && !tg) at('target', `${it} has no keyword and no product to target.`, null, true);
       const seen = new Set(), twice = k => { const had = seen.has(k); seen.add(k); return had; };
       ws.forEach((w, i) => {
         const t = lnfText(w.t).toLowerCase(), long = t.split(' ').length > STA.KW.words || t.length > STA.KW.chars;
@@ -169,6 +173,14 @@ function lnfFaults(L, taken) {
         if (!staIsAsin(a)) at('pages', `"${p.a}" is not an ASIN.`, i);
         else if (twice(a + (p.x ? '|x' : ''))) at('pages', `${a} is in ${gn ? `"${gn}"` : 'the ad group'} twice.`, i);
         else if (!(p.bid >= STA.MIN_BID)) at('pages', `${a} needs a bid of at least $${STA.MIN_BID}.`, i);
+      });
+      cs.forEach((x, i) => {
+        const t = lnfCatTxt(Object.assign({}, x, x.p > 0 ? {} : { pr: '' }));
+        if (!/^\d+$/.test(String(x.id || ''))) at('cats', `The category "${x.t || ''}" has no number.`, i);
+        else if (!['', '<', '>'].includes(x.pr || '') || ![0, 1, 2, 3, 4].includes(x.r || 0)) at('cats', `${t} is narrowed in a way the file does not know.`, i);
+        else if (x.pr && !(x.p > 0)) at('cats', `${t} needs the price its products are ${x.pr === '<' ? 'under' : 'over'}.`, i, true);
+        else if (twice(lnfCat(x))) at('cats', `${t} is in ${gn ? `"${gn}"` : 'the ad group'} twice.`, i);
+        else if (!(x.bid >= STA.MIN_BID)) at('cats', `${t} needs a bid of at least $${STA.MIN_BID}.`, i);
       });
       lnfFaultsNeg(g, at);
     });
@@ -198,6 +210,7 @@ const LNF_ROWS = {
   ad: sku => ({ 'Entity': 'Product Ad', 'State': 'enabled', 'SKU': sku }),
   word: w => ({ 'Entity': 'Keyword', 'State': 'enabled', 'Bid': staR2(w.bid), 'Keyword Text': lnfText(w.t).toLowerCase(), 'Match Type': w.mt }),
   page: p => ({ 'Entity': 'Product Targeting', 'State': 'enabled', 'Bid': staR2(p.bid), 'Product Targeting Expression': `${p.x ? 'asin-expanded' : 'asin'}="${String(p.a).toUpperCase()}"` }),
+  cat: x => ({ 'Entity': 'Product Targeting', 'State': 'enabled', 'Bid': staR2(x.bid), 'Product Targeting Expression': lnfCat(x) }),
   auto: (a, g) => ({ 'Entity': 'Product Targeting', 'State': a.on ? 'enabled' : 'paused', 'Bid': staR2(a.bid >= STA.MIN_BID ? a.bid : g.bid), 'Product Targeting Expression': LNF_AUTO.find(y => y[0] === a.k)[1] }),
   neg: (x, inAg) => ({ 'Entity': inAg ? 'Negative Keyword' : 'Campaign Negative Keyword', 'State': 'enabled', 'Keyword Text': lnfText(x.t).toLowerCase(), 'Match Type': x.mt }),   // (of the whole campaign: no ad group)
   negA: (a, inAg) => ({ 'Entity': inAg ? 'Negative Product Targeting' : 'Campaign Negative Product Targeting', 'State': 'enabled', 'Product Targeting Expression': `asin="${String(a).toUpperCase()}"` }),
@@ -222,6 +235,7 @@ function lnfRows(L) {
       g.skus.forEach(sku => put(LNF_ROWS.ad(sku), ag));
       (g.words || []).forEach(w => put(LNF_ROWS.word(w), ag));
       (g.pages || []).forEach(p => put(LNF_ROWS.page(p), ag));
+      (g.cats || []).forEach(x => put(LNF_ROWS.cat(x), ag));
       if (c.auto) lnfAutoOwn(g).forEach(a => put(LNF_ROWS.auto(a, g), ag));
       (g.neg || []).forEach(x => put(LNF_ROWS.neg(x, true), ag));
       (g.negA || []).forEach(a => put(LNF_ROWS.negA(a, true), ag));
@@ -314,14 +328,14 @@ const lnfCampTxt = c => [(c.words || []).map(w => `${staEsc(w.t)} ${staMoney(w.b
 // … of one set by hand: its settings in one line, then a line an ad group, in Amazon's names.
 function lnfHandTxt(c) {
   const day = d => staShortDay(d), plc = LNF_PLC.filter(([k]) => (c.plc || {})[k] > 0).map(([k, , t]) => `${t} +${c.plc[k]}%`);
-  const one = g => [`<b>${staEsc(g.n)}</b>`, `default bid ${staMoney(g.bid)}`, lnfN((g.skus || []).length, 'product') + ' advertised', (g.words || []).map(w => `${staEsc(w.t)} (${w.mt}) ${staMoney(w.bid)}`), (g.pages || []).map(p => `${staEsc(p.a)}${p.x ? ' and products like it' : ''} ${staMoney(p.bid)}`),
+  const one = g => [`<b>${staEsc(g.n)}</b>`, `default bid ${staMoney(g.bid)}`, lnfN((g.skus || []).length, 'product') + ' advertised', (g.words || []).map(w => `${staEsc(w.t)} (${w.mt}) ${staMoney(w.bid)}`), (g.pages || []).map(p => `${staEsc(p.a)}${p.x ? ' and products like it' : ''} ${staMoney(p.bid)}`), (g.cats || []).map(x => `${staEsc(lnfCatTxt(x))} (category) ${staMoney(x.bid)}`),
     c.auto ? lnfAutoOwn(g).map(a => `${LNF_AUTO.find(y => y[0] === a.k)[2]} ${a.on ? staMoney(a.bid) : 'off'}`) : [], lnfNegTxt(g)].flat().filter(Boolean).join(' · ');
   return [c.auto ? 'Automatic targeting' : 'Manual targeting', c.state === 'enabled' ? 'enabled' : 'paused', c.end ? `ends ${day(c.end)}` : '', c.pf ? 'in a portfolio' : '', LNF_STRAT[c.strat] || '', plc.join(', '), lnfNegTxt(c, ' in the whole campaign')].filter(Boolean).join(' · ')
     + (c.groups || []).map(g => '<br>' + one(g)).join('');
 }
 const lnfListHtml = L => `<ul class="pk-hist">${((L && L.camps) || []).map(c => `<li><b>${staEsc(c.n)}</b> · ${staMoney(c.bud)} a day<small>${lnfHand(L) ? lnfHandTxt(c) : lnfCampTxt(c)}</small></li>`).join('')}</ul>`;
 // What the review list's search looks through: names, SKUs, ASINs, words, pages.
-const lnfFind = L => lnfForms(L).flatMap(c => [c.n].concat(c.groups.flatMap(g => (g.id ? [] : [g.n]).concat(g.asins || [], g.skus || [], (g.words || []).map(w => w.t), (g.pages || []).map(p => p.a)))));
+const lnfFind = L => lnfForms(L).flatMap(c => [c.n].concat(c.groups.flatMap(g => (g.id ? [] : [g.n]).concat(g.asins || [], g.skus || [], (g.words || []).map(w => w.t), (g.pages || []).map(p => p.a), (g.cats || []).map(x => x.t || x.id)))));
 // One row of a new campaign in the bulk file's preview (a launch's, and Inventory Guard's "Create auto campaign"): its campaign, ad
 // group, what it adds, and its bid, budget or percentage.
 function lnfPreview(x, row) {

@@ -3,6 +3,7 @@
  *   FORM      full-calc.js: a build by hand, its launch, the bids, the most a click can cost, what is said about it, kept and read again
  *   PAGE      full.js: a copy of a campaign, several campaigns, Quick's build opened here, products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
  *   AMAZON    its suggested bids: asked on a press, beside the bids, used and put back
+ *   CATEGORIES asked for on a press, added, narrowed by price and stars, in the file
  *   LAUNCHED  launched-calc.js, launched.js: what Amazon took of a file, a file with the rows that are missing
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-builder-full-page-test.js */
@@ -392,6 +393,10 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   const q0 = took(0, `(R, o) => { o.ads = []; }`, false);
   ok('without Amazon\'s list of Ad IDs an ad that never showed is "not known", not missing', q0.miss.length === 0 && q0.ask === 2 && q0.n.find(x => x[0] === 'Product ads')[2] === null, q0);
   ok('a campaign that is not there has nothing to compare', TK.json(`lndTook({ launch: ${LT} }, 0, { cid: '', R: {}, ads: { whole: true, l: [] } })`) === null);
+  // a category: the file has its number, Amazon's record its name
+  const tcat = (tg, ch) => TK.json(`((L) => { const g = L.camps[0].groups[1]; g.cats = [{ id: '1063302', t: 'Cloth Napkins', pr: '<', p: 20, r: 3, bid: 0.5 }]; const { R, ads } = ${RECOF}(L); R.tg.push(...${JSON.stringify(tg)}.map((e, i) => ['c' + i, 'n0g1', 'n0', e, 0.5, 'ENABLED', 0])); const T = lndTook({ launch: L, bulkRows: lnfRows(L).rows }, 0, { cid: 'n0', R, ads: { whole: true, l: ads } }); return [T.miss.map(m => [m.t, m.row['Product Targeting Expression'], m.row['Ad Group ID']]), T.ask, T.cat]; })(${LT})`);
+  same('a category is found by its name at Amazon, narrowed alike, or by its number', [tcat(['category="cloth napkins" price<20.0 rating>3']), tcat(['category="1063302" price<20 rating>3'])], [[[], 0, 0], [[], 0, 0]]);
+  same('…under another name it is not known; with no category there it is missing', [tcat(['category="Table Napkins"']), tcat([])], [[[], 1, 1], [[['Cloth Napkins, under $20.00, over 3 stars (category)', 'category="1063302" price<20 rating>3', 'n0g1']], 0, 0]]);
   // … on the page
   TK.run(`CB.brand = 'SP'; CB.tab = 'launched'; ((L) => { const { R } = ${RECOF}(L), E = ST.ent.d.SP; Object.assign(E.cp, R.cp); Object.assign(E.ag, R.ag); E.kw.push(...R.kw.filter(k => k[4] !== 'BROAD')); E.tg.push(...R.tg); E.neg.push(...R.neg); delete STA_ENTX.SP; ST.ent.at = String(Math.random());
     const it = lnfItem('SP', L, 'test', { c: 0, sp: 0, o: 0, s: 0, win: '30d' }); Object.assign(it, { status: 'done', trail: [], exportedAt: Date.now() - 864e5, doneAt: Date.now() }, staBulkKeep(lnfRows(L))); it.id = 'took1'; ST_RL.items.push(it); ST_RL.stamp = (ST_RL.stamp || 0) + 1; })(${LT}); renderBuilder();`);
@@ -447,6 +452,38 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   same('the four automatic groups too', [Z.json('ASKS[ASKS.length - 1][1].list'), /Amazon suggests \$0\.40 for 4 groups\./.test(zb())], [[{ k: 'close', t: '' }, { k: 'loose', t: '' }, { k: 'subs', t: '' }, { k: 'comp', t: '' }], true]);
   await zt('fuamz', 'use');
   same('…used', Z.json('fuG(CB.f).auto.map(a => a.bid)'), [0.4, 0.4, 0.4, 0.4]);
+  // categories to target
+  const CT = await open(), kh = () => CT.els.cbBody.innerHTML, kb = () => strip(kh()), kt = (d, v) => press(CT, `[data-${d}]`, { [d]: v === undefined ? '1' : v });
+  CT.run(`CB.brand = 'SP'; CB.tab = 'build'; CB.way = 'full'; CB.f = ${F0}; fuG(CB.f).pt = true; renderBuilder();`);
+  ok('without new Sellora\'s backend: products only', !/data-fuct/.test(kh()) && /id="fuPg"/.test(kh()));
+  CT.run(`var ASKS = [], CATS = () => [{ id: '1063302', t: 'Cloth Napkins', path: 'Home & Kitchen > Table Linens > Cloth Napkins', n: 20000 }, { id: '1063298', t: 'Table Linens', path: 'Home & Kitchen > Table Linens', n: 0 }]; var dpPost = async (route, q) => { ASKS.push([route, JSON.parse(JSON.stringify(q))]); return { ok: true, cats: CATS() }; }; var onNewBackend = () => true; renderBuilder();`);
+  await kt('fuct', '1');
+  ok('Categories: nothing is asked by itself', /data-fucask/.test(kh()) && !/id="fuPg"/.test(kh()) && CT.json('ASKS.length') === 0);
+  await kt('fucask'); await settle(20);
+  CT.run('renderBuilder()');
+  ok('asked: Amazon\'s suggestions, with what stands above each', JSON.stringify(CT.json('ASKS')) === JSON.stringify([['ads:cats', { brand: 'SP', asins: ['B0NAPKIN01', 'B0NAPKIN03'] }]]) && /Amazon suggests 2 categories for these products/.test(kb()) && /Table Linens &gt; Cloth Napkins · 20,000 products/.test(kh()), [CT.json('ASKS'), kb().slice(0, 1500)]);
+  await kt('fucadd', '1063302');
+  await kt('fucadd', '1063302');
+  same('added once, at what such targets cost or the default bid', CT.json('fuG(CB.f).cats'), [{ id: '1063302', t: 'Cloth Napkins', path: 'Home & Kitchen > Table Linens > Cloth Napkins', pr: '', p: 0, r: 0, bid: CT.json(`fuBuild().cost.product || 0`) }]);
+  const chg = (f, v) => { CT.run(`fuChange({ dataset: { fu: '${f}' }, value: '${v}' }); renderBuilder();`); };
+  chg('cpr-0', '<');
+  ok('a price is asked for once "Under" is picked: a thing to fill in', CT.json(`fuBuild().points.some(p => p.tone === 'todo' && /needs the price/.test(p.t))`) && /data-fu="cp-0"/.test(kh()));
+  chg('cp-0', '20'); chg('crt-0', '3');
+  same('…filled in: the row of the file', CT.json(`lnfRows(fuBuild().L).rows.filter(r => r.Entity === 'Product Targeting').map(r => r['Product Targeting Expression'])`), ['category="1063302" price<20 rating>3']);
+  await kt('fucadd', '1063302');
+  same('the same category once more, for another price', CT.json('fuG(CB.f).cats.map(x => [x.id, x.pr])'), [['1063302', '<'], ['1063302', '']]);
+  await kt('fusq', 'ct|0');
+  ok('its bid opens like any other', /Cloth Napkins<\/b><small>Category, in/.test(kh()));
+  await kt('fued', 'out');
+  same('…and takes it out', CT.json('fuG(CB.f).cats.map(x => x.pr)'), ['']);
+  ok('kept and read again with it, and copied from a launch', CT.json(`JSON.stringify(fuPack(fuUnpack(JSON.parse(JSON.stringify(fuPack(CB.f)))))) === JSON.stringify(fuPack(CB.f)) && fuCampsOf(fuBuild().L, { used: new Set() })[0].groups[0].cats.length === 1 && fuCampsOf(fuBuild().L, { used: new Set() })[0].groups[0].pt`));
+  CT.run(`fuG(CB.f).prods.pop(); CATS = () => { throw new Error('Amazon asked us to slow down. Try again in a minute.'); }; renderBuilder();`);
+  ok('other products: the old suggestions are gone', !/Amazon suggests 2/.test(kb()) && /data-fucask/.test(kh()));
+  await kt('fucask'); await settle(20);
+  CT.run('renderBuilder()');
+  ok('Amazon refuses: it says why, and can be asked again', /slow down/.test(kb()) && /Ask again/.test(kb()));
+  await kt('fuctx', '0');
+  same('taken out by its cross', CT.json('fuG(CB.f).cats'), []);
   // two launches with the same word: Quick holds one, Full does not
   ok('a launch set by hand neither holds nor is held by another', M.json(`[staRlFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), staRlFree({ kind: 'launch', launch: { v: 1, camps: [] } }), staRlFree({ kind: 'neg' })]`).join() === 'true,false,false');
 

@@ -16,7 +16,7 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
   const box = sel => ev(`(e => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; })(document.querySelector(${J(sel)}))`);
   const items = () => ev(`[...window.__FB.STORE].filter(([p, v]) => p.startsWith('adsActions/') && v.launch && v.launch.goal === 'full').map(([p, v]) => ({ status: v.status, n: v.launch.camps[0].n, bud: v.launch.camps[0].bud, why: v.why, rows: (v.bulkRows || []).map(r => r.Entity) }))`);
   // what lies over something else, or sticks out of its part: buttons, fields and words of the form
-  const clash = () => ev(`(() => { const out = [], all = [...document.querySelectorAll('#cbBody .fu-part :is(button,input,select,textarea), #cbBody .fu-check :is(button,li,dl > div)')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height && !e.closest('.fu-ed'); });
+  const clash = () => ev(`(() => { const out = [], all = [...document.querySelectorAll('#cbBody .fu-part :is(button,input,select,textarea), #cbBody .fu-check :is(button,li,dl > div)')].filter(e => { const b = e.getBoundingClientRect(); const s = e.closest('.fu-cats'), q = s && s.getBoundingClientRect(); return b.width && b.height && !e.closest('.fu-ed') && !(q && (b.bottom > q.bottom || b.top < q.top)); });
     const B = all.map(e => [e, e.getBoundingClientRect(), e.closest('.fu-part, .fu-check').getBoundingClientRect()]), nm = e => (e.getAttribute('aria-label') || e.dataset.fu || e.textContent || e.className).trim().slice(0, 40);
     B.forEach(([e, b, p], i) => { if (b.left < p.left - 1 || b.right > p.right + 1) out.push(nm(e) + ' sticks out');
       for (let j = i + 1; j < B.length; j++) { const [f, c] = B[j]; if (e.contains(f) || f.contains(e)) continue; if (Math.min(b.right, c.right) - Math.max(b.left, c.left) > 2 && Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top) > 2) out.push(nm(e) + ' on ' + nm(f)); } });
@@ -359,6 +359,68 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     await press('[data-lndmiss]');
     await until(`window.__files.length > 0`, 8000, 'the file').catch(() => {});
     ok('the file with the missing rows is downloaded', (await ev('window.__files')).length === 1 && /missing/.test((await ev('window.__files'))[0]), await ev('window.__files'));
+  });
+
+  await part('amazon', 'What Amazon would bid, and the categories it suggests', async () => {
+    await full();
+    // a stand-in for new Sellora's backend: nothing is asked anywhere
+    await Hm(`(() => { window.__asks = []; onNewBackend = r => /^ads:/.test(r); dpPost = async (route, q) => { window.__asks.push(route); await new Promise(r => setTimeout(r, 300));
+      if (route === 'ads:bids') return { ok: true, bids: q.list.filter(x => x.t !== 'napkins').map((x, i) => ({ k: x.k, t: x.t, lo: 0.52, mid: 0.71 + i / 50, hi: 1.12 })) };
+      return { ok: true, cats: ['Cloth Napkins', 'Table Linens', 'Kitchen & Table Linens', 'Placemats', 'Tablecloths', 'Table Runners', 'Paper Napkins', 'Napkin Rings', 'Dish Cloths & Towels'].map((t, i) => ({ id: String(1063302 + i), t, path: 'Home & Kitchen > Kitchen & Dining > ' + t, n: i ? 24000 - i * 900 : 0 })) }; };
+      const g = fuG(CB.f), p = ST.ag.SP.rows[0]; g.prods = [{ sku: p.sku, asin: p.a }]; fuAddKw(g, ['cloth napkins', 'linen napkins', 'napkins'], ['phrase', 'exact'], () => 0.6); CB.f.at = Date.now(); renderBuilder(); return 1; })()`);
+    ok('nothing is asked by itself', (await ev('window.__asks.length')) === 0 && /Your bids stay as they are/.test(await txt('.fu-ask')));
+    await press('[data-fuamz="ask"]');
+    await until(`!!document.querySelector('.fu-am')`, 4000, 'the bids');
+    ok('Amazon\'s figure stands under each bid', (await ev(`document.querySelectorAll('.fu-am').length`)) === 4 && /for 4 keywords\. It has no bid for 2/.test(await txt('.fu-ask')), await txt('.fu-ask'));
+    eq('the bids are as they were', (await kw()).map(k => k.b), [{ phrase: 0.6, exact: 0.6 }, { phrase: 0.6, exact: 0.6 }, { phrase: 0.6, exact: 0.6 }]);
+    ok('nothing sideways, nothing on top of another, everything can be read', await sideways() <= 1 && !(await clash()).length && !(await pale('#paneCbuild')).length, [await sideways(), await clash(), await pale('#paneCbuild')]);
+    await ev(`document.querySelector('.fu-ask').scrollIntoView({ block: 'center' })`);
+    await shot('full-amazon-1440');
+    await press('[data-fusq="1|exact"]');
+    ok('in the open bid: with its range', /Amazon suggests/.test(await txt('.fu-ed')) && /\$0\.52 to \$1\.12/.test(await txt('.fu-ed')), await txt('.fu-ed'));
+    await press('[data-fuamz1]');
+    await shot('full-amazon-bid-1440');
+    await press('.fu-ed [data-fued="ok"]');
+    eq('taken there: that bid alone', (await kw()).map(k => k.b.exact), [0.6, 0.77, 0.6]);
+    await press('[data-fuamz="use"]');
+    eq('Use them all', (await kw()).map(k => k.b), [{ phrase: 0.71, exact: 0.73 }, { phrase: 0.75, exact: 0.77 }, { phrase: 0.6, exact: 0.6 }]);
+    await press('[data-fuamz="back"]');
+    eq('…and back', (await kw()).map(k => k.b.exact), [0.6, 0.77, 0.6]);
+    // categories
+    await press('[data-fupt="1"]');
+    await press('[data-fuct="1"]');
+    await press('[data-fucask]');
+    await until(`!!document.querySelector('.fu-cats')`, 4000, 'the categories');
+    await press('[data-fucadd="1063302"]');
+    await press('[data-fucadd="1063303"]');
+    const pick = (s, v) => ev(`(e => { e.value = '${v}'; e.dispatchEvent(new Event('change', { bubbles: true })); })(document.querySelector('${s}'))`).then(() => sleep(300));
+    await pick('[data-fu="cpr-0"]', '<');
+    await into('[data-fu="cp-0"]', '20');
+    await tab();
+    await sleep(300);
+    await pick('[data-fu="crt-0"]', '3');
+    eq('two categories, one narrowed', (await F()).camps[0].groups[0].cats.map(x => [x.t, x.pr, x.p, x.r]), [['Cloth Napkins', '<', 20, 3], ['Table Linens', '', 0, 0]]);
+    ok('…in the rows of the file', await Hm(`lnfRows(fuBuild().L).rows.some(r => r['Product Targeting Expression'] === 'category="1063302" price<20 rating>3')`));
+    ok('nothing sideways, nothing on top of another, everything can be read', await sideways() <= 1 && !(await clash()).length && !(await pale('#paneCbuild')).length, [await sideways(), await clash(), await pale('#paneCbuild')]);
+    await ev(`document.querySelector('.fu-cats').scrollIntoView({ block: 'center' })`);
+    await shot('full-cats-1440');
+    await theme('dark');
+    await still();
+    eq('…in the dark too', await pale('#paneCbuild'), []);
+    await shot('full-cats-dark-1440');
+    await theme('light');
+    await size(390, 844, true);
+    await sleep(400);
+    if (!(await box('.fu-cats')).h) await press('[data-fupart="tgt"]');
+    ok('on a phone: nothing sideways, nothing on top of another', await sideways() <= 1 && !(await clash()).length, [await sideways(), await clash()]);
+    await ev(`document.querySelector('.fu-cats').scrollIntoView({ block: 'start' })`);
+    await shot('full-phone-cats');
+    await ev(`document.querySelector('.fu-ct').scrollIntoView({ block: 'center' })`);
+    await shot('full-phone-cats2');
+    await press('[data-fupt=""]');
+    await ev(`document.querySelector('.fu-ask').scrollIntoView({ block: 'center' })`);
+    await shot('full-phone-amazon');
+    await size(1440, 900);
   });
 
   await part('phone', 'On a phone', async () => {
