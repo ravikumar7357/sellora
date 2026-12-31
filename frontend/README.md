@@ -776,6 +776,10 @@ had one hidden view ("By target").
   new one of what is on in it (`fuCopy`): paused, with a number behind its name (`fuFree`); what stays behind (paused things, category targets) is named. "Copy" beside a launched campaign does the
   same from the launch (`fuAgainIn`), and "Open these in Full" takes over Quick's build and leaves Quick as it is (`fuQuickIn`). A form holds several campaigns now (`fuCampsHtml`), which go out in
   one file. Whatever would take the place of an unsaved form asks first (`fuOffer`, `fuAskHtml`).
+- **Part 6, what Amazon took** (`lndTook` in `launched-calc.js`, `lndTookHtml` in `launched.js`): once a campaign made here is in Amazon's record, Launched holds the rows of its file against it, by kind, names
+  those that are missing and makes a file with only them, for the campaign and ad group as they are at Amazon (`lndMissFile`; a step `missing-rows` in the launch's history). For 14 days
+  (`LND.TOOK`), as people change a campaign later on; a test file's always. Product ads are known to be missing only while `adIds` is read. A campaign that is not there while the others of
+  its file are was refused, and has a file of its own.
 - Tests: `tests/ads-builder-full-test.js` (the file), `ads-builder-full-page-test.js` (the form), `sellora-ads-builder-full-chrome-test.js` (in a real browser).
 
 **The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by
