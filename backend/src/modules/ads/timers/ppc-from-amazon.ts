@@ -12,12 +12,13 @@
  * The same way (23 Dec 2026): budgets, each campaign's daily budget and spend every night (budgets.ts), BUDGETS_CACHES; and (24 Dec 2026)
  * today, Today's list and the Campaign builder's ready words (today.ts; no Amazon call), NIGHT_LIST_CACHES; and (25 Dec 2026) weeksave, last
  * night's figures saved into the weekly store (week-save.ts; no Amazon call), WEEK_SAVE_CACHES; and (26 Dec 2026) changes, Amazon's own record of
- * ad changes for PPC History (changes.ts), CHANGES_CACHES; and (26 Dec 2026) adids, Amazon's Ad ID of every product ad (ad-ids.ts), AD_IDS_CACHES.
+ * ad changes for PPC History (changes.ts), CHANGES_CACHES; and (26 Dec 2026) adids, Amazon's Ad ID of every product ad (ad-ids.ts), AD_IDS_CACHES;
+ * and (30 Dec 2026) adproducts, which product an ad was for in the last 7, 14 and 60 days (ad-products.ts), AD_PRODUCTS_CACHES.
  * Every other PPC cache stays mirrored: the nightly's (ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement),
  * v2's (v2_adsAsin, v2_adsAsinDay) and the live job's (adsDay …). Those timers also write sales caches, so they wait for
  * their split ("Sales from Amazon"), and their ads parts move at switch time. */
 import { LISTING_FROM_AMAZON } from '../../listing/timers/from-amazon.ts';
-import { AD_IDS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, DEC_TIMER, ENT_TIMER, MATCH_TIMER, PERIODS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, WINDOWS_TIMER, type AdsTimer } from './jobs.ts';
+import { AD_IDS_TIMER, AD_PRODUCTS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, DEC_TIMER, ENT_TIMER, MATCH_TIMER, PERIODS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, WINDOWS_TIMER, type AdsTimer } from './jobs.ts';
 import { MATCH_BIZ_PART } from './match.ts';
 
 export interface PpcStep {
@@ -50,6 +51,8 @@ export const BUDGETS_CACHES: readonly string[] = BUDGETS_TIMER.writes;
 export const CHANGES_CACHES: readonly string[] = CHANGES_TIMER.writes;
 /** Amazon's Ad IDs: added to the end of the line in the same way, it starts the adids timer. */
 export const AD_IDS_CACHES: readonly string[] = AD_IDS_TIMER.writes;
+/** The advertised products of 7, 14 and 60 days: added to the end of the line in the same way, the three together, they start the adproducts timer. */
+export const AD_PRODUCTS_CACHES: readonly string[] = AD_PRODUCTS_TIMER.writes;
 /** The lists made every night: added to the end of the line in the same way, the two together, they start the today timer. */
 export const NIGHT_LIST_CACHES: readonly string[] = TODAY_TIMER.writes;
 /** The weekly store saved before anybody is there: added to the end of the line in the same way, it starts the weeksave timer. */

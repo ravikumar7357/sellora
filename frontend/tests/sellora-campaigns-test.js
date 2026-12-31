@@ -7,7 +7,8 @@
  * row under a target (never spread over the terms) and the brand line (listed terms, small terms not listed, report difference);
  * portfolios from adPortfolios (side_adPortfolios when that is all there is; without them, the campaign level, said in one
  * line); the address (a link opens the same level, a wrong key is dropped with the ones under it, Back = the address); the next
- * step read from Search Term Analysis's model, with a real link to it; no edit control anywhere; empty, loading and a failed
+ * step read from Search Term Analysis's model, with a real link to it; an edit control at the campaign level only (the edits
+ * themselves: tests/sellora-campaigns-edit-test.js); empty, loading and a failed
  * read; the Excel spec; the shared load is not repeated. */
 // The words below have no year in them, and Sellora leaves the year out only in that year itself: today is 17 December 2026 here.
 globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-17T14:00:00Z') - Date.now());
@@ -88,19 +89,21 @@ function page(o = {}) {
     if (q.cache && caches[q.cache]) return { ok: true, data: caches[q.cache] };
     throw new Error('nothing cached for "' + q.cache + '" yet');
   };
-  const S = setup({ ngram: true, ngText: L('ngram.js') + '\n' + L('campaigns-calc.js') + '\n' + L('campaigns.js'), names: RETURN,
+  const S = setup({ ngram: true, ngText: L('ngram.js') + '\n' + L('campaigns-calc.js') + '\n' + L('camp-kinds.js') + '\n' + L('campaigns-edit.js') + '\n' + L('campaigns-panel.js') + '\n' + L('campaigns-parents.js') + '\n' + L('campaigns.js') + (o.more ? '\n' + o.more : ''), names: RETURN.concat(o.names || []),
     ctx: { location: loc, history: { state: null, replaceState: (s, t, u) => { hist.push(u); loc.hash = u.slice(u.indexOf('#')); } }, TAB_NOW: 'camp', baCall,
-      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' } } });
+      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' }, ...(o.ctx || {}) } });
   if (!o.empty) account(S.C);
   S.$('paneCamp').classList.remove('hide');
   return Object.assign(S, { loc, hist, reads });
 }
 const tbl = S => S.$('campsTable').innerHTML;
-const rowNames = S => [...tbl(S).matchAll(/<tr class="camps-row[^"]*"[^>]*>(.*?)<\/tr>/g)].map(m => strip((/<div class="camps-nm">(.*?)<\/div>/.exec(m[1]) || ['', ''])[1]));
+const rowNames = S => [...tbl(S).matchAll(/<tr class="camps-row[^"]*"[^>]*>(.*?)<\/tr>/g)].map(m => strip((/<div class="camps-nm">(.*?)<\/div>/.exec(m[1]) || ['', ''])[1].replace(/ · <button[^>]*data-campsedit.*?<\/button>/, '')));
 const footTxt = S => strip((/<tfoot>(.*?)<\/tfoot>/.exec(tbl(S)) || ['', ''])[1]);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-(async () => {
+// Run as a test; required, it only hands over the stub page and its made-up account (tests/sellora-campaigns-edit-test.js).
+module.exports = { page, PF, NAMES, SP30, CPC30, strip, tbl, rowNames, footTxt };
+if (require.main === module) (async () => {
   console.log('== the maths (campaigns-calc.js on its own) ==');
   {
     const M = new Function(L('campaigns-calc.js') + '\nreturn { campsIndex, campsLevel, campsSplit, campsRound, campsRates, CAMPS_REST };')();
@@ -176,13 +179,13 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     eq('a portfolio row links one level down (#camp?pf=…)', h1, '#camp?pf=SP%3Ap1');
     go(h1);
     eq('Runners: its two campaigns', rowNames(S), ['SP - Runner - Broad Ridhi', 'SP - Runner - Phrase Ridhi']);
-    ok('…with Amazon\'s record as plain text: state, daily budget, bidding, placement %', /Enabled \$25\.00 Down only 20% 10% 5% manual/.test(strip(tbl(S))) && /Paused \$10\.00 Fixed/.test(strip(tbl(S))), strip(tbl(S)));
+    ok('…with Amazon\'s record: the state as a switch (30 Dec 2026), then daily budget, bidding, placement % as plain text', /On \$25\.00 Down only 20% 10% 5% manual/.test(strip(tbl(S))) && /Paused \$10\.00 Fixed/.test(strip(tbl(S))), strip(tbl(S)));
     ok('…and its total is the portfolio\'s', footTxt(S).startsWith('Total = this portfolio $217 $610'), footTxt(S));
     go(href('SP - Runner - Broad'));
     eq('a campaign: its ad groups; the breadcrumb All portfolios › Runners › the campaign', [rowNames(S), strip(S.$('campsCrumbs').innerHTML)],
       [['Runner broad'], 'All portfolios › Portfolio Runners › Campaign SP - Runner - Broad']);
     go(href('Runner broad'));
-    ok('an ad group: its keywords and targets, with the bid and state from adEntities', rowNames(S).join() === 'table runner' && /broad Enabled \$0\.90 2/.test(strip(tbl(S))), strip(tbl(S)));
+    ok('an ad group: its keywords and targets, with the bid and state from adEntities', rowNames(S).join() === 'table runner' && /broad On \$0\.90 2/.test(strip(tbl(S))), strip(tbl(S)));
     const h4 = href('table runner');
     eq('the address of a target holds the whole path', h4, '#camp?pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1&tg=table+runner%7Cbroad');
     go(h4);
@@ -239,19 +242,28 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       ok('…a report the backend has not written: 30 days are shown, and the button says "coming soon"', /data-campswin="30"[^>]*aria-pressed="true"/.test(S6.$('campsWin').innerHTML) && /data-campswin="14"[^>]*disabled[^>]*>14 days<small>coming soon</.test(S6.$('campsWin').innerHTML), S6.$('campsWin').innerHTML);
     }
 
-    console.log('== nothing to edit ==');
-    const all = [];
-    for (const h of ['#camp', h1, '#camp?pf=SP%3Ap1&cp=SP%3Ac1', '#camp?pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1', h4]) { go(h); all.push(tbl(S) + S.$('campsSum').innerHTML + S.$('campsFoot').innerHTML + S.$('campsMsg').innerHTML); }
-    const html = all.join('\n');
-    ok('no input, select or text box in any level\'s table', !/<(input|select|textarea)\b/i.test(html));
-    ok('no Apply, review list, bulk file or action hook anywhere', !/Apply|review list|bulk|data-pkact|data-act=|data-qx|Send to review/i.test(html), (html.match(/Apply|review list|bulk|data-pkact|data-act=|data-qx/i) || [''])[0]);
+    console.log('== what can be changed, and where (30 Dec 2026): campaigns, ad groups and targets; portfolios and search terms are read only ==');
+    const lv = {};
+    for (const [k, h] of [['pf', '#camp'], ['cp', h1], ['ag', '#camp?pf=SP%3Ap1&cp=SP%3Ac1'], ['tg', '#camp?pf=SP%3Ap1&cp=SP%3Ac1&ag=SP%3Aa1'], ['st', h4]]) { go(h); lv[k] = tbl(S) + S.$('campsSum').innerHTML + S.$('campsFoot').innerHTML + S.$('campsMsg').innerHTML + S.$('campsChips').innerHTML; }
+    const html = Object.values(lv).join('\n'), rest = ['pf', 'st'].map(k => lv[k]).join('\n');
+    ok('no input, select or text box at the portfolio, ad group, target and search term levels', !/<(input|select|textarea)\b/i.test(rest + lv.ag + lv.tg));
+    ok('…and no Apply, review list, bulk file or action hook there', !/Apply|review list|bulk|data-pkact|data-act=|data-qx|Send to review|data-campssw|data-campstick|data-campsval|data-campsedit/i.test(rest), (rest.match(/Apply|review list|bulk|data-pkact|data-act=|data-qx|data-campssw|data-campstick|data-campsval|data-campsedit/i) || [''])[0]);
+    ok('…their only buttons sort the columns or turn the page of rows', [...rest.matchAll(/<button[^>]*>/g)].every(b => /data-campssort|data-pkpg/.test(b[0])));
+    ok('…and each of them says so: "Read only at this level"', ['pf', 'st'].every(k => /Read only at this level/.test(strip(lv[k]))) && !/Read only/.test(strip(lv.cp + lv.ag + lv.tg)));
+    ok('an ad group: its switch and its default bid; a target: its switch and its bid', (lv.ag.match(/data-campssw2="/g) || []).length === 1 && (lv.ag.match(/data-campsval="agbid"/g) || []).length === 1 && (lv.tg.match(/data-campssw2="/g) || []).length === 1 && (lv.tg.match(/data-campsval="bid"/g) || []).length === 1);
+    ok('the campaign level: a tick on each campaign and one over the column, a switch on each, and nothing to type',
+      (lv.cp.match(/data-campstick="/g) || []).length === 2 && (lv.cp.match(/data-campstickall="/g) || []).length === 1 && (lv.cp.match(/role="switch"/g) || []).length === 2 && !/<(select|textarea)\b|type="(text|number)"/i.test(lv.cp));
+    ok('…its buttons: the sort, the pages, the switches, the daily budgets, Edit and the chips over the table', [...lv.cp.matchAll(/<button[^>]*>/g)].every(b => /data-campssort|data-pkpg|data-campssw|data-campsshow|data-campsval="budget"|data-campsedit/.test(b[0])));
     const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map(m => m[1]);
     ok('every link only opens a level here or Search Term Analysis (where a suggestion like "Lower bid" is acted on): ' + links.length + ' links', links.length > 5 && links.every(h => /^#camp(\?|$)|^#st\?/.test(h)), links.filter(h => !/^#camp(\?|$)|^#st\?/.test(h)).join(' '));
-    ok('the only buttons are sorting the columns', [...html.matchAll(/<button[^>]*>/g)].every(b => /data-campssort|data-pkpg/.test(b[0])));
     const pane = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8').split('<div id="paneCamp"')[1].split('<!-- /paneCamp -->')[0];
-    ok('the pane itself: brand, window, search and Download Excel only — no save, apply or upload', !/Apply|Upload|Save|review|bulk|type="file"/i.test(pane.replace(/Download Excel/g, '')) && /id="campsXl"/.test(pane));
-    const code = L('campaigns.js');
-    ok('the page\'s code saves nothing: no Firestore write, no POST, no adsPost, no staRlSave / staApply', !/setDoc|updateDoc|addDoc|runTransaction|adsPost|method: 'POST'|staRlSave|staApply\(|pkApplyItems|pkReviewItems|pkBulkItems/.test(code));
+    ok('the pane itself: brand, window, search, the review list, Download Excel and the bar of the ticked campaigns — nothing to upload, no Apply written into it',
+      !/Apply|Upload|Save|type="file"/i.test(pane.replace(/Download Excel/g, '')) && /id="campsXl"/.test(pane) && /id="campsRlBtn"/.test(pane) && /id="campsSelBar" class="sta-selbar camps-selbar hide"/.test(pane) && /id="campsChips"/.test(pane));
+    const code = L('campaigns.js'), edit = (L('campaigns-edit.js') + L('campaigns-panel.js') + L('campaigns-parents.js') + L('camp-kinds.js')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    ok('campaigns.js itself saves nothing: no Firestore write, no POST, no adsPost, no staRlSave / staApply', !/setDoc|updateDoc|addDoc|runTransaction|adsPost|method: 'POST'|staRlSave|staApply\(|pkApplyItems|pkReviewItems|pkBulkItems/.test(code));
+    ok('campaigns-edit.js, campaigns-panel.js and camp-kinds.js send a change two ways only, the review list (pkReviewItems) and the bulk file (pkBulkItems): never to Amazon, never a write of its own',
+      /pkReviewItems\(/.test(edit) && /pkBulkItems\(/.test(edit) && !/setDoc|updateDoc|addDoc|runTransaction|adsPost|method: 'POST'|staRlSave|staApply\(|pkApplyItems|staApiCall|igApiCall/.test(edit));
+    ok('…and where Apply to Amazon stands there it is the locked one of a place with no Apply of its own (pkLockSet)', /pkLockSet\(\)/.test(edit) && !/pkActions\(|data-pkact/.test(edit));
 
     console.log('== brand, window, search, sort ==');
     go('#camp?brand=CPC');

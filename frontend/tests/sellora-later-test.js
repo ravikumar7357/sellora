@@ -57,6 +57,8 @@ const REACH_OK = {
   // the review list's "Apply at Amazon" and bulk file (core/page-kit.js): an Inventory Guard or launch item only exists once
   // Inventory Guard or the Campaign builder has been open, so on an Advertising page
   'ads/search-terms.js staApiCall': ['igApiCall'],
+  // a campaign's budget, its bidding, an ad group's bid and state: such a change is only made on the Campaigns page. Behind "typeof CMK !== 'undefined'": without it a kind is named as one not known
+  'ads/search-terms.js staMoreKind': ['CMK'],
   'ads/search-terms.js staBulkRow': ['lnfRows', 'lnfMay', 'LNF_NO', 'igBulkRow'],
   // cbHold (a launch item's bulk rows, reached from staBulkRow): the Campaign builder's own figures, on its page
   'ads/builder.js cbPer': ['ADSX'],

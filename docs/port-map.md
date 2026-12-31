@@ -303,6 +303,7 @@ asks for, by the ads job `weeksave`: it says what that job last saved into Sello
 **26 Dec 2026: `adIds`**, Amazon's Ad ID of every product ad, by the ads job `adids` (NEW in the same way; `backend/src/modules/ads/timers/ad-ids.ts`).
 **29 Dec 2026: `stLastWeek`, `tgtLastWeek`, `plcLastWeek`, `stMonth`, `tgtMonth`, `plcMonth`**, last week and this month on Search Term
 Analysis, N-Gram Analysis and Placement, by the ads job `periods` (NEW in the same way; `backend/src/modules/ads/timers/windows.ts`, `docs/fill-listing.md`).
+**30 Dec 2026: `agD7`, `agD14`, `agD60`**, which product an ad was for in the last 7, 14 and 60 days, by the ads job `adproducts` (NEW in the same way; `backend/src/modules/ads/timers/ad-products.ts`).
 
 ### 3c. Script Properties that are stored values (not keys)
 

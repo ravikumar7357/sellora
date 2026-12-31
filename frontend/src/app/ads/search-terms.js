@@ -167,6 +167,13 @@ const STA_STOP = new Set(['a', 'an', 'and', 'the', 'for', 'of', 'with', 'in', 'o
  *            days: no negative and no pause (one is made only when the window's last day is 8+ days back, its sales final).
  *            Amazon keeps about 65 days of search terms, so 60 is the longest there can be. Read after everything else and
  *            only by the three pages with these chips (staMoreFor): no page's first draw waits for them.
+ *   Last week ('lw'), This month ('month')  THE CALENDAR WINDOWS (29 Dec 2026, STA_CAL): stLastWeek / tgtLastWeek and stMonth /
+ *            tgtMonth, written by the backend's periods timer in the same shape: the last full Sunday to Saturday week, and
+ *            this month from its 1st to yesterday. On the three pages with the shared bar only (Search Term Analysis, N-Gram
+ *            Analysis, Placement: plcLastWeek / plcMonth), not on Campaigns or the Campaign builder. A button is on only while
+ *            its report is for the days the button means (staCalOk): on a Sunday the week's report is the week before until
+ *            that day's pass, and on the 1st no day of the month is over. Both hold days whose sales are still coming in, so
+ *            they are never "final": no negative and no pause from them, as with 14 and 60 days.
  * Campaign × Product reads its own 30-day report and stays on 30 days whatever the window; Placement reads the model with
  * a brand and no window (staModel), so always 30 days. */
 // (in the order of the buttons; more: under the row's More, in that order)
@@ -177,15 +184,25 @@ const STA_WINS = [
   { k: '60', t: '60 days', st: 'stD60', tg: 'tgtD60', more: 1 },
   { k: '30y', t: '30 days to yesterday', st: 'srchTerm', tg: 'targeting', more: 2 },
 ];
+// The calendar windows, in the order of their buttons (after 30 days; the Ads pages' shared keys, core/page-kit.js PK_RANGES).
+// plc: Placement's report for the same days.
+const STA_CAL = [
+  { k: 'lw', t: 'Last week', st: 'stLastWeek', tg: 'tgtLastWeek', plc: 'plcLastWeek', cal: 1 },
+  { k: 'month', t: 'This month', st: 'stMonth', tg: 'tgtMonth', plc: 'plcMonth', cal: 1 },
+];
+// Is this one of the windows of the three pages with the shared bar? (Campaigns and the Campaign builder know STA_WINS only.)
+const staWinHas = k => STA_WINS.some(w => w.k === k) || STA_CAL.some(w => w.k === k);
+const staCal = k => STA_CAL.some(w => w.k === k);
 // What to call the 30 days where a sentence sends people to it.
 const STA_WIN30 = '30 days (final figures)';
 // The caches that switch 14 and 60 days on, read after the others by staMoreFor (none there until the backend writes it).
 // (plcD14 / plcD60: Placement's 14- and 60-day reports, rows in plcSettled's shape — its window switch reads them.)
-const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'];
+// (29 Dec 2026: and last week's and this month's, the same way)
+const STA_WIN_MORE = ['stD14', 'stD60', 'tgtD14', 'tgtD60', 'plcD14', 'plcD60'].concat(STA_CAL.flatMap(w => [w.st, w.tg, w.plc]));
 const STA_WIN_KEY = 'staWin';
 let STA_WIN = '30';
-try { const v = localStorage.getItem(STA_WIN_KEY); if (STA_WINS.some(w => w.k === v)) STA_WIN = v; } catch (e) { /* 30 days */ }
-const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_WINS.find(w => w.k === '30');
+try { const v = localStorage.getItem(STA_WIN_KEY); if (staWinHas(v)) STA_WIN = v; } catch (e) { /* 30 days */ }
+const staWinDef = k => STA_WINS.find(w => w.k === k) || STA_CAL.find(w => w.k === k) || STA_WINS.find(w => w.k === '30');
 // A window's days as a number (14, 30, 60).
 const staWinN = k => parseInt(k, 10) || 30;
 // The window kept for the visit's other Ads pages (core/page-kit.js): 30 days here is 30 days there. "30 days to yesterday" is these
@@ -197,8 +214,39 @@ function staWinCache(name) {
   const own = { stSettled: ST.set, stRecent: ST.rec, tgtSettled: ST.tset, tgtRecent: ST.trec, srchTerm: day30(ST.terms), targeting: day30(ST.tgts) };
   return name in own ? own[name] : (ST.wx[name] || null);
 }
-// Can this window be picked? 30 days always (it falls back to the 30-day caches); the others once their search terms are in.
-const staWinOn = k => k === '30' || !!(staWinCache(staWinDef(k).st) || {}).d;
+/* A calendar window's days today, { from, to } (Amazon's date, as every Ads page counts them: core/page-kit.js pkRangeDays), or
+ * null: This month on the 1st, when no day of it is over. */
+const staCalDays = k => adsKit(() => pkRangeDays(k)) || null;
+// Is a report (its first day) the one a calendar window means today? The week's and the month's first day never move while
+// the window is the same one, so the first day says it: last week's Sunday, the 1st of this month.
+function staCalOk(k, from) {
+  const D = staCalDays(k);
+  return !!D && !!from && String(from).slice(0, 10) === D.from;
+}
+// A calendar window's report in a cache: the first brand's days that are the window's, or null (not read, or another week / month).
+function staCalHeld(k, c) {
+  if (!c || !c.d) return null;
+  const x = ['SP', 'CPC'].map(b => c.d[b]).find(y => y && staCalOk(k, y.from || c.from));
+  return x ? { from: x.from || c.from, to: x.to || c.to } : null;
+}
+// Why a calendar window cannot be picked now, for its greyed button: { soon: its small text, why: its tip, name: the report
+// that holds it back }, or null (it can). names: the reports it needs here, each for its days — its search terms and its
+// targets on Search Term Analysis and N-Gram Analysis (on a Sunday, or the 2nd, one comes in minutes before the other: the
+// button waits for both, so no card is ever empty); Placement: its own report.
+function staCalOff(k, names) {
+  const W = staWinDef(k);
+  for (const name of names || [W.st, W.tg]) {
+    const c = staWinCache(name);
+    if (staCalHeld(k, c)) continue;
+    if (k === 'month' && !staCalDays(k)) return { name, soon: 'from tomorrow', why: 'today is the 1st, so no day of this month is over yet' };
+    if (c && c.d) return { name, soon: 'no figures yet', why: 'the report for these days is not in yet: Amazon is asked for it every day, from about 4 PM India time' };
+    return { name, soon: 'coming soon', why: 'coming soon (needs the backend): it switches on by itself once its report is written' };
+  }
+  return null;
+}
+// Can this window be picked? 30 days always (it falls back to the 30-day caches); the others once their search terms are in;
+// a calendar window while its reports are for its days.
+const staWinOn = k => k === '30' || (staCal(k) ? !staCalOff(k) : !!(staWinCache(staWinDef(k).st) || {}).d);
 // The window in use: the one picked, or 30 days while the one picked is not there (yet).
 const staWin = () => (staWinOn(STA_WIN) ? STA_WIN : '30');
 // Are a window's sales final — its last day 8 or more days back, so every click in it has had its 7 days to turn into an order?
@@ -211,6 +259,9 @@ function staWinPack(k, kind, b) {
   const W = staWinDef(k), c = staWinCache(kind === 'st' ? W.st : W.tg);
   const p = (c && c.d && c.d[b]) || {};
   const from = p.from || (c && c.from) || '', to = p.to || (c && c.to) || '';
+  // A calendar window: a brand whose report is another week's or month's (its last read failed) has no figures for these days;
+  // and its days' sales are still coming in, so it is never final.
+  if (W.cal) return staCalOk(k, from) ? Object.assign({}, p, { rows: p.rows || [], from, to, win: k, at: (c && c.at) || '', settled: false }) : { rows: [], from: '', to: '', win: k, at: (c && c.at) || '', settled: false };
   return Object.assign({}, p, { rows: p.rows || [], from, to, win: k, at: (c && c.at) || '', settled: k !== '7' && staWinFinal(to) });
 }
 
@@ -601,7 +652,7 @@ const staStGet = () => Object.assign(adsKit(() => pkFormGet(ST_FORM)) || {}, { w
 function staStSet(o, reset) {
   o = o || {};
   adsKit(() => pkFormSet(ST_FORM, o, reset));
-  if (STA_WINS.some(w => w.k === o.win)) {
+  if (staWinHas(o.win)) {
     STA_WIN = o.win;
     try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* kept for this visit */ }
     staWinShare(o.win);
@@ -656,7 +707,7 @@ function staLoadScreen(tab) {
     const all = own.flatMap(x => x[1]).concat(more), n = STA_RETRY_WAITS.length + 1;
     adsLoadOn(tab, {
       steps: own.map(([t, names]) => ({ t, s: names.every(isIn) ? 'done' : 'now' })).concat({ t: 'Costs, stock and your lists', s: STA_SIDE ? 'done' : 'now' },
-        more.length ? { t: '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
+        more.length ? { t: staCal(STA_WIN) ? 'Last week and this month' : '14 and 60 days', s: more.every(isIn) ? 'done' : 'now' } : []),
       n: all.filter(isIn).length + (STA_SIDE ? 1 : 0), of: all.length + 1,
       note: STA_TRY > 1 ? `Taking longer than usual: trying again (${STA_TRY} of ${n})` : '', why: STA_TRY > 1 ? ST.loadErr || ST.extraErr : '' });
   });
@@ -685,7 +736,7 @@ async function staGrab(name) {
 // and only on the three pages with the chips. The promise given back is one to wait for only when the window picked is 14 or
 // 60 days (the page then opens on it); otherwise the page draws at once and the chips say "loading…" until they are in.
 let STA_MORE_P = null;
-const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60';
+const staMoreWin = () => STA_WIN === '14' || STA_WIN === '60' || staCal(STA_WIN);
 function staMoreFor() {
   if (!ST.more) { ST.more = 'busy'; STA_MORE_P = staLoadMore(STA_WIN_MORE, 0, staMoreWin()); }
   return staMoreWin() ? STA_MORE_P : Promise.resolve();
@@ -2096,15 +2147,17 @@ function staWinPick(k, on) {
   staRedrawAds();
 }
 // Opening Search Term Analysis, N-Gram or Placement (Stage 5): the date range picked last on any Ads page this visit, when it
-// is one of these pages' windows (7 / 14 / 30 / 60 days, to yesterday). The others are not, so the window stays.
+// is one of these pages' windows (7 / 14 / 30 / 60 days, to yesterday; last week; this month). The others are not, so the
+// window stays.
 function staRangeAdopt() {
-  return adsKit(() => pkRangeAdopt(STA_WIN, k => STA_WINS.some(w => w.k === k), k => {
+  return adsKit(() => pkRangeAdopt(STA_WIN, staWinHas, k => {
     STA_WIN = k;
     try { localStorage.setItem(STA_WIN_KEY, STA_WIN); } catch (e) { /* kept for this visit */ }
     staPg0(true);
   }));
 }
-// The window switch: 7, 14 and 30 days, then 60 days and 30 days to yesterday (under More); one not there yet is greyed, "coming soon".
+// The window switch: 7, 14 and 30 days, Last week and This month, then 60 days and 30 days to yesterday (under More); one not
+// there yet is greyed, "coming soon".
 // The days on screen are said in words beside it (adsWhen), "final figures" with 30 days. One switch for the three pages (the
 // window picked is shared and remembered); o (Placement): { on: k → can it be picked, cur: the window in use, need: k → the
 // backend cache it waits for, src: k → that cache's name, seven: the 7-day tip, soft: the tip of a 14- or 60-day window whose
@@ -2118,11 +2171,26 @@ function staWinBar(id, o) {
   // Each chip's own days, settled or calendar (Stage 4): its report's first and last day, from the first brand holding it
   // (o.days: Placement's own reports). Where the days are not known, the chip keeps its old second line.
   const daysOf = o.days || (k => ['SP', 'CPC'].map(b => staTermsOf(b, k)).find(x => x && x.from) || null);
-  const dateOf = (k, D) => (D && D.from ? adsKit(() => pkChipDates(k === '30' ? (D.settled === false ? 'calendar' : 'settled') : staWinFinal(D.to) ? 'settled' : 'calendar', D.from, D.to)) : '');
-  const why = o.offWhy || "not on this page: it reads Amazon's 7-, 14-, 30- and 60-day reports";
+  const dateOf = (k, D) => (D && D.from ? adsKit(() => pkChipDates(k === '30' ? (D.settled === false ? 'calendar' : 'settled') : !staCal(k) && staWinFinal(D.to) ? 'settled' : 'calendar', D.from, D.to)) : '');
+  const why = o.offWhy || "not on this page: it reads Amazon's reports for 7, 14, 30 and 60 days, last week and this month";
   const off = k => adsKit(() => pkRangeOff(k, why)) || '';
   const late = ['14', '60'];                       // the reports read after the page is drawn (staMoreFor)
-  el.innerHTML = STA_WINS.map(w => {
+  const soft = o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.';
+  // A calendar window (29 Dec 2026): on with its report's own days; else greyed, saying why (its report is on its way, could
+  // not be read, is not written yet, is another week's or month's, or today is the 1st).
+  const calChip = w => {
+    const on = w.k === cur;
+    if (canOf(w.k)) {
+      const tip = (w.k === 'lw' ? 'The last full week, Sunday to Saturday.' : 'This month, from its 1st to yesterday.') + ' ' + soft;
+      return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}" data-pkr="${w.k}" aria-pressed="${on}" title="${staEsc(tip)}">${w.t}${dateOf(w.k, daysOf(w.k))}</button>`;
+    }
+    const x = staCalOff(w.k, o.src ? [o.src(w.k)] : null) || { soon: 'no figures yet', why: 'no figures for these days yet' };
+    const busy = x.soon === 'coming soon' && ST.more === 'busy', err = x.soon === 'coming soon' && !busy && (ST.src[x.name] || {}).err;
+    const D = staCalDays(w.k), days = D ? adsKit(() => pkWinTxt('calendar', D.from, D.to).replace(/^calendar /, '')) : '';
+    const tip = `${w.t}${days ? ' (' + days + ')' : ''}: ${busy ? 'loading its report' : err ? `its report could not be read (${err}). Open the page again to try again` : x.why}.`;
+    return `<button type="button" class="segbtn sta-winb" data-win="${w.k}" aria-pressed="false" disabled aria-disabled="true" title="${staEsc(tip)}">${w.t}<small>${busy ? 'loading…' : err ? 'could not be read' : x.soon}</small></button>`;
+  };
+  const chip = w => {
     if (w.k === '30y' && o.on) return '';           // Placement: the placement report to yesterday has no campaigns in it
     const on = w.k === cur, can = canOf(w.k);
     const dt = can ? dateOf(w.k, daysOf(w.k)) : '';
@@ -2132,13 +2200,15 @@ function staWinBar(id, o) {
     const tip = w.k === '7' ? (can ? o.seven || 'The last 7 days. Sales are still coming in, so nothing is negated or paused from it: watch only, a lower bid at most.' : 'The last 7 days: not read yet.')
       : w.k === '30' ? 'Days 8–37 ago, final figures: what Sellora judges on. The default. It leaves the last 7 days out on purpose: their sales are still coming in.'
         : w.k === '30y' ? (can ? 'The last 30 days, to yesterday, with Amazon\'s 30-day sales. Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.' : 'The last 30 days: not read yet.')
-        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + (o.soft || 'Its last days\' sales are still coming in, so nothing is negated or paused from it: ' + STA_WIN30 + ' is the window to act on.')}`
+        : can ? `The last ${w.t} report.${staWinFinal((daysOf(w.k) || {}).to) ? '' : ' ' + soft}`
           : busy ? `The last ${w.t}: loading its report.` : err ? `The last ${w.t}: its report could not be read (${err}). Open the page again to try again.` : `${w.t}: coming soon (needs the backend${o.need ? ': ' + o.need(w.k) : ''}). It switches on by itself once the ${w.t} report is written.`;
     return `<button type="button" class="segbtn sta-winb${on ? ' on' : ''}" data-win="${w.k}"${w.more ? ` data-more="${w.more}"` : ''}${can && w.k !== '30y' ? ` data-pkr="${w.k}"` : ''} aria-pressed="${on}"${can ? '' : ' disabled aria-disabled="true"'} title="${staEsc(tip)}">${w.t}${dt || (sub ? `<small>${sub}</small>` : '')}</button>`;
-  }).join('');
-  // The Ads pages' other ranges (Stage 5), there with their days but off: these pages read Amazon's 7-, 14-, 30- and 60-day
-  // reports, none for one day, a Sunday week, a month so far or 13 weeks.
-  el.innerHTML = off('y') + el.innerHTML + off('lw') + off('month') + off('13w');
+  };
+  // In the order of the Ads pages' shared row: Yesterday (Stage 5: there with its day but off, these pages have no report for one
+  // day), 7, 14 and 30 days, Last week, This month, then the two under More. 13 weeks is not offered here (29 Dec 2026, Vishesh):
+  // Amazon keeps about 65 days of search terms.
+  const at = STA_WINS.findIndex(w => w.k === '30') + 1;
+  el.innerHTML = off('y') + STA_WINS.slice(0, at).map(chip).join('') + STA_CAL.map(calChip).join('') + STA_WINS.slice(at).map(chip).join('');
   const D = canOf(cur) ? daysOf(cur) : null;
   adsKit(() => adsWhen({ stWin: 'stWhen', ngWin: 'ngWhen', plcWinSeg: 'plcWhen' }[id], D && D.from, D && D.to, { note: D && adsFinalTxt(D.from, D.to) }));
 }
@@ -2722,7 +2792,7 @@ function staDataLine(M) {
     const noNeg = M.brands.some(b => (M.info[b] || {}).noNeg);
     add(M.win === '7' ? `Judged on <b>the last 7 days${days}</b>, with 7-day sales as in the Ads console. Sales are still coming in: a click from the last few days can still turn into an order, so no negative and no pause is suggested from this window, a lower bid at most. ${STA_WIN30} is where those are judged.`
       : M.win === '30y' ? `Judged on <b>the last 30 days${days}</b>, with Amazon's 30-day sales — the Ads console shows 7-day, so figures run a little higher here. Its last days' sales are not all in yet, so no negative and no pause from it: ${STA_WIN30} is where those are judged.`
-      : `Judged on <b>${staEsc(staWinDef(M.win).t)}${days}</b>, with 7-day sales as in the Ads console.` + (noNeg ? ' Its last days\' sales are not all in yet, so no negative and no pause from it.' : ''));
+      : `Judged on <b>${staEsc(staCal(M.win) ? staWinDef(M.win).t.toLowerCase() : staWinDef(M.win).t)}${days}</b>, with 7-day sales as in the Ads console.` + (noNeg ? ' Its last days\' sales are not all in yet, so no negative and no pause from it.' : ''));
     add('<span class="sta-dash">Campaign × Product stays on its own 30-day report whatever the window.</span>');
   } else if (M.settled) {
     const x = M.brands.map(b => h[b]).find(y => y && y.from) || {};
@@ -2805,7 +2875,7 @@ function staSrcState() {
   const parts = [one(['srchTerm', 'targeting', 'adGroup'], 'nightly search terms'), one(['adEntities'], 'IDs, bids, negatives'),
     one(['stSettled', 'tgtSettled'], 'final figures'), one(['stRecent', 'tgtRecent'], 'last 7 days')]
     // The 14- and 60-day reports only once they are there (until then the window switch says "coming soon").
-    .concat([['stD14', 'tgtD14', '14 days'], ['stD60', 'tgtD60', '60 days']].map(([s, t, label]) => (src[s] && src[s].ok ? one([s, t], label) : '')))
+    .concat([['stD14', 'tgtD14', '14 days'], ['stD60', 'tgtD60', '60 days']].concat(STA_CAL.map(w => [w.st, w.tg, w.t.toLowerCase()])).map(([s, t, label]) => (src[s] && src[s].ok ? one([s, t], label) : '')))
     .filter(Boolean);
   const html = parts.length ? 'Amazon data: ' + parts.join(' · ') : '';
   return { html, notes, block };
@@ -3594,7 +3664,7 @@ let STD = null;   // { kind, row, fields… } of the open dialog
 // The six figures at the top of every dialog, and the line under them.
 function staFigs(r) {
   const fig = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
-  const win = STM && STM.win && STM.win !== '30' ? 'The last ' + staWinDef(STM.win).t : (STM && STM.settled) ? 'Final figures' : 'The last 30 days';
+  const win = STM && STM.win && STM.win !== '30' ? (staCal(STM.win) ? '' : 'The last ') + staWinDef(STM.win).t : (STM && STM.settled) ? 'Final figures' : 'The last 30 days';
   const r7 = r.r7 ? ` Last 7 days: ${staInt(r.r7.c || 0)} more clicks, ${staMoney(r.r7.sp || 0)}, ${staInt(r.r7.o || 0)} orders.` : '';
   return `<div class="sta-figs">${fig('Clicks', staInt(r.c))}${fig('Spend', staMoney(r.sp))}${fig('Sales', staMoney(r.s))}`
     + `${fig('Orders', staInt(r.o))}${fig('ACoS', r.acos != null ? staPct(r.acos) : '—')}${fig('ROAS', r.sp > 0 ? (r.s / r.sp).toFixed(2) : '—')}</div>`
@@ -4366,19 +4436,22 @@ function staRlIndex() {
   return m;
 }
 /* THE VIEWS (4 Dec 2026): every page that sends changes here has its own view of the list — All · Search terms · N-Gram ·
- * Placement · Inventory Guard · Dayparting · Campaign builder — and its own "Review list (N)" button opening on it (N: that page's open items:
+ * Placement · Inventory Guard · Dayparting · Campaign builder · Campaigns — and its own "Review list (N)" button opening on it (N: that page's open items:
  * waiting, approved, or an apply that failed). An item's page is read from its kind (staRlPage); a kind this release does
  * not know goes under Other and is still drawn. [key, chip, page name] */
 const STA_RL_PAGES = [['st', 'Search terms', 'Search Term Analysis'], ['ngram', 'N-Gram', 'N-Gram Analysis'], ['plc', 'Placement', 'Placement'],
-  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['cbuild', 'Campaign builder', 'Campaign builder'], ['other', 'Other', 'another page']];
+  ['invguard', 'Inventory Guard', 'Inventory Guard'], ['daypart', 'Dayparting', 'Dayparting'], ['cbuild', 'Campaign builder', 'Campaign builder'], ['camp', 'Campaigns', 'Campaigns'],
+  ['other', 'Other', 'another page']];
 const STA_RL_VIEWS = ['all'].concat(STA_RL_PAGES.map(p => p[0]));
 const STA_RL_OPEN = ['review', 'approved', 'failed'];
 // Each page's button and its count.
-const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'], cbuild: ['cbRlBtn', 'cbRlN'] };
+const STA_RL_BTN = { st: ['stRlBtn', 'stRlN'], ngram: ['ngRlBtn', 'ngRlN'], plc: ['plxRlBtn', 'plxRlN'], daypart: ['dpRlBtn', 'dpRlN'], invguard: ['igRlBtn', 'igRlN'], cbuild: ['cbRlBtn', 'cbRlN'],
+  camp: ['campsRlBtn', 'campsRlN'] };
 const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is switched on.';
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
   if (!x || typeof x !== 'object') return 'other';
+  if (x.reason === 'camp') return 'camp';             // (a change made on the Campaigns page, whatever its kind: ads/campaigns-edit.js)
   if (x.kind === 'plc') return 'plc';
   if (x.kind === 'stock' || x.reason === 'stock') return 'invguard';
   if (x.kind === 'daypart') return 'daypart';
@@ -4412,7 +4485,7 @@ function staItem(r, kind, extra) {
     id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: r.brand, kind,
     key: r.type === 'term' ? r.key : '', pathKey: r.pathKey || '', term: r.type === 'term' || r.type === 'word' ? r.term : '',
     target: r.type === 'word' ? '' : staPathLabel(r.kw, r.mt), kw: r.kw || '', mt: r.mt || '', kid: r.kid || '', cid: r.cid || '', ag: r.ag || '',
-    cn: r.cn || '', agn: r.agn || '', ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: STM && STM.win && STM.win !== '30' ? staWinN(STM.win) + 'd' : STM && STM.settled ? 'settled' : '30d' },
+    cn: r.cn || '', agn: r.agn || '', ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: STM && STM.win && STM.win !== '30' ? (staCal(STM.win) ? STM.win : staWinN(STM.win) + 'd') : STM && STM.settled ? 'settled' : '30d' },
     status: 'review', by: staWho(ME.email), byEmail: ME.email || '', at: Date.now(),
     trail: [ppchEvent('added')],   // who, which device, when: one step per move from here on (PPC History)
   }, extra);
@@ -4456,8 +4529,11 @@ function staWordItems(r, picks) {
       why: r.tag === 'blocked' ? 'Blocked word' : r.tag === 'competitor' ? 'Competitor brand' : `In ${staInt(r.n)} terms, ${staInt(r.c)} clicks, no order`,
     }, c.o > 0 ? { sellsHere: true, why: `Sells here — chosen by hand: ${staInt(c.o)} order${c.o === 1 ? '' : 's'} · ${staMoney(c.s)} sales in this campaign` } : {})));
 }
+// A campaign's own settings (budget, bidding, an ad group's bid and state): their kinds are in ads/camp-kinds.js. null: not one of them, or that file is not here yet.
+const staMoreKind = x => { const k = typeof CMK !== 'undefined' && x ? CMK[x.kind] : null; return k && k.ok(x) ? k : null; };
 function staKindName(x) {
   x = x || {};
+  if (staMoreKind(x)) return staMoreKind(x).name(x);
   if (x.kind === 'plc') return x.plc && x.plc.to > x.plc.from ? 'Raise placement' : 'Lower placement';
   if (x.kind === 'neg') return !x.neg ? 'Add negative' : x.neg.type === 'na' ? 'Add negative ASIN target' : 'Add ' + ((STA.NEG[x.neg.type] || {}).t || 'negative').toLowerCase();
   if (x.kind === 'bid') return x.bid && x.bid.dir === 'up' ? 'Raise bid' : 'Lower bid';
@@ -4554,6 +4630,7 @@ async function staRlSeen() {
       const hit = staEntOf(x.brand, x.ag, x.kw, x.mt);
       seen = !!hit && (x.kind === 'pause' ? /PAUSED/i.test(hit.st || '') : Math.abs((hit.bid || 0) - x.bid.to) < 0.005);
     }
+    else if (staMoreKind(x)) seen = staMoreKind(x).seen(x, E);
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
@@ -4583,7 +4660,7 @@ async function staRlSeen() {
  * Main functions: staHandDays, staHandMake, staHandSeen, staHandOver, staHandUndo, staHandOff. */
 const STA_HAND_DAYS = 7;
 const STA_SEEN_FROM = Date.UTC(2027, 0, 1);     // campaigns paused or turned on, and Inventory Guard's bids, are seen from about this day on
-const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
+const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock', 'budget', 'strat', 'agbid', 'agstate'];
 // When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
 const staReadMs = s => (/\d(Z|[+-]\d\d:?\d\d)$/.test(s || '') ? 0 : staStamp(s)) || Date.parse(s || '') || 0;
 // The product ads of the advertised-products report behind a change (campaign, ad group and SKU).
@@ -4607,6 +4684,7 @@ function staHandSeen(x, E) {
     if (now != null && now === Number(x.plc.to)) return {};
     return moved(x.plc.from, now, x.plc.to > x.plc.from) ? { asked: { plc: x.plc, what: x.what || '' }, plc: Object.assign({}, x.plc, { to: now }), what: `${x.plc.name} ${plxPct(x.plc.from)} → ${plxPct(now)}` } : null;
   }
+  if (staMoreKind(x)) return staMoreKind(x).hand(x, E, read);
   if (x.kind === 'pause') { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return (hit ? !/ENABLED/i.test(hit.st || 'ENABLED') : x.live && read && E.kw.size + E.tg.size > 0) ? {} : null; }
   if (x.kind === 'neg' && x.neg) {
     // for the whole campaign or for its ad group: either way the search is blocked there (kept with where it is, for its undo)
@@ -4709,6 +4787,7 @@ function staPagesDraw() {
     if (on('paneDaypart') && typeof renderDaypart === 'function') renderDaypart();
     if (on('paneNgram') && typeof renderNg === 'function') renderNg();
     if (on('panePlc') && typeof renderPlx === 'function') renderPlx();
+    if (on('paneCamp') && typeof renderCamps === 'function') renderCamps();
     if (on('paneToday')) tdyAfterChange();
     if (on('paneCbuild') && typeof cbAfterChange === 'function') cbAfterChange();
   } catch (e) { /* the page redraws on its next change */ }
@@ -4847,6 +4926,7 @@ const STA_RL_STATE = { 'pause-ad': ['Enabled', 'Paused', 'product ad'], 'enable-
   'pause-cp': ['Enabled', 'Paused', 'campaign'], 'enable-cp': ['Paused', 'Enabled', 'campaign'] };
 function staRlChange(x) {
   const m = v => (v > 0 ? staMoney(v) : '—'), pct = v => (v == null || v === '' || !isFinite(Number(v)) ? '—' : (Number(v) > 0 ? '+' : '') + Math.round(Number(v)) + '%');
+  if (staMoreKind(x)) return staMoreKind(x).change(x);
   const bidEd = (v, what) => ({ val: Number(v) || 0, min: 0.02, max: 1000, step: 0.01, unit: '$', what: what || 'Bid' });
   if (x.kind === 'bid' && x.bid) return { now: x.bid.from ? m(x.bid.from) : x.bid.cpc ? 'CPC ' + m(x.bid.cpc) : '—', to: m(x.bid.to), sub: '', edit: bidEd(x.bid.to) };
   if (x.kind === 'pause') return { now: 'Enabled', to: 'Paused', sub: x.kw ? 'the keyword' : 'the target' };
@@ -4877,7 +4957,7 @@ function staRlFigs(x) {
   const at = day(x.at), asOf = at ? `as of ${at}` : '';
   const ev = x.ev;
   if (ev && typeof ev === 'object') {
-    const w = ev.win === 'settled' ? '30 days, final figures' : `${parseInt(ev.win, 10) || 30} days`;
+    const w = ev.win === 'settled' ? '30 days, final figures' : staCal(ev.win) ? staWinDef(ev.win).t.toLowerCase() : `${parseInt(ev.win, 10) || 30} days`;
     return [`${staInt(ev.c)} clicks · ${staMoney(ev.sp)} · ${staInt(ev.o)} orders`, w, asOf].filter(Boolean).join(' · ');
   }
   const s = x.stock;
@@ -4966,7 +5046,7 @@ function staRlChip(x) {
  * Apply until one side goes. */
 const STA_RL_CLASH_OPEN = ['review', 'approved', 'failed', 'exported', 'applying'];
 const STA_RL_CLASH_OUT = ['approved', 'exported', 'applying'];
-const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement' };
+const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement', b: 'daily budget', s: 'campaign\'s bidding', d: 'default bid', g: 'ad group' };
 // The words an item gives an exact keyword of their own (a launch: each of its words, and the pages and the new product it takes: lnfKeys;
 // "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
 // keyword in a brand.
@@ -5009,6 +5089,11 @@ function staRlTouch(x) {
       add(t.set, kw(x.ag, s.bid.kw, s.bid.mt));
       if (up(s.bid.to, s.bid.from)) { add(t.live, cp(x.cid)); add(t.live, ag(x.ag)); }
     }
+  } else if (staMoreKind(x)) {
+    const m = staMoreKind(x);
+    add(t.set, m.set(x));
+    if (m.stop) add(t.stop, m.stop(x));
+    if (m.up && m.up(x)) { add(t.live, cp(x.cid)); if (!m.upCp) add(t.live, ag(x.ag)); }
   } else if (x.kind === 'daypart' && x.dp && Number(x.dp.v) > 0) (x.dp.cids || []).forEach(id => add(t.live, cp(id)));
   return t;
 }
@@ -5034,14 +5119,14 @@ function staRlClashMap(states) {
     if ((y.kind === 'neg' || y.kind === 'exact' || y.kind === 'asinT') && y.term) put(I.term, (y.brand || '') + '|' + staLow(y.term), y);
     staRlWords(y).forEach(k => put(I.word, k, y));
   });
-  const stopWhy = k => `one pauses ${k.startsWith('cp|') ? 'the campaign' : 'a product ad of the ad group'}, the other raises a bid or adds in it`;
+  const stopWhy = (k, y, z) => `one pauses ${k.startsWith('cp|') ? 'the campaign' : y.kind === 'agstate' || z.kind === 'agstate' ? 'the ad group' : 'a product ad of the ad group'}, the other raises a bid or adds in it`;
   const out = new Map();
   xs.forEach(x => {
     const t = T.get(x), seen = new Set([x]), mine = [];
-    const hit = (ys, why) => (ys || []).forEach(y => { if (!seen.has(y) && !(x.id && y.id === x.id)) { seen.add(y); mine.push({ y, why }); } });
+    const hit = (ys, why) => (ys || []).forEach(y => { if (!seen.has(y) && !(x.id && y.id === x.id)) { seen.add(y); mine.push({ y, why: typeof why === 'function' ? why(y) : why }); } });
     t.set.forEach(k => hit(I.set.get(k), `both change the same ${STA_RL_NOUN[k[0]] || 'thing'}`));
-    t.stop.forEach(k => hit(I.live.get(k), stopWhy(k)));
-    t.live.forEach(k => hit(I.stop.get(k), stopWhy(k)));
+    t.stop.forEach(k => hit(I.live.get(k), y => stopWhy(k, x, y)));
+    t.live.forEach(k => hit(I.stop.get(k), y => stopWhy(k, x, y)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
     staRlWords(x).forEach(k => { const w = (I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'); if (w.length) hit(w, lnfClash(k)); });
     if (mine.length) out.set(x, mine);
@@ -5141,7 +5226,8 @@ async function staRlSet(status) {
 // Change a bid or a % before approving (4 Dec 2026): a waiting item only; the step "Changed before approving" keeps what it
 // was and what it became (PPC History). Dayparting's rules are not edited here: they apply from their schedule.
 function staRlEditPatch(x, v) {
-  const swap = (txt, a, b) => String(txt || '').replace(a, () => b);
+  const swap = (txt, a, b) => String(txt || '').replace(a, () => b), more = staMoreKind(x);
+  if (more) return more.patch ? more.patch(x, v) : null;
   if (x.kind === 'bid' && x.bid) {
     const bid = Object.assign({}, x.bid, { to: v }, x.bid.from ? { dir: v >= x.bid.from ? 'up' : 'down' } : {});
     return { bid, what: x.bid.from ? `${staMoney(x.bid.from)} → ${staMoney(v)}` : swap(x.what, staMoney(x.bid.to), staMoney(v)) };
@@ -5285,18 +5371,22 @@ function staPfDraw() {
   if (open('stRl') && ST_RL.where) staRlDraw();
 }
 window.addEventListener('sellora-cache', e => { if (e.detail && STA_PF.includes(e.detail.name) && (ST.pf || STA_PF_AT)) { e.detail.handled = true; staPfLoad(true); } });
-/** The row that pauses (state 'paused') or turns on ('enabled') one campaign: { row }, or { skip: why not, hand: 1: a person can do it in Amazon, ended: 1 }. */
-function staCampRow(b, cid, state) {
+/** The row that pauses (state 'paused') or turns on ('enabled') one campaign: { row }, or { skip: why not, hand: 1: a person can do it in Amazon, ended: 1 }.
+ *  more: { cols: other columns of the campaign (its budget, its bidding: ads/camp-kinds.js), say: what that is, for the words }: then the row says nothing of its state. */
+function staCampRow(b, cid, state, more) {
   if (!cid) return { skip: 'No campaign ID on record.' };
   const P = ((ST.pf || {}).d || {})[b] || {}, end = (P.end || {})[cid];
-  const no = why => ({ skip: `${why}: ${state === 'paused' ? 'pause it' : 'turn it on'} in Campaign Manager, because a row without them would take it out of its portfolio or remove its end date`, hand: 1 });
+  const no = why => ({ skip: `${why}: ${more ? more.say : state === 'paused' ? 'pause it' : 'turn it on'} in Campaign Manager, because a row without them would take it out of its portfolio or remove its end date`, hand: 1 });
   if (!P.cp || !P.end || !staReadMs(P.at)) return no('Its portfolio and end date are not read yet');
   if (!staPfOk(P)) return no(`Its portfolio and end date were read over ${STA_PF_H} hours ago`);
   if (end == null || (end && !/^\d{4}-\d\d-\d\d$/.test(end))) return no('Its portfolio and end date were not in Amazon\'s last list');
   if (end && end < sdToday()) return { skip: `It ended on ${staShortDay(end)}: change it in Campaign Manager`, hand: 1, ended: 1 };
-  return { row: Object.assign({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': cid, 'State': state },
+  return { row: Object.assign({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': cid }, more ? more.cols : { 'State': state },
     P.cp[cid] ? { 'Portfolio ID': String(P.cp[cid]) } : {}, end ? { 'End Date': end.replace(/-/g, '') } : {}) };
 }
+// The bidding a placement's row carries: what the campaign had when the change was made, or what a change of its bidding made since asks for, so a placement never puts the old one back.
+const staPlcStrat = x => { const s = ST_RL.items.filter(y => y && y.kind === 'strat' && y.strat && y.brand === x.brand && String(y.cid) === String(x.cid) && ['exported', 'done', 'applied'].includes(y.status) && (y.at || 0) > (x.at || 0))
+  .sort((p, q) => q.at - p.at)[0]; return STA_STRATEGY_BULK[s ? s.strat.to : x.plc.strategy] || ''; };
 // { row: { column → value } } for one item, { rows: [...] } for one that is several rows (a new campaign: a launch of the Campaign
 // builder, or Inventory Guard's "Create auto campaign"), or { skip: why it cannot go into a file yet }. staRowsOf: its rows as a list.
 const staRowsOf = b => (!b || b.skip ? [] : b.rows || [b.row]);
@@ -5307,13 +5397,14 @@ function staBulkRow(x) {
     return no ? { skip: no } : lnfRows(x.launch);
   }
   if (x.kind === 'daypart') return { skip: 'A dayparting rule changes bids by the hour: a bulk file cannot carry it. Apply it from Dayparting.' };
+  if (staMoreKind(x)) return x.cid ? staMoreKind(x).row(x) : { skip: 'No campaign ID on record.' };
   if (!['neg', 'bid', 'pause', 'exact', 'asinT', 'plc'].includes(x.kind)) return { skip: `Sellora cannot write this kind of change (${x.kind || 'no kind'}) in a bulk file.` };
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   if (!x.cid) return { skip: 'No campaign ID on record.' };
   if (x.kind === 'plc') {
     // One placement's bid adjustment, as an absolute percentage (Amazon's bulk file has no "+10").
     return { row: Object.assign(base, { 'Entity': 'Bidding Adjustment', 'Operation': 'Update', 'Placement': x.plc.bulk, 'Percentage': x.plc.to },
-      x.plc.strategy && STA_STRATEGY_BULK[x.plc.strategy] ? { 'Bidding Strategy': STA_STRATEGY_BULK[x.plc.strategy] } : {}) };
+      staPlcStrat(x) ? { 'Bidding Strategy': staPlcStrat(x) } : {}) };
   }
   if (x.kind === 'neg') {
     if (x.neg.type === 'na') {
@@ -5372,7 +5463,7 @@ function staPreview() {
   ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
   ['stRlDl', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.remove('hide'); });
   staRlApplyBtn(0, true);
-  const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
+  const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => staFoldRows(ys.flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row })))).length, nRows = rowsIn(ready);
   $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
     + (pn ? ` ${pn}'s view.` : '') + (wait.length ? ` ${wait.length} can't go in the file: listed at the bottom.` : '');
   const td = v => `<td>${staEsc(v == null ? '' : v)}</td>`;
@@ -5385,7 +5476,7 @@ function staPreview() {
   }).join('');
   const rowHtml = y => (y.b.rows ? newHtml(y) : oneHtml(y));
   const oneHtml = ({ x, b: { row }, c }) => `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td((x.dest && x.dest.cn) || x.cn)}${td(row['Ad Group ID'] ? ((x.dest && x.dest.agn) || x.agn || row['Ad Group ID']) : '— (whole campaign)')}`
-    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Ad ID'] ? `${x.term} · Ad ID ${row['Ad ID']}` : '') || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
+    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Ad ID'] ? `${x.term} · Ad ID ${row['Ad ID']}` : '') || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || x.what || ''}` : row['Entity'] === 'Ad Group' ? `the ad group · ${x.what || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
     + `<td class="num">${row['Bid'] != null ? staMoney(row['Bid']) + (was(x) ? ` <small class="sta-s">was ${staMoney(was(x))}</small>` : '') : row['Percentage'] != null ? staEsc(row['Percentage'] + '%' + (x.plc && x.plc.from != null ? ' (was ' + x.plc.from + '%)' : '')) : ''}</td>${td(row['State'])}</tr>`;
   const head = (t, n, cls) => `<tr class="sta-batch${cls ? ' ' + cls : ''}"><td></td><td colspan="9"><b>${staEsc(t)}</b> <span class="sta-dash">${n}</span></td></tr>`;
   const groups = STA_RL_PAGES.map(([k, , name]) => [name, ready.filter(y => staRlPage(y.x) === k)]).filter(g => g[1].length);
@@ -5405,12 +5496,23 @@ function staPreview() {
   $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${nRows} row${nRows === 1 ? '' : 's'}`;
   $('stRlDl').disabled = !ready.length || !!clash.length;
 }
+// Several changes of one campaign, or of one ad group, in one file are ONE row (30 Dec 2026: its state, its budget and its bidding can go out together, and Amazon takes a thing's row once). A
+// placement's row beside a change of the campaign's bidding carries the new bidding. Every other row is as it was. [{ x, row }] → the same, shorter.
+function staFoldRows(pairs) {
+  const at = new Map(), out = [], strat = new Map(), id = y => (y.row['Operation'] === 'Update' && /^(Campaign|Ad Group)$/.test(y.row['Entity']) ? [y.x.brand, y.row['Entity'], y.row['Campaign ID'], y.row['Ad Group ID'] || ''].join('|') : '');
+  pairs.forEach(y => {
+    const k = id(y), i = k ? at.get(k) : null;
+    if (i != null) out[i] = { x: out[i].x, row: Object.assign({}, out[i].row, y.row) }; else { if (k) at.set(k, out.length); out.push(y); }
+    if (k && y.row['Entity'] === 'Campaign' && y.row['Bidding Strategy']) strat.set(y.x.brand + '|' + y.row['Campaign ID'], y.row['Bidding Strategy']);
+  });
+  return out.map(y => { const s = y.row['Entity'] === 'Bidding Adjustment' && strat.get(y.x.brand + '|' + y.row['Campaign ID']); return s && s !== y.row['Bidding Strategy'] ? { x: y.x, row: Object.assign({}, y.row, { 'Bidding Strategy': s }) } : y; });
+}
 // One .xlsx per brand from [{ x, row }], named for the day (and "UNDO" for a reverse file).
 async function staBulkFiles(pairs, tag) {
   const day = new Date().toISOString().slice(0, 10);
   const brands = [...new Set(pairs.map(y => y.x.brand))];
   for (const b of brands) {
-    const mine = pairs.filter(y => y.x.brand === b);
+    const mine = staFoldRows(pairs.filter(y => y.x.brand === b));
     const rows = [STA_BULK_COLS].concat(mine.map(y => STA_BULK_COLS.map(c => y.row[c] == null ? '' : y.row[c])));
     const blob = new Blob([staXlsx('Sponsored Products Campaigns', rows)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const a = document.createElement('a');
@@ -5472,7 +5574,7 @@ async function staFileMake(items, tag, name) {
     STM = null;
     staRlBadge();
   }
-  const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = pairs.length;
+  const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = staFoldRows(pairs).length;
   if (lost.length && !n) return `Not downloaded: ${lost[0].no}.`;
   lost.forEach(y => left.push(`${name(y.x)}: ${y.no}`));
   if (!n && left.length) return `Not downloaded: ${left.slice(0, 2).join('; ')}${left.length > 2 ? `; and ${left.length - 2} more` : ''}.`;      // (no file, so nothing has changed: the ticks stay)
@@ -5543,10 +5645,11 @@ function staUndoRow(x) {
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   const E = staEnt(x.brand);
   if (x.kind === 'stock' && !/-ad$/.test((x.stock || {}).act)) return igUndoRow(x, E);      // Inventory Guard's: the campaign's state, the bid (ads/inv-guard.js)
+  if (staMoreKind(x)) return staMoreKind(x).back(x);
   if (x.kind === 'plc') {
     if (x.plc.from == null) return { skip: 'the old % is not on record' };
     return { row: Object.assign(base, { 'Entity': 'Bidding Adjustment', 'Operation': 'Update', 'Placement': x.plc.bulk, 'Percentage': x.plc.from },
-      x.plc.strategy && STA_STRATEGY_BULK[x.plc.strategy] ? { 'Bidding Strategy': STA_STRATEGY_BULK[x.plc.strategy] } : {}) };
+      staPlcStrat(x) ? { 'Bidding Strategy': staPlcStrat(x) } : {}) };
   }
   if (x.kind === 'bid' || x.kind === 'pause') {
     const hit = staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null);
@@ -5628,6 +5731,7 @@ const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); ret
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {
   if (x.kind === 'stock') return typeof igApiCall === 'function' ? igApiCall(x) : null;   // Inventory Guard's own calls (ads/inv-guard.js)
+  if (staMoreKind(x)) return null;      // (no call for these yet: Apply leaves them where they are, ads/camp-kinds.js)
   const hit = x.kind === 'bid' || x.kind === 'pause' ? (staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null)) : null;
   const kw = ct => 'application/vnd.' + ct + '.v3+json';
   if (x.kind === 'bid' || x.kind === 'pause') {
@@ -7238,7 +7342,7 @@ function staXlStSrc() {
   const w = staWin();
   return staXlSrc([['Search terms, nightly', ['srchTerm'], ST.at], ['Keywords and targets, nightly', ['targeting'], ST.at], ['Advertised products', ['adGroup'], ST.at],
     ['Final figures, 7-day sales', ['stSettled', 'tgtSettled'], ST.set && ST.set.at], ['Last 7 days', ['stRecent', 'tgtRecent'], ST.rec && ST.rec.at],
-    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : []));
+    ['IDs, bids and states at Amazon', ['adEntities'], ST.ent && ST.ent.at]].concat(w === '14' || w === '60' ? [[`${w} days`, ['stD' + w, 'tgtD' + w], '']] : staCal(w) ? [[staWinDef(w).t, [staWinDef(w).st, staWinDef(w).tg], '']] : []));
 }
 const STA_XL_SORT = { stake: 'Money at stake / burned', sp: 'Spend', s: 'Sales', acos: 'ACoS', o: 'Orders', c: 'Clicks', cvr: 'CVR', cpc: 'CPC', i: 'Impressions', term: 'Search term' };
 // The workbook of the view on screen (pkExportReg 'st'); null while nothing is read.

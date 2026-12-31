@@ -5,12 +5,24 @@
  * What it checks: the menu entry (Advertising › Optimise, after Search Term Analysis); the page opens at the portfolios; a click
  * goes down four levels (portfolio → campaign → ad group → target → its search terms), each with the breadcrumb, the address
  * and a total that equals the row clicked; Back goes up again one level at a time; a breadcrumb jumps to the top; a reload of a
- * deep address opens that level; no edit control anywhere and nothing saved or sent (only cache reads reach the backend).
+ * deep address opens that level; looking saves and sends nothing (only cache reads reach the backend).
+ * THE CAMPAIGN LEVEL'S EDITS (30 Dec 2026, ads/campaigns-edit.js): a real click on a campaign's switch sends the change to the review list
+ * (the switch itself stays as Amazon has it), Undo takes it back; ticks give one bar with Pause / Turn on, a LOCKED Apply to Amazon and
+ * Send to review; the chips pick which campaigns show; the review list opens on the Campaigns view; on a phone the bar stays inside the
+ * window. Nothing but cache reads reaches the backend in all of it: nothing is sent to Amazon.
+ * THE VALUES AND THE EDIT PANEL (ads/campaigns-panel.js): a click on a daily budget opens the small box, a step and Send to review send it; Edit opens the panel, where the
+ * bidding and a placement are changed together; an ad group's default bid; both stay inside a phone's window.
+ * THE PARENTS TAB (ads/campaigns-parents.js): a click on it, a parent and a child open in place, the switch of that product's ad and the small box from a campaign row, Back to the campaigns, a phone.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: CAMPS_SHOTS=<dir>, else <OS temp>/sellora-campaigns-chrome.   CHROME=<path> for another browser.
  *   node tests/sellora-campaigns-chrome-test.js */
 'use strict';
-const { canRun, start, SP30, CPC30, sum } = require('./sellora-campaigns-harness.js');
+const { canRun, start, sleep, SP30, CPC30, sum, CACHE } = require('./sellora-campaigns-harness.js');
+// Two runners under one parent; the second is advertised in the napkins' ad group too, paused there.
+CACHE.adGroup.d.SP.parent = { B0RUNNER01: 'B0RUNNRPAR', B0RUNNER02: 'B0RUNNRPAR' };
+CACHE.adGroup.d.SP.rows.push({ ag: 'a2', cid: 'c2', a: 'B0RUNNER02', sku: 'RUN-02', s: 40, sp: 12, c: 30, o: 1, i: 700, st: 'a' });
+// The 7 days are there, the 14 and 60 are not.
+CACHE.agD7 = { v: 1, at: CACHE.adGroup.at, err: {}, d: { SP: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [{ ag: 'a1', cid: 'c1', a: 'B0RUNNER01', sku: 'RUN-01', i: 900, c: 60, sp: 30, o: 4, s: 90 }] }, CPC: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [] } } };
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 400) : '')); } };
@@ -91,7 +103,7 @@ let H = null;
   const stLinks = await ev(`[...document.querySelectorAll('#campsTable a')].map(a => a.getAttribute('href')).filter(h => /^#st\\?/.test(h))`);
   ok('…each search term\'s next step links to Search Term Analysis', stLinks.length >= 1 && stLinks.every(h => /brand=SP/.test(h)), stLinks.join(' '));
   await shot('camps-2-search-terms');
-  ok('no input, select or edit button in the table at any level', await ev(`!document.querySelector('#campsTable input, #campsTable select, #campsTable textarea, #campsTable button:not([data-campssort]):not([data-pkpg])')`));
+  ok('no input, select or edit button in the table below the campaign level', await ev(`!document.querySelector('#campsTable input, #campsTable select, #campsTable textarea, #campsTable button:not([data-campssort]):not([data-pkpg])')`));
 
   console.log('== Back, one level at a time ==');
   for (let i = steps.length - 1; i >= 0; i--) {
@@ -112,11 +124,209 @@ let H = null;
   await drawn('pf');
   ok('"All portfolios" in the breadcrumb: back at the top', (await now()).rows.length === 3);
 
-  console.log('== nothing changed anywhere ==');
+  console.log('== looking changed nothing anywhere ==');
+  const posts = () => LOG.filter(l => l.q.cache === undefined && !/^(config|cfg|ping)/.test(Object.keys(l.q)[0] || '')).filter(l => l.method === 'POST');
   const nonRead = LOG.filter(l => l.method !== 'GET' || !l.q.cache);
-  ok('only cache reads reached the backend (' + LOG.length + ' calls)', !LOG.filter(l => l.q.cache === undefined && !/^(config|cfg|ping)/.test(Object.keys(l.q)[0] || '')).some(l => l.method === 'POST'), JSON.stringify(nonRead.slice(0, 3)));
+  ok('only cache reads reached the backend (' + LOG.length + ' calls)', !posts().length, JSON.stringify(nonRead.slice(0, 3)));
   ok('…and adPortfolios read once per visit (2 visits)', LOG.filter(l => l.q.cache === 'adPortfolios').length <= 2, LOG.filter(l => l.q.cache === 'adPortfolios').length);
-  eq('nothing saved to Firebase by this page', (await ev('window.__FB.writes')).slice(fb0).filter(p => !/^(users|presence|seen|prefs)\/|^history\/lsync_state$/.test(p)), []);
+  const saves = async from => (await ev('window.__FB.writes')).slice(from).filter(p => !/^(users|presence|seen|prefs)\/|^history\/lsync_state$/.test(p));
+  eq('nothing saved to Firebase by looking', await saves(fb0), []);
+
+  console.log('== the campaign level: a switch, the ticks, their bar ==');
+  await send('Page.navigate', { url: BASE + '/#camp?pf=SP%3Ap1' });
+  await signedIn();
+  await drawn('cp');
+  await until(`window.__H('!!ST_RL.where')`, 15000, 'the review list read');
+  // what the campaign level shows: each row's switch, what waits under it and its tick; the chips; the bar; the review list's count
+  const cpNow = () => ev(`(() => {
+    const t = e => (e ? e.textContent.replace(/\\s+/g, ' ').trim() : '');
+    const rows = [...document.querySelectorAll('#campsTable tbody tr.camps-row')].map(tr => { const sw = tr.querySelector('.camps-sw'), tk = tr.querySelector('input[data-campstick]');
+      return { key: tr.dataset.campskey, on: sw ? sw.getAttribute('aria-checked') : null, shut: sw ? sw.disabled : null, says: t(tr.querySelector('.camps-swl')), wait: t(tr.querySelector('.camps-wait')), tick: tk ? tk.checked : null }; });
+    const bar = document.getElementById('campsSelBar'), n = document.getElementById('campsRlN'), lock = bar.querySelector('button.pk-apply');
+    return { rows, chips: [...document.querySelectorAll('#campsChips [data-campsshow]')].map(b => b.dataset.campsshow + ' ' + b.querySelector('span').textContent + (b.getAttribute('aria-pressed') === 'true' ? ' on' : '')).join(', '),
+      bar: bar.classList.contains('hide') ? '' : t(bar), picked: [...bar.querySelectorAll('[data-campsbar][aria-pressed="true"]')].map(b => b.dataset.campsbar).join(),
+      lock: lock ? [t(lock), lock.disabled, lock.matches('.is-locked')] : null, why: [...bar.querySelectorAll('.pk-lwhy')].map(e => e.innerText.replace(/\\s+/g, ' ').trim()).join(' | '), rl: n.classList.contains('hide') ? '' : n.textContent, hash: decodeURIComponent(location.hash) };
+  })()`);
+  const row = (S, key) => S.rows.find(r => r.key === key) || {};
+  const open = () => ev(`window.__H('ST_RL.items.filter(x => STA_OPEN_ST.includes(x.status)).map(x => [x.brand, x.cid, (x.stock || {}).act, x.status, x.reason].join(" ")).sort().join(", ")')`);
+  const fb1 = await ev('window.__FB.writes.length');
+  let c = await cpNow();
+  eq('Portfolio Runners: two campaigns, each with a switch as Amazon has it (one on, one paused) and a tick', c.rows.map(r => [r.key, r.on, r.says, r.shut, r.tick]),
+    [['SP:c1', 'true', 'On', false, false], ['SP:c3', 'false', 'Paused', false, false]]);
+  ok('the chips over them: All 2, On 1, Paused 1, Changes waiting 0; All picked', /^all 2 on, on 1, paused 1, above \d+, waiting 0$/.test(c.chips), c.chips);
+  ok('no bar until a campaign is ticked, and nothing waits', c.bar === '' && c.rl === '' && await open() === '', JSON.stringify([c.bar, c.rl]));
+  await shot('camps-3-campaign-level');
+
+  await click('#campsTable [data-campssw="SP:c1"]');
+  await until(`!!document.querySelector('#campsTable tr[data-campskey="SP:c1"] .camps-wait')`, 15000, 'the change under the switch');
+  c = await cpNow();
+  eq('a click on the switch of a campaign that is on: "Pause waiting" under it, and the switch stays on (Amazon has not changed) and shut',
+    [row(c, 'SP:c1').on, row(c, 'SP:c1').shut, row(c, 'SP:c1').wait], ['true', true, 'Pause waiting · Open the list']);
+  eq('…the change is in the review list, as a campaign pause from this page', await open(), 'SP c1 pause-cp review camp');
+  ok('…the review list\'s count says 1, the chip "Changes waiting" 1', c.rl === '1' && /waiting 1$/.test(c.chips), JSON.stringify([c.rl, c.chips]));
+  ok('…the other campaign is as it was', row(c, 'SP:c3').on === 'false' && !row(c, 'SP:c3').shut && !row(c, 'SP:c3').wait, JSON.stringify(row(c, 'SP:c3')));
+  ok('…the page still shows the campaign level (the click did not open the campaign)', await ev(`window.__H('CAMPS.last.level')`) === 'cp' && /pf=SP:p1$/.test(c.hash), c.hash);
+  const said = await ev(`(() => { const t = document.getElementById('pkToast'); return t.classList.contains('hide') ? '' : t.textContent.replace(/\\s+/g, ' ').trim(); })()`);
+  ok('…and it says so, with Undo', /1 change sent to the review list/.test(said) && await ev(`!!document.querySelector('#pkToast [data-undoadd]')`), said);
+
+  await click('#pkToast [data-undoadd]');
+  await until(`!document.querySelector('#campsTable tr[data-campskey="SP:c1"] .camps-wait')`, 15000, 'the change taken back');
+  c = await cpNow();
+  ok('Undo: nothing waits, the switch can be pressed again', await open() === '' && row(c, 'SP:c1').shut === false && c.rl === '' && /waiting 0$/.test(c.chips), JSON.stringify([await open(), row(c, 'SP:c1'), c.rl, c.chips]));
+
+  await click('#campsTable input[data-campstick="SP:c1"]');
+  await until(`!document.getElementById('campsSelBar').classList.contains('hide')`, 8000, 'the bar of ticked campaigns');
+  await click('#campsTable input[data-campstick="SP:c3"]');
+  await until(`/^2 selected/.test(document.getElementById('campsSelBar').textContent.trim())`, 8000, 'two ticked');
+  c = await cpNow();
+  ok('two ticks: the bar counts them and their spend, Pause picked first (1 on), Turn on beside it (1 paused)', /^2 selected · \$217 spend/.test(c.bar) && /Pause 1/.test(c.bar) && /Turn on 1/.test(c.bar) && c.picked === 'pause' && /Send 1 to review/.test(c.bar), c.bar + ' | ' + c.picked);
+  eq('…Apply to Amazon stands in the bar, locked', c.lock, ['🔒 Apply to Amazon', true, true]);
+  eq('…with why, in the words every page uses', c.why, "Apply is locked: Sellora can't change ads at Amazon yet. Use Send to review for now.");
+  ok('…the ticks did not open a campaign', await ev(`window.__H('CAMPS.last.level')`) === 'cp');
+  await ev(`document.querySelector('#campsSelBar button.pk-apply').click()`);
+  await click('#campsSelBar [data-campsbar="on"]');
+  await until(`document.querySelector('#campsSelBar [data-campsbar="on"]').getAttribute('aria-pressed') === 'true'`, 8000, 'Turn on picked');
+  await shot('camps-4-ticked-bar');
+  await click('#campsSelBar [data-campsbar="review"]');
+  await until(`!!document.querySelector('#campsTable tr[data-campskey="SP:c3"] .camps-wait')`, 15000, 'the paused campaign\'s change');
+  c = await cpNow();
+  eq('Turn on, then Send to review: only the paused campaign is asked for, "Turn on waiting" under its switch', [await open(), row(c, 'SP:c3').wait, row(c, 'SP:c3').on], ['SP c3 enable-cp review camp', 'Turn on waiting · Open the list', 'false']);
+  ok('…its tick is off, the other one stays ticked: 1 selected', row(c, 'SP:c3').tick === false && row(c, 'SP:c1').tick === true && /^1 selected/.test(c.bar), JSON.stringify([c.rows.map(r => r.tick), c.bar]));
+
+  await click('#campsChips [data-campsshow="waiting"]');
+  await until(`document.querySelectorAll('#campsTable tbody tr.camps-row').length === 1`, 8000, 'the chip\'s rows');
+  c = await cpNow();
+  ok('the chip "Changes waiting": only that campaign, and the address keeps the chip', c.rows.length === 1 && c.rows[0].key === 'SP:c3' && /show=waiting/.test(c.hash) && /waiting 1 on$/.test(c.chips), JSON.stringify([c.rows.map(r => r.key), c.hash, c.chips]));
+  await click('#campsChips [data-campsshow="all"]');
+  await until(`document.querySelectorAll('#campsTable tbody tr.camps-row').length === 2`, 8000, 'every campaign again');
+
+  console.log('== a daily budget, and the edit panel ==');
+  const pop = () => ev(`(() => { const p = document.getElementById('campsPop'), r = p.getBoundingClientRect(); return p.classList.contains('hide') ? null : { text: p.textContent.replace(/\\s+/g, ' ').trim(), whole: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, focus: document.activeElement.id,
+    lock: !!p.querySelector('button.pk-apply.is-locked:disabled') }; })()`);
+  ok('the table is as wide as its card: nothing to scroll sideways with the budgets in it', await ev(`(() => { const b = document.getElementById('campsBody'); return b.scrollWidth <= b.clientWidth + 1; })()`), await ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth, b.clientWidth].join(); })()`));
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c1"]');
+  let q = await pop();
+  ok('a click on a daily budget: the box beside it, whole in the window, the field ready to type in, Apply to Amazon locked', !!q && q.whole && q.focus === 'campsPopIn' && q.lock && /Now \$25\.00/.test(q.text), JSON.stringify(q));
+  ok('…and the campaign did not open', await ev(`window.__H('CAMPS.last.level')`) === 'cp');
+  await click('#campsPop [data-campspop="set"][data-v="30.00"]');
+  ok('+20%: "$25.00 → $30.00, +20%"', /\$25\.00 → \$30\.00, \+20%/.test((await pop()).text), (await pop()).text);
+  await shot('camps-7-budget-box');
+  await click('#campsPopGo');
+  await until(`/30\\.00 waiting/.test(document.querySelector('#campsTable tr[data-campskey="SP:c1"]').textContent)`, 15000, 'the budget waiting');
+  ok('Send to review: the box is shut, the change is in the list and under the budget', await pop() === null && /SP c1 {2}review camp/.test(await open()), await open());
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c3"]');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await until(`document.getElementById('campsPop').classList.contains('hide')`, 8000, 'Escape shuts the box');
+  ok('Escape shuts the box and goes back to its button', await ev(`document.activeElement.dataset.k`) === 'SP:c3');
+
+  await click('#campsTable [data-campsedit="SP:c1"]');
+  await until(`!document.getElementById('pkDrawer').classList.contains('hide') && !!document.querySelector('#pkDrBody [data-campspnset="strat"]')`, 8000, 'the edit panel');
+  await sleep(400);
+  const panel = () => ev(`(() => { const p = document.getElementById('pkDrPanel'), f = document.getElementById('campsPnFoot'); return { title: document.getElementById('pkDrTitle').textContent, foot: f.textContent.replace(/\\s+/g, ' ').trim(), over: p.scrollWidth - p.clientWidth,
+    bud: p.querySelector('[data-campspnin="budget"]').disabled, lock: !!f.querySelector('button.pk-apply.is-locked:disabled') }; })()`);
+  q = await panel();
+  ok('Edit: the panel of that campaign, its budget shut (one waits), Apply to Amazon locked, nothing changed yet', q.title === 'SP - Runner - Broad' && q.bud && q.lock && /^Nothing changed yet/.test(q.foot) && q.over <= 0, JSON.stringify(q));
+  await click('#pkDrBody [data-campspnset="strat"][data-v="MANUAL"]');
+  await ev(`(() => { const i = document.querySelector('#pkDrBody [data-campspnin="tos"]'); i.value = '40'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  q = await panel();
+  ok('fixed bids and top of search 40%: "2 changes", both written out', /^2 changes: Bidding Down only → Fixed bids · Top of Search \+20% → \+40%/.test(q.foot), q.foot);
+  await shot('camps-8-edit-panel');
+  await click('#campsPnFoot [data-campspn="review"]');
+  await until(`/^Nothing changed yet/.test(document.getElementById('campsPnFoot').textContent) && /Fixed bids waiting/.test(document.getElementById('pkDrBody').textContent)`, 15000, 'both sent');
+  ok('sent together: the panel shows both waiting', /\+40% waiting/.test(await ev(`document.getElementById('pkDrBody').textContent.replace(/\\s+/g, ' ')`)));
+  await click('#pkDrClose');
+  await send('Page.navigate', { url: BASE + '/#camp?pf=SP%3Ap1&cp=SP%3Ac1' });
+  await drawn('ag');
+  await click('#campsTable [data-campsval="agbid"]');
+  ok('one level down: the ad group\'s default bid opens the same box', /Default bid.*Now \$0\.75/.test(((await pop()) || {}).text || ''), JSON.stringify(await pop()));
+  await shot('camps-9-ad-group');
+  await click('#campsPop [data-campspop="close"]');
+  await send('Page.navigate', { url: BASE + '/#camp?pf=SP%3Ap1' });
+  await drawn('cp');
+  await until(`!!document.querySelector('#campsTable tr[data-campskey="SP:c3"] .camps-wait [data-openrl]')`, 8000, 'the campaigns again');
+
+  await click('#campsTable tr[data-campskey="SP:c3"] .camps-wait [data-openrl]');
+  await until(`!document.getElementById('stRl').classList.contains('hide') && !!document.querySelector('#stRlTable tbody tr')`, 15000, 'the review list');
+  const rl = await ev(`({ view: [...document.querySelectorAll('#stRlViews [aria-pressed="true"]')].map(b => b.dataset.rlview).join(), text: document.getElementById('stRlTable').textContent.replace(/\\s+/g, ' ') })`);
+  ok('"Open the list": the review list, on the Campaigns view, with the campaign and what was asked', rl.view === 'camp' && /SP - Runner - Phrase/.test(rl.text), JSON.stringify(rl).slice(0, 300));
+  await shot('camps-5-review-list');
+  await click('#stRlX');
+  await until(`document.getElementById('stRl').classList.contains('hide')`, 8000, 'the review list shut');
+
+  console.log('== the same on a phone ==');
+  await H.size(390, 844, true);
+  await sleep(500);
+  await drawn('cp');
+  await ev(`document.getElementById('campsSelBar').scrollIntoView({ block: 'center' })`);
+  await H.settle();
+  const ph = await ev(`(() => {
+    const W = document.documentElement.clientWidth, inW = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -0.5 && r.right <= W + 0.5; };
+    const bar = document.getElementById('campsSelBar');
+    return { w: W, page: document.documentElement.scrollWidth, bar: inW(bar), btns: [...bar.querySelectorAll('button')].map(b => [b.textContent.trim().slice(0, 14), inW(b)]),
+      sw: [...document.querySelectorAll('#campsTable .camps-sw')].map(inW), ticks: [...document.querySelectorAll('#campsTable tbody input[data-campstick]')].map(inW),
+      chips: [...document.querySelectorAll('#campsChips [data-campsshow]')].map(inW) };
+  })()`);
+  ok('the page is no wider than the phone', ph.page <= ph.w + 1, JSON.stringify([ph.page, ph.w]));
+  ok('the bar and each of its buttons inside the window', ph.bar && ph.btns.length >= 5 && ph.btns.every(b => b[1]), JSON.stringify(ph.btns));
+  ok('each campaign\'s switch and tick, and the chips, inside the window', ph.sw.length === 2 && ph.sw.every(Boolean) && ph.ticks.length === 2 && ph.ticks.every(Boolean) && ph.chips.length === 5 && ph.chips.every(Boolean), JSON.stringify([ph.sw, ph.ticks, ph.chips]));
+  await shot('camps-6-phone', true);
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c3"]');
+  q = await pop();
+  ok('on a phone the box of a budget is whole in the window', !!q && q.whole, JSON.stringify(q));
+  await shot('camps-10-phone-box');
+  await click('#campsPop [data-campspop="close"]');
+  await click('#campsTable [data-campsedit="SP:c3"]');
+  await until(`!!document.querySelector('#pkDrBody [data-campspnset="strat"]')`, 8000, 'the panel on a phone');
+  await sleep(400);
+  q = await panel();
+  ok('…and nothing in the edit panel is past its edge', q.over <= 0, JSON.stringify(q));
+  await shot('camps-11-phone-panel');
+  await click('#pkDrClose');
+  await H.size(1366, 900);
+
+  console.log('== the Parents tab ==');
+  await send('Page.navigate', { url: BASE + '/#camp' });
+  await drawn('pf');
+  await click('#campsTabs [data-campstab="par"]');
+  await until(`document.querySelectorAll('#campsTable tr.cpar-par').length === 3`, 15000, 'the parents');
+  ok('a click on Parents: three parents, the tab in the address, its own four windows of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-cparwin]').length`) === 4, await ev('location.hash'));
+  await click('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] .cpar-x');
+  await until(`document.querySelectorAll('#campsTable tr.cpar-kid').length === 2`, 8000, 'its two children');
+  await click('#campsTable tr.cpar-kid[data-k="SP:B0RUNNER02"] .cpar-x');
+  await until(`!!document.querySelector('#campsTable tr.cpar-run')`, 8000, 'the campaigns of the child');
+  await click('[data-cparwin="7"]');
+  await until(`document.querySelector('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] td[data-l="Spend"]').textContent.trim() === '$30'`, 8000, 'the 7 days');
+  ok('7 days: their own figures, the parent and the child still open', await ev(`document.querySelectorAll('#campsTable tr.cpar-run').length`) === 1 && /win=7/.test(await ev('location.hash')), await ev('location.hash'));
+  await click('[data-cparwin="30"]'); await sleep(200);
+  const run = () => ev(`document.querySelector('#campsTable tr.cpar-run').textContent.replace(/\\s+/g, ' ')`);
+  ok('its two children, and under one its campaign, shared by two products', /SP - Napkins - Auto.*Shared by 2 products/.test(await run()), await run());
+  const fits = () => ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()`);
+  eq('nothing to scroll sideways at 1366 px', (await fits()).map(v => v <= 1), [true, true]);
+  await H.size(1280, 800); await sleep(500);
+  eq('…nor at 1280 px', (await fits()).map(v => v <= 1), [true, true]);
+  await shot('camps-12-parents');
+  await click('#campsTable tr.cpar-run [data-cparad]');
+  await until(`/waiting/.test(document.querySelector('#campsTable tr.cpar-run').textContent)`, 15000, 'the ad waits');
+  ok('the switch of this product\'s ad: it waits in the review list, the switch stays as Amazon has it', await ev(`(() => { const b = document.querySelector('#campsTable tr.cpar-run [data-cparad]'); return b.disabled && b.getAttribute('aria-checked') === 'false'; })()`));
+  await click('#campsTable tr.cpar-run [data-campsval="budget"]');
+  q = await pop();
+  ok('the campaign\'s budget opens the same small box', !!q && /Daily budget.*Now \$15\.00/.test(q.text) && q.whole, JSON.stringify(q));
+  await click('#campsPop [data-campspop="close"]');
+  await H.size(390, 844, true); await sleep(600);
+  ok('on a phone the page is no wider than the window', (await fits())[1] <= 1, JSON.stringify(await fits()));
+  ok('…and the row\'s values are inside it', await ev(`[...document.querySelectorAll('#campsTable tr.cpar-run :is(button, a)')].filter(e => e.getClientRects().length).every(e => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= document.documentElement.clientWidth + 0.5; })`));
+  await shot('camps-13-parents-phone', true);
+  await H.size(1366, 900);
+  await ev('history.back()');
+  await until(`window.__H('CAMPS.tab') === '' && window.__H('CAMPS.last && CAMPS.last.level') === 'pf' && !document.querySelector('#campsTable tr.cpar-par')`, 8000, 'Back');
+  ok('Back: the campaigns again', true);
+
+  console.log('== nothing was sent anywhere ==');
+  ok('still only cache reads at the backend: nothing was sent to Amazon', !posts().length, JSON.stringify(posts().slice(0, 3)));
+  const kept = await saves(fb1);
+  // (Sellora itself takes the day's sales-rank snapshot a while after anyone signs in, whatever page is open: listing/bsr-audit.js bsrDaily)
+  const own = kept.filter(p => p !== 'bsrweeks/__days');
+  ok('what was saved: the review list\'s own records only (adsActions)', own.length > 0 && own.every(p => /^(delete )?adsActions\//.test(p)), JSON.stringify(kept));
   const pageErrs = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
   ok('no error in the page', !pageErrs.length, pageErrs.slice(0, 3).join(' | '));
   ok('nothing outside reached (blocked: ' + blocked.length + ')', true);

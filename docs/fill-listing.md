@@ -387,6 +387,36 @@ sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
 Nothing is read any more. What was read stays on the page, with the time of the last read beside it.
 
+## Which product an ad was for: 7, 14 and 60 days (from 30 Dec 2026, Vishesh)
+
+Campaigns' **Parents** tab shows each product's own spend and sales in every campaign. It opens on the 30 days to yesterday, which the nightly has; its 7, 14 and 60 days stay shut, "not read yet", until the
+timer `adproducts` (`backend/src/modules/ads/timers/ad-products.ts`) has read them, **read only**. Old Sellora never kept them, so there is nothing to compare and nothing for the mirror to copy: it can go live
+on **any day**. **No SQL and no new setting is needed.**
+
+| Caches into `MIRROR_SKIP` (all three) | What they hold | When it runs |
+|---|---|---|
+| agD7, agD14, agD60 | the spend, clicks, orders and 7-day sales of every advertised product in each ad group, the last 7, 14 and 60 days to yesterday (Amazon's day), both brands | a pass a day, from 19:00 India time: 8 reports, at most 6 asked every 10 minutes |
+
+**Switch it on, on the droplet** (after the deploy that holds this code):
+
+1. Add the names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when they are there already), and look:
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*agD7' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,agD7,agD14,agD60/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+2. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+3. `sudo /opt/sellora/sellora adsjobs status`: `adproducts` says `LIVE`. Before 19:00 it waits; to have it at once: `sudo /opt/sellora/sellora adsjobs adproducts --reset`, and the timer's next ticks do the
+   rest, within about half an hour. The three buttons open by themselves.
+
+To look before switching it on (side copies only, the page does not change): `sudo /opt/sellora/sellora adsjobs adproducts --until-done`.
+
+**One server at a time**, and the **kill switch**: take the names out, look, and restart as in step 2:
+```
+sudo sed -i 's/,agD7,agD14,agD60//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+Nothing is read any more; the page keeps the last days that were read, with their dates beside them.
+
 ## Amazon's Ad IDs, once a day (from 26 Dec 2026, Vishesh)
 
 Ads on a product that is out of stock can go on spending. A whole campaign can be paused through Sellora's bulk file; **one product ad** can not, because

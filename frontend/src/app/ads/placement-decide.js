@@ -39,7 +39,8 @@
  *   only narrow what is shown — decisions are judged on the whole campaign first — on both halves: the decisions, and the
  *   table of spend with no orders below (the chart and the totals table are not split by campaign: they say so).
  *   DATE WINDOW (STA_WIN, shared and remembered): 30 days = plcSettled (the default; decisions). 7 days = plcRecent: "sales
- *   still coming in", no Raise / Lower from it (Watch, with the reason). 14 and 60 = plcD14 / plcD60, greyed "coming soon"
+ *   still coming in", no Raise / Lower from it (Watch, with the reason). Last week and This month = plcLastWeek / plcMonth
+ *   (29 Dec 2026), the same: Watch only. 14 and 60 = plcD14 / plcD60, greyed "coming soon"
  *   until those caches exist (rows in plcSettled's shape), then on by themselves; they end yesterday, so Watch only too (22 Dec
  *   2026: any window whose last day is under 8 days back). The data line names the days.
  *   UNITS: "campaigns" and "campaign × placement rows"; the cards, the chips and the table count the same set.
@@ -100,19 +101,26 @@ const plxPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + '%'
 const plxRange = P => (P.from ? staShortDay(P.from) + ' – ' + staShortDay(P.to) : 'days');
 const plxWinTxt = P => (!(P && P.settled) ? 'Last 30 days · 30-day sales'
   : P.win === '7' ? `Last 7 days ${plxRange(P)} · sales still coming in`
-    : P.win && P.win !== '30' ? `${P.win} days ${plxRange(P)} · ${P.recent ? 'sales still coming in' : '7-day sales'}` : `Final figures ${plxRange(P)} · 7-day sales`);
+    : P.win && P.win !== '30' ? `${plxWinName(P.win)} ${plxRange(P)} · ${P.recent ? 'sales still coming in' : '7-day sales'}` : `Final figures ${plxRange(P)} · 7-day sales`);
 
 /* ---------- the date window (shared with Search Term Analysis and N-Gram: STA_WIN) ---------- */
-// A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), 14 / 60 plcD14 / plcD60 (ST.wx).
-function plxWinPack(k) { return k === '30' ? ST.plc : k === '7' ? ST.plcr : (ST.wx || {})['plcD' + k] || null; }
+// A window's name in a sentence: "14 days", "60 days"; "Last week", "This month" (the calendar windows, 29 Dec 2026).
+const plxWinName = k => (staCal(k) ? staWinDef(k).t : k + ' days');
+// The cache a window's placement report is read from, beyond 30 and 7 days: plcD14 / plcD60, plcLastWeek / plcMonth.
+const plxWinSrc = k => (staCal(k) ? staWinDef(k).plc : 'plcD' + k);
+// A window's placement report: 30 days plcSettled (ST.plc), 7 days plcRecent (ST.plcr), the others in ST.wx (plxWinSrc).
+function plxWinPack(k) { return k === '30' ? ST.plc : k === '7' ? ST.plcr : (ST.wx || {})[plxWinSrc(k)] || null; }
 // A window's days in Placement's own report: { from, to, settled } of the first brand holding it, or null (the chip keeps its
 // second line).
 function plxWinDays(k) {
-  const W = plxWinPack(k), x = W && W.d ? ['SP', 'CPC'].map(b => W.d[b]).find(y => y && (y.from || W.from)) : null;
+  const W = plxWinPack(k);
+  if (staCal(k)) return staCalHeld(k, W);           // a calendar window: only a report for its own days
+  const x = W && W.d ? ['SP', 'CPC'].map(b => W.d[b]).find(y => y && (y.from || W.from)) : null;
   return x ? { from: x.from || W.from, to: x.to || W.to, settled: k === '30' ? true : undefined } : null;
 }
-// Can Placement show this window? 30 days always; the others once their report is there.
-const plxWinOn = k => k === '30' || !!(plxWinPack(k) || {}).d;
+// Can Placement show this window? 30 days always; the others once their report is there; Last week and This month while
+// their placement report is for those days (search-terms.js staCalOff).
+const plxWinOn = k => k === '30' || (staCal(k) ? !staCalOff(k, [plxWinSrc(k)]) : !!(plxWinPack(k) || {}).d);
 // The window in use: the one picked on any of the three pages, or 30 days while Placement has no report for it.
 const plxWin = () => (plxWinOn(STA_WIN) ? STA_WIN : '30');
 
@@ -214,13 +222,14 @@ function plxModel(o) {
       }
     });
   }
-  // The window (shared with the other two pages): its report, and whether its sales are still coming in (recent: 7 days, and
-  // 14 or 60 that end under 8 days back).
-  const win = o ? '30' : plxWin(), W = plxWinPack(win);
-  const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7', ent: !!ST.ent, rlOpen: open };
+  // The window (shared with the other two pages): its report, and whether its sales are still coming in (recent: 7 days, 14
+  // or 60 that end under 8 days back, and Last week and This month always).
+  const win = o ? '30' : plxWin(), W = plxWinPack(win), cal = staCal(win);
+  const out = { brands, camps: [], rows: [], from: '', to: '', settled: !!W, win, recent: win === '7' || cal, ent: !!ST.ent, rlOpen: open };
   brands.forEach(b => {
     const pack = W && W.d && W.d[b];
     if (!pack) return;
+    if (cal && !staCalOk(win, pack.from || W.from)) return;   // this brand's report is another week's or month's: no figures for these days
     if (!out.from && (pack.from || W.from)) { out.from = pack.from || W.from; out.to = pack.to || W.to; }
     if (win !== '30' && !staWinFinal(pack.to || W.to)) out.recent = true;
     // The last 7 days shown under the spend (not counted): not with the 7-day window itself.
@@ -284,7 +293,7 @@ function plxModel(o) {
         const m = PLX_META[r.pk];
         r.cur = m && m.ix >= 0 && ent ? Number(ent[m.ix]) || 0 : null;
         plxDecide(r, c, open, last, now);
-        // 7 days, and 14 or 60 that end yesterday: sales are still coming in — no Raise or Lower from it, Watch with the reason.
+        // 7 days, 14 or 60 that end yesterday, last week and this month: sales are still coming in — no Raise or Lower from it, Watch with the reason.
         if (out.recent && (r.dec === 'raise' || r.dec === 'lower')) {
           r.why = `Would ${r.dec}: ${r.why} — Watch: the last 7 days' sales are still coming in, so no Raise or Lower from ${win === '7' ? 'them' : 'this window'} (switch to ${STA_WIN30} to act)`;
           r.dec = 'watch'; r.chip = 'watch'; r.to = null; r.can = false;
@@ -415,7 +424,7 @@ function plxRlBadge() {
 function plxWinBar() {
   staWinBar('plcWinSeg', { on: plxWinOn, cur: plxWin(), need: k => `the ${k}-day placement report`, days: plxWinDays,
     seven: 'The last 7 days. Sales are still coming in, so no placement is raised or lowered from it: Watch only.',
-    src: k => 'plcD' + k, soft: 'Its last days\' sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
+    src: plxWinSrc, soft: 'Its last days\' sales are still coming in, so no placement is raised or lowered from it: Watch only.' });
 }
 // The bar (Search Term Analysis's and N-Gram's pieces, reused): the window switch, the filter lists, the chips with "Showing
 // X of Y campaigns", the 7-day note and the no-target warning at the top.
@@ -476,7 +485,7 @@ function plxDataLine(P) {
   const parts = [];
   if (P.settled) parts.push(P.win === '7'
     ? `Decisions over <b>the last 7 days, ${staEsc(plxRange(P))}</b>: sales still coming in — Watch only, no Raise or Lower.`
-    : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(P.win)} days, ${staEsc(plxRange(P))}</b>, with 7-day sales${P.recent ? ': the last days\' sales are still coming in — Watch only, no Raise or Lower.' : '.'}`
+    : P.win && P.win !== '30' ? `Decisions over <b>${staEsc(staCal(P.win) ? plxWinName(P.win).toLowerCase() : plxWinName(P.win))}, ${staEsc(plxRange(P))}</b>, with 7-day sales${P.recent ? ': the last days\' sales are still coming in — Watch only, no Raise or Lower.' : '.'}`
       : `Decisions judged on <b>final figures, ${staEsc(plxRange(P))}</b>, with 7-day sales as in the Ads console. The last 7 days show under the spend and are not counted.`);
   if (staFOn()) parts.push('Filters narrow what is shown only: every decision is judged on the whole campaign. Placement figures are per campaign, so they cover every product in it.');
   const dif = plxSpendDiff(P);
@@ -543,7 +552,7 @@ function plxKpis(P) {
   // Window and scope after a money card's label (Stage 4): its days, settled or calendar, and the brand(s); "filtered" when
   // the filters leave campaigns out.
   const wk = !P.settled || !P.all.length ? 'last 30 days'
-    : adsKit(() => adsWinTxt(P.win === '7' ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
+    : adsKit(() => adsWinTxt(P.win === '7' || staCal(P.win) ? 'calendar' : P.win && P.win !== '30' ? (staWinFinal(P.to) ? 'settled' : 'calendar') : 'settled', P.from, P.to));
   const sc = adsKit(() => pkScope(wk, pkBrandsTxt(P.brands), P.total > P.all.length ? 'filtered' : ''));
   const card = (ic, c, label, big, sub, tag, chip, head) => `
     <div class="adx-box plx-kpi${chip ? ' plx-click' : ''}" style="--c:${c};--adx-glow:.10" title="${staEsc(TIP[label] || `${label.replace(/ ACoS$/, '')}: ad spend ÷ ad sales of that placement over the campaigns shown, ${src || 'this window'}.`)}"${chip ? ` data-chip="${chip}" role="button" tabindex="0"` : ''}>
@@ -699,7 +708,7 @@ function plxItem(r) {
   return {
     id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), v: 2, brand: r.brand, kind: 'plc', key: r.key, pathKey: '',
     term: '', target: m.name, kw: '', mt: '', kid: '', cid: r.cid, ag: '', cn: c.cn, agn: '',
-    ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: !c.win || c.win === '30' ? 'settled' : c.win + 'd' },
+    ev: { c: r.c, sp: staR2(r.sp), o: r.o, s: staR2(r.s), win: !c.win || c.win === '30' ? 'settled' : staCal(c.win) ? c.win : c.win + 'd' },
     plc: { pk: r.pk, name: m.name, amz: m.amz, bulk: m.bulk, ix: m.ix, from: r.cur, to: r.to, strategy: c.strategy || '' },
     api: { call: 'PUT /sp/campaigns', body: { campaigns: [{ campaignId: r.cid, dynamicBidding: Object.assign(c.strategy ? { strategy: c.strategy } : {}, { placementBidding: pb }) }] } },
     what: `${m.name} ${plxPct(r.cur)} → ${plxPct(r.to)}`, why: r.why,
@@ -748,7 +757,7 @@ function plxDrOpen(key) {
   const why = one ? clean(plxDecCell(one)) : `<p>${n ? `<b>${n} placement change${n === 1 ? '' : 's'}</b> proposed in this campaign.` : 'No placement change proposed in this campaign.'}</p>`;
   const history = pkHistoryHtml(h => h.brand === b && h.kind === 'plc' && String(h.cid) === String(c.cid), 'No placement change by Sellora in this campaign yet.');
   return pkRecOpen({ key: 'plx:' + key, brand: b, reason: 'placement', title: one ? `${c.cn} · ${one.name}` : c.cn, sub: `${staBrandName(b)} · ${staInt(c.rows.length)} placements`,
-    why, own, rows, win: W.win, d7: W.d7, bidH: 'Adjustment', numbers, history, advertised: [String(c.cid)], winShort: P.win === '7' ? '7 d' : (P.win || '30') + ' d',
+    why, own, rows, win: W.win, d7: W.d7, bidH: 'Adjustment', numbers, history, advertised: [String(c.cid)], winShort: P.win === '7' ? '7 d' : staCal(P.win) ? plxWinName(P.win) : (P.win || '30') + ' d',
     done: () => renderPlx(), reopen: () => plxDrOpen(key), whereEmpty: 'No placement read for this campaign.' });
 }
 // Send rows to the review list. Two changes to the same placement never both wait. btn: the button pressed ("Saving…" until every row has answered);
@@ -815,7 +824,7 @@ function plxLegend() {
   const L = (t, items) => `<section><h4>${t}</h4><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
   $('plxLegendBody').innerHTML = L('What it is judged on', [
     'Each campaign × placement over the <b>days with final figures</b> (8–37 days ago), with <b>7-day sales</b> as in the Ads console. The last 7 days show under the spend and are not counted.',
-    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days (days 8–37 ago, final figures) is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports.',
+    'The <b>date window</b> is the one picked on Search Term Analysis and N-Gram too (remembered on this device). 30 days (days 8–37 ago, final figures) is the default. 7 days: sales still coming in — no Raise or Lower from it, Watch with the reason. 14 and 60 days end yesterday too, so the same; they switch on by themselves once the backend writes those reports. Last week (Sunday to Saturday) and This month (the 1st to yesterday) hold days whose sales are still coming in, so the same again; each is on while its report is for those days.',
     '<b>Filters</b> (parent product, child SKU / ASIN, campaign, out of stock / under 15 days) pick campaigns through their ad groups: a campaign matches when any of its ad groups advertises the product. Placement figures are per campaign, so they cover every product in it. Filters only narrow what is shown: every decision is judged on the whole campaign.',
     'The <b>target ACoS</b> and break-even are the ones every page reads: the brand\'s own in Lists & settings. With none, the warning at the top says so — never a hidden default.',
     'The chart and the two tables under the decisions come from a different report — the nightly one, the <b>last 30 days with 30-day sales</b> — so their totals differ slightly from the cards and decisions. Each part says its window.',
@@ -940,7 +949,7 @@ function plxXlSpec() {
   const sortK = { c: 'Clicks', sp: 'Spend', s: 'Sales', o: 'Orders', acos: 'ACoS' };
   const sources = staXlSrc([['7-day placement reports', ['plcSettled'], ST.plc && ST.plc.at], ['Last 7 days', ['plcRecent'], ST.plcr && ST.plcr.at],
     ['Current adjustments, budgets and states', ['adEntities'], ST.ent && ST.ent.at], ['Advertised products', ['adGroup'], ST.at]]
-    .concat(win === '14' || win === '60' ? [[`${win}-day placement report`, ['plcD' + win], '']] : [])).concat([['Nightly placements', nightly ? PLC.at || '' : '']]);
+    .concat(win === '14' || win === '60' ? [[`${win}-day placement report`, ['plcD' + win], '']] : staCal(win) ? [[`${plxWinName(win)}: placement report`, [plxWinSrc(win)], '']] : [])).concat([['Nightly placements', nightly ? PLC.at || '' : '']]);
   return { page: 'Placement', brand: pick === 'ALL' ? 'All' : staBrandName(pick),
     from: String((P.settled ? P.from : A && A.first) || '').slice(0, 10), to: String((P.settled ? P.to : A && A.last) || '').slice(0, 10),
     winNote: P.settled ? plxWinTxt(P) : lowWin, sources, filters, totals,
@@ -971,7 +980,7 @@ const PLX_F = (typeof pkFilters === 'function') ? pkFilters('plc', {
   form: { brand: 'plcBrand', q: 'plxFilter', place: 'plxPlace', state: 'plxState' },
   get: () => ({ win: STA_WIN, act: PLX_ACT || (PLX_PICKED ? 'all' : '') }),
   set: (o, reset) => {
-    if (STA_WINS.some(w => w.k === o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
+    if (staWinHas(o.win)) { STA_WIN = o.win; try { localStorage.setItem(STA_WIN_KEY, o.win); } catch (e) { /* this visit */ } staWinShare(o.win); } else if (reset) STA_WIN = '30';
     if (o.act && (PLX_CHIPS.some(c => c[0] === o.act) || PLX_TABS.some(c => c[0] === o.act))) { PLX_ACT = o.act; PLX_PICKED = true; } else if (reset || o.act === 'all') { PLX_ACT = ''; PLX_PICKED = true; }
     PLX_PG = 0;
     PLX_SEL.clear();
