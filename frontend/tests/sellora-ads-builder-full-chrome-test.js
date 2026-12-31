@@ -364,7 +364,9 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
   await part('amazon', 'What Amazon would bid, and the categories it suggests', async () => {
     await full();
     // a stand-in for new Sellora's backend: nothing is asked anywhere
-    await Hm(`(() => { window.__asks = []; onNewBackend = r => /^ads:/.test(r); dpPost = async (route, q) => { window.__asks.push(route); await new Promise(r => setTimeout(r, 300));
+    await Hm(`(() => { window.__asks = []; onNewBackend = r => /^ads:/.test(r); if (!API || !API.url) API = { url: 'https://backend.test/', key: 'x' };
+      const net = window.fetch; window.fetch = async (u, o) => { const route = new URL(String(u && u.url || u), location.href).searchParams.get('route') || ''; if (!/^ads:(bids|cats)$/.test(route)) return net.call(window, u, o); window.__asks.push(route); await new Promise(r => setTimeout(r, 300)); return new Response(JSON.stringify(answer(route, JSON.parse(o.body)))); };
+      const answer = (route, q) => {
       if (route === 'ads:bids') return { ok: true, bids: q.list.filter(x => x.t !== 'napkins').map((x, i) => ({ k: x.k, t: x.t, lo: 0.52, mid: 0.71 + i / 50, hi: 1.12 })) };
       return { ok: true, cats: ['Cloth Napkins', 'Table Linens', 'Kitchen & Table Linens', 'Placemats', 'Tablecloths', 'Table Runners', 'Paper Napkins', 'Napkin Rings', 'Dish Cloths & Towels'].map((t, i) => ({ id: String(1063302 + i), t, path: 'Home & Kitchen > Kitchen & Dining > ' + t, n: i ? 24000 - i * 900 : 0 })) }; };
       const g = fuG(CB.f), p = ST.ag.SP.rows[0]; g.prods = [{ sku: p.sku, asin: p.a }]; fuAddKw(g, ['cloth napkins', 'linen napkins', 'napkins'], ['phrase', 'exact'], () => 0.6); CB.f.at = Date.now(); renderBuilder(); return 1; })()`);
