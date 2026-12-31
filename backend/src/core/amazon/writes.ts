@@ -13,7 +13,8 @@
  *   Not SP-API, still a write: the feed upload, a PUT of the feed's JSON to the address Amazon hands out
  *                         (createFeedDocument's `url`) — guardAmazonUpload below (lfeed:send).
  *   Ads writes today:     none — every Ads POST in the code asks for a report, lists (/sp/…/list, /portfolios/list), reads the
- *                         change history (/history) or asks for suggested bids (/sp/targets/bid/recommendations). */
+ *                         change history (/history) or asks for suggested bids and categories (/sp/targets/bid/recommendations,
+ *                         /sp/targets/categories/recommendations). */
 import { AppError } from '../lib/errors.ts';
 
 /** One listing: /listings/2021-08-01/items/{sellerId}/{sku} (the SKU encoded, as every caller sends it). */
@@ -132,6 +133,8 @@ export const ADS_KNOWN_READS: { name: string; method: 'GET' | 'POST'; path: RegE
   // the Campaign builder's Full way (Vishesh, 31 Dec 2026): what Amazon would bid for a keyword or an automatic group of an ad group that does not exist yet. "Theme-based bid
   // recommendations", POST /sp/targets/bid/recommendations: the POST carries only the question, and the answer is a list of figures. Creating or changing a target is another path (POST / PUT /sp/targets).
   { name: 'getThemeBasedBidRecommendation', method: 'POST', path: /^\/sp\/targets\/bid\/recommendations(\?|$)/ },
+  // … and the categories Amazon suggests for these products, to target: the same kind of question.
+  { name: 'getCategoryRecommendationsForASINs', method: 'POST', path: /^\/sp\/targets\/categories\/recommendations(\?|$)/ },
   // the timer changes (Vishesh, 26 Dec 2026): Amazon's own record of what was changed in the ads. Amazon Ads API "Change history",
   // POST /history: the POST carries only the question (which campaigns, from when to when). It has no other method and no other path.
   { name: 'getHistory', method: 'POST', path: /^\/history(\?|$)/ },
@@ -167,6 +170,7 @@ const ADS_READ_POSTS: RegExp[] = [
   /^\/portfolios\/list(\?|$)/,                                      // ListPortfolios (v3): a POST that only lists (UI 5)
   /^\/history(\?|$)/,                                               // the change history: a POST that only asks (timer changes)
   /^\/sp\/targets\/bid\/recommendations(\?|$)/,                       // suggested bids: a POST that only asks (the Campaign builder)
+  /^\/sp\/targets\/categories\/recommendations(\?|$)/,                // suggested categories: the same
 ];
 
 const pathOnly = (p: string) => { const i = p.indexOf('?'); return i < 0 ? p : p.slice(0, i); };

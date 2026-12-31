@@ -1,20 +1,20 @@
-/* 31 Dec 2026 (Vishesh): POST ads:bids — Amazon's suggested bids for an ad group that is being set up (modules/ads/ask-amazon.ts). A stand-in Amazon; nothing is sent anywhere. */
+/* 31 Dec 2026 (Vishesh): POST ads:bids, POST ads:cats — Amazon's suggested bids and categories for an ad group that is being set up (modules/ads/ask-amazon.ts). A stand-in Amazon; nothing is sent anywhere. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ScriptCache } from '../src/core/gas/script-cache.ts';
 import { ADS_KNOWN_READS, guardAmazonWrite, isAdsWrite, knownAdsRead } from '../src/core/amazon/writes.ts';
-import { adsBids, askWhy, bidsOf, BID_MIME, BID_PATH, type AskDeps } from '../src/modules/ads/ask-amazon.ts';
+import { adsBids, adsCats, askWhy, bidsOf, catsOf, BID_MIME, BID_PATH, CAT_ANSWER, CAT_MIME, CAT_PATH, type AskDeps } from '../src/modules/ads/ask-amazon.ts';
 
 const ME = { email: 'a@example.com' } as Parameters<typeof adsBids>[2], NOBODY = { why: 'no token sent' } as Parameters<typeof adsBids>[2];
-type Call = { brand: string; path: string; method: string; body: Record<string, unknown>; profile: string; mime: string };
+type Call = { brand: string; path: string; method: string; body: Record<string, unknown>; profile: string; mime: string; type?: string };
 /** A stand-in Amazon: answer(the question) → what it says. */
 function amazon(answer: (body: { targetingExpressions: { type: string; value?: string }[] }) => unknown) {
   const calls: Call[] = [], cache = new ScriptCache();
   const ads = {
     adsProfileId_: async (b: string) => 'profile-' + b,
-    adsCall_: async (brand: string, path: string, method: string, body: unknown, profile: unknown, mime: unknown) => {
+    adsCall_: async (brand: string, path: string, method: string, body: unknown, profile: unknown, mime: unknown, type?: unknown) => {
       guardAmazonWrite('Ads API', false, method, path);          // (as the real one does before it sends)
-      calls.push({ brand, path, method, body: body as Record<string, unknown>, profile: String(profile), mime: String(mime) });
+      calls.push({ brand, path, method, body: body as Record<string, unknown>, profile: String(profile), mime: String(mime), ...(type ? { type: String(type) } : {}) });
       return answer(body as Parameters<typeof answer>[0]);
     },
   };
@@ -67,8 +67,23 @@ test('ads:bids — an answer in another form is never guessed at; Amazon\'s refu
   assert.ok(!b.ok && /does not let Sellora's login ask this \(403\)/.test(b.error));
   assert.match(askWhy(new Error('Ads API 429 on /x :: slow')), /slow down/);
   assert.match(askWhy('odd'), /did not answer: odd/);
+  assert.equal(askWhy(new Error('Ads API 422 on /x :: {"details":"Invalid Advertiser and ASINs combination"}')), 'Amazon has no answer for these products and words (422): {"details":"Invalid Advertiser and ASINs combination"}');
   assert.equal(bidsOf(null), null);
   assert.deepEqual([...bidsOf({ bidRecommendations: [{ theme: 'X', bidRecommendationsForTargetingExpressions: [{ targetingExpression: { type: 'CLOSE_MATCH' }, bidValues: [{ suggestedBid: 2 }, {}, { suggestedBid: 1 }] }, { bidValues: [] }, null] }] })!], [['CLOSE_MATCH|', [1, 1, 2]]]);
+});
+
+test('ads:cats — the categories Amazon suggests: only those that can be targeted, once each; kept, so the same is not asked again', async () => {
+  const A = amazon(() => ({ categories: [{ id: '1063302', name: 'Cloth Napkins', path: 'Home & Kitchen > Kitchen & Table Linens > Cloth Napkins', asinCounts: 20000, canBeTargeted: true, parent: '1063298' },
+    { id: 1063298, name: 'Kitchen & Table Linens', categoryPath: 'Home & Kitchen > Kitchen & Table Linens' }, { id: '5', name: 'Everything', canBeTargeted: false }, { id: '1063302', name: 'Cloth Napkins' }, { id: 'x1', name: 'Odd' }, { id: '7' }, null] }));
+  const want = { ok: true, at: 1000, cats: [{ id: '1063302', t: 'Cloth Napkins', path: 'Home & Kitchen > Kitchen & Table Linens > Cloth Napkins', n: 20000 }, { id: '1063298', t: 'Kitchen & Table Linens', path: 'Home & Kitchen > Kitchen & Table Linens', n: 0 }] };
+  assert.deepEqual(await adsCats(A.deps, Q, ME), want);
+  assert.deepEqual(await adsCats(A.deps, Q, ME), want);
+  assert.deepEqual(A.calls, [{ brand: 'SP', path: CAT_PATH, method: 'post', profile: 'profile-SP', mime: CAT_ANSWER, type: CAT_MIME, body: { asins: ['B0NAPKIN01', 'B0NAPKIN02'], includeAncestor: true } }]);
+  const B = amazon(() => ({ code: '500' })), r = await adsCats(B.deps, Q, ME), no = await adsCats(B.deps, Q, NOBODY);
+  assert.ok(!r.ok && /a form Sellora does not know yet \(code\)/.test(r.error));
+  assert.ok(!no.ok && B.calls.length === 1);
+  assert.deepEqual([catsOf(null), catsOf({ categories: [] })], [null, []]);
+  assert.deepEqual([knownAdsRead('POST', CAT_PATH), isAdsWrite('POST', CAT_PATH), isAdsWrite('POST', '/sp/targets/categories')], ['getCategoryRecommendationsForASINs', false, true]);
 });
 
 test('ads:bids — a POST that only asks: let through while AMAZON_WRITES is off, and nothing beside it is', () => {
