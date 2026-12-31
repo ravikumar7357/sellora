@@ -2,6 +2,7 @@
  * ads-builder-test.js. Its file: ads-builder-full-test.js. The same page in a real browser: sellora-ads-builder-full-chrome-test.js.
  *   FORM      full-calc.js: a build by hand, its launch, the bids, the most a click can cost, what is said about it, kept and read again
  *   PAGE      full.js: a copy of a campaign, several campaigns, Quick's build opened here, products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
+ *   AMAZON    its suggested bids: asked on a press, beside the bids, used and put back
  *   LAUNCHED  launched-calc.js, launched.js: what Amazon took of a file, a file with the rows that are missing
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-builder-full-page-test.js */
@@ -408,6 +409,44 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('one campaign of a file is there and another is not: Amazon refused it, and it has a file of its own', /Not taken/.test(tb()) && /The others of its file are at Amazon/.test(tb()) && /File with this one/.test(tb()), tb().slice(0, 1500));
   await press(TK, '[data-lndmiss]', { lndmiss: `${tid}|1` });
   ok('…all its rows, as a new campaign', TK.json(`FILES_OUT[1].rows.every(r => r.Operation === 'Create' && /automatic$/.test(r['Campaign ID']))`) && TK.json(`FILES_OUT[1].rows.length`) === all1.all);
+  // Amazon's suggested bids
+  const Z = await open(), zh = () => Z.els.cbBody.innerHTML, zb = () => strip(zh()), zt = (d, v) => press(Z, `[data-${d}]`, { [d]: v === undefined ? '1' : v });
+  Z.run(`var ASKS = [], ANSWER = q => ({ ok: true, bids: q.list.filter(x => x.t !== 'napkins').map((x, i) => ({ k: x.k, t: x.t, lo: 0.5, mid: 0.7 + i / 10, hi: 1.2 })), none: 0 }); var dpPost = async (route, q) => { ASKS.push([route, JSON.parse(JSON.stringify(q))]); return ANSWER(q); };`);
+  Z.run(`CB.brand = 'SP'; CB.tab = 'build'; CB.way = 'full'; CB.f = ${F0}; renderBuilder();`);
+  ok('without new Sellora\'s backend there is no button for it', !/data-fuamz/.test(zh()));
+  Z.run(`var onNewBackend = r => r === 'ads:bids'; renderBuilder();`);
+  ok('a button, and what it is; nothing is asked by itself', /data-fuamz="ask"/.test(zh()) && /Your bids stay as they are/.test(zb()) && Z.json('ASKS.length') === 0);
+  await zt('fuamz', 'ask');
+  await settle(30);
+  same('pressed: the products, the bidding and every keyword of the ad group, once', Z.json('ASKS'), [['ads:bids', { brand: 'SP', strat: 'LEGACY_FOR_SALES', asins: ['B0NAPKIN01', 'B0NAPKIN03'], list: [{ k: 'phrase', t: 'cloth napkins' }, { k: 'exact', t: 'cloth napkins' }, { k: 'phrase', t: 'napkins' }, { k: 'exact', t: 'napkins' }, { k: 'broad', t: 'boho napkins' }] }]]);
+  Z.run('renderBuilder()');
+  ok('its figures stand beside the bids, which stay', /Amazon \$0\.80/.test(zb()) && /Amazon suggests \$0\.70 to \$0\.90 for 3 keywords\. It has no bid for 2\./.test(zb()) && Z.json('fuG(CB.f).kw[0].b.exact') === 0.8 && Z.json('fuG(CB.f).kw[0].b.phrase') === 0, zb().match(/Amazon suggests.{0,200}/));
+  await zt('fusq', '0|phrase');
+  ok('…and in the bid that is open, with the range', /Amazon suggests\s*\$0\.70\s*\$0\.50 to \$1\.20/.test(zb()));
+  P.fire && Z.fire('click', { closest: q => (q === '.fu-ed' || q === '[data-fuamz1]' ? { dataset: { fuamz1: '0.7' } } : null) });
+  await settle(20);
+  await zt('fued', 'ok');
+  same('…pressed there: that bid alone', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.4 }]);
+  await zt('fuamz', 'use');
+  same('Use them all: those Amazon has a bid for', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.9 }]);
+  await zt('fuamz', 'back');
+  same('…and back', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.4 }]);
+  Z.run(`fuAddKw(fuG(CB.f), ['new one'], ['exact'], () => 0.5); renderBuilder();`);
+  ok('a keyword typed later: only that one is asked', /Ask for the 1 new/.test(zb()));
+  await zt('fuamz', 'ask'); await settle(20);
+  same('…', Z.json('ASKS[1][1].list'), [{ k: 'exact', t: 'new one' }]);
+  Z.run(`fuC(CB.f).strat = 'MANUAL'; renderBuilder();`);
+  ok('another bidding, or other products: the old answer is gone', !/Amazon suggests/.test(zb()) && /Amazon's suggested bids/.test(zb()));
+  Z.run(`fuC(CB.f).auto = true; ANSWER = () => { throw new Error('Amazon asked us to slow down. Try again in a minute.'); }; renderBuilder();`);
+  await zt('fuamz', 'ask'); await settle(20);
+  Z.run('renderBuilder()');
+  ok('Amazon refuses: it says why, and can be asked again', /slow down/.test(zb()) && /data-fuamz="ask"/.test(zh()) && !/data-fuamz="ask" disabled/.test(zh()));
+  Z.run(`ANSWER = q => ({ ok: true, bids: q.list.map(x => ({ k: x.k, t: '', lo: 0.3, mid: 0.4, hi: 0.5 })) });`);
+  await zt('fuamz', 'ask'); await settle(20);
+  Z.run('renderBuilder()');
+  same('the four automatic groups too', [Z.json('ASKS[ASKS.length - 1][1].list'), /Amazon suggests \$0\.40 for 4 groups\./.test(zb())], [[{ k: 'close', t: '' }, { k: 'loose', t: '' }, { k: 'subs', t: '' }, { k: 'comp', t: '' }], true]);
+  await zt('fuamz', 'use');
+  same('…used', Z.json('fuG(CB.f).auto.map(a => a.bid)'), [0.4, 0.4, 0.4, 0.4]);
   // two launches with the same word: Quick holds one, Full does not
   ok('a launch set by hand neither holds nor is held by another', M.json(`[staRlFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), staRlFree({ kind: 'launch', launch: { v: 1, camps: [] } }), staRlFree({ kind: 'neg' })]`).join() === 'true,false,false');
 

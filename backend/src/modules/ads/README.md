@@ -372,6 +372,12 @@ Dayparting's uploaded hourly report and its schedule as cache documents `dpHourl
 (`adsHourly`, `adsDaypart`). No Amazon call: sending a schedule to Amazon is still the page's own Apply. No Apps Script twin,
 so no parity. Code: `daypart.ts`; tests: `test/vishesh-stock-daypart.test.ts`.
 
+### NEW (31 Dec 2026): what Amazon itself would bid — `POST ads:bids`
+`POST ?route=ads:bids` (`ask-amazon.ts`; `{ brand, asins, strat, list: [{ k, t }] }`, a signed-in person) asks Amazon for its three suggested bids per keyword or automatic group, for an
+ad group that is being set up in the Campaign builder. The question goes out only when a person presses the button there: 100 targets a question, 500 a press, the answer kept 6 hours in this
+server's memory. It is a POST that changes nothing, so it stands among the known reads in `core/amazon/writes.ts` and works while `AMAZON_WRITES` is off. **The form of Amazon's answer comes from
+public descriptions and is not proven with a real call**: an answer in another form is refused in words, never guessed at.
+
 ### NEW (17 Dec 2026): when customers buy, by hour — `daypart:orders`
 `?route=daypart:orders&brand=SP|CPC[&days=30]` adds up the orders already in new Sellora's Supabase (`sellora.orders`) by
 US Pacific weekday × hour: `o` (orders), `u` (units), `s` (sales), each 7 × 24 with **0 = Sunday**. The same orders as every

@@ -1743,6 +1743,12 @@ html.sx-on body.sx-ads button.fu-sq.on{border:1.5px solid var(--brand);backgroun
 html.sx-on body.sx-ads button.fu-sq.on.is-def{font-weight:500}
 html.sx-on body.sx-ads button.fu-sq.on.is-run{border-color:color-mix(in srgb,var(--act) 55%,var(--card));background:color-mix(in srgb,var(--act) 12%,var(--card));color:var(--act-ink)}
 html.sx-on body.sx-ads .fu-sq small{display:block;font-size:11px;font-weight:600}
+html.sx-on body.sx-ads .fu-sq small.fu-am{font-weight:500;color:var(--muted)}
+html.sx-on body.sx-ads .fu-ask{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:14px 0 0;padding:10px 12px;border-radius:var(--r-row);background:var(--soft);font-size:13px}
+html.sx-on body.sx-ads .fu-ask>span{flex:1 1 240px;min-width:0}
+html.sx-on body.sx-ads .fu-ask>button{flex:none;margin:0}
+html.sx-on body.sx-ads .fu-ed dd .sta-linkbtn{margin:0;padding:0;font-size:13px;font-weight:700}
+html.sx-on body.sx-ads .fu-ed dd small{font-weight:400;color:var(--muted)}
 html.sx-on body.sx-ads button.fu-sq:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on body.sx-ads button.fu-more{margin:12px 0 0}
 html.sx-on body.sx-ads .fu-none{margin-top:14px}
@@ -1889,6 +1895,7 @@ html.sx-on body.sx-ads .fu-bar{display:none}
   html.sx-on body.sx-ads #cbAgain{order:4}
   html.sx-on body.sx-ads :is(#cbToFull,#cbCopy){order:3;flex:1 1 auto;height:44px;min-height:44px;margin:0}
   html.sx-on body.sx-ads :is(#cbToFull,#cbCopy):not(.hide)~#cbAgain{flex:1 1 auto}
+  html.sx-on body.sx-ads .fu-ask>button{min-height:44px}
   html.sx-on body.sx-ads #fuCq{height:44px;min-height:44px;font-size:16px}
   html.sx-on body.sx-ads :is(.fu-cps button,.fu-side>.sta-linkbtn,.lnd-next button.lnd-copy){min-height:44px}
   html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-bar{padding:0 0 12px}
