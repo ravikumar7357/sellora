@@ -1,9 +1,9 @@
 /* OUR OWN TEST: Advertising › Campaign builder, the Full way (from 31 Dec 2026), in a real browser: a campaign set by hand, with real clicks and keys
- * What it checks: several ad groups, a list pasted from Excel, negatives; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
+ * What it checks: several ad groups, a list pasted from Excel, negatives; products to target, the four automatic groups; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
  * again; nothing beside or under something else at 1760, 1440, 1280 and 900 px; on a phone one part at a time, the line at the bottom, the bid from below, big buttons; readable in light and dark.
  * With headless Chrome, over tests/sellora-ads-builder-links-harness.js: made-up figures, nothing real reached or saved. The sums: tests/ads-builder-full-page-test.js.
  * Without Chrome: SKIP, exit 0 — except in CI (CI=true), where it is required.
- * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | phone */
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | targets | phone */
 'use strict';
 const { run, ok, eq, sleep, J } = require('./sellora-ads-builder-links-harness.js');
 
@@ -205,6 +205,65 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
       await still();
       x = await clash();
       ok(`on a phone, ${k === 'ag' ? 'the ad groups' : 'the negatives'}: nothing on something else, nothing sideways, big enough for a thumb`, !x.length && await sideways() <= 1 && !(await ev(`[...document.querySelectorAll('.fu-tab, .fu-part.is-open :is(.sta-linkbtn,.ghost,input)')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43).length`)), [x, await sideways()]);
+      await shot('full-phone-' + k);
+    }
+    await size(1440, 900);
+    await sleep(300);
+  });
+
+  await part('targets', 'Products to target, the four automatic groups', async () => {
+    const G = async () => (await F()).camps[0].groups[0];
+    await full();
+    await until(`!!document.querySelector('[data-fuaddf="B0NAPPARNT"]')`, 20000, 'the products');
+    await press('[data-fuaddf="B0NAPPARNT"]');
+    await press('[data-fupt="1"]');
+    await press('#fuPg');
+    await type('B0RIVAL001, https://www.amazon.com/dp/B0RIVAL002');
+    await enter();
+    await press('[data-fupx="1|1"]');
+    await press('[data-fusq="pg|1"]');
+    await still();
+    const e = await box('.fu-ed');
+    ok('two products, one with those like it; its bid opens whole on the screen', (await G()).pages.map(p => p.a + (p.x ? '+' : '')).join() === 'B0RIVAL001,B0RIVAL002+' && e && e.l >= 0 && e.r <= 1440, [await G(), e]);
+    await shot('full-targets-1440');
+    await type('0.62');
+    await enter();
+    eq('…typed, Enter', [(await G()).pages[1].bid, await at()], [0.62, 'fusq=pg|1']);
+    let x = await clash();
+    ok('nothing on something else', !x.length, x);
+    ok('readable in light', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await press('[data-fuauto="1"]');
+    eq('Automatic targeting: the four groups', await ev(`[...document.querySelectorAll('.fu-tgs.is-auto b')].map(b => b.textContent).join()`), 'Close match,Loose match,Substitutes,Complements');
+    await press('.fu-sw[data-fuau="comp"]');
+    await press('[data-fusq="au|close"]');
+    await type('0.61');
+    await enter();
+    eq('…one switched off, one with a bid of its own; the file has the four rows', [(await G()).auto.map(a => [a.on, a.bid]), await ev(`[...document.querySelectorAll('.fu-file dl > div')].map(d => d.textContent).join()`)], [[[true, 0.61], [true, 0], [true, 0], [false, 0]], 'Campaigns1,Ad groups1,Product ads3,Product targets4']);
+    for (const w of [1440, 1280, 900]) {
+      await size(w, 900);
+      await sleep(400);
+      await still();
+      x = await clash();
+      ok(`${w} px: nothing on something else, nothing sideways`, !x.length && await sideways() <= 1, [x, await sideways()]);
+    }
+    await size(1440, 900);
+    await sleep(300);
+    await ev(`document.querySelector('[data-fusec="tgt"]').scrollIntoView({ block: 'center' })`);
+    await still();
+    await shot('full-auto-1440');
+    await theme('dark');
+    ok('readable in dark', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await shot('full-auto-dark-1440');
+    await theme('light');
+    await size(390, 844, true);
+    await sleep(500);
+    await press('[data-fupart="tgt"]');
+    for (const k of ['auto', 'targets']) {
+      if (k === 'targets') { await press('[data-fupart="set"]'); await press('[data-fuauto=""]'); await press('[data-fupart="tgt"]'); }
+      await still();
+      x = await clash();
+      ok(`on a phone, ${k === 'auto' ? 'the four groups' : 'the products'}: nothing on something else, nothing sideways`, !x.length && await sideways() <= 1, [x, await sideways()]);
+      await ev(`document.querySelector('.fu-tgs').scrollIntoView({ block: 'center' })`);
       await shot('full-phone-' + k);
     }
     await size(1440, 900);
