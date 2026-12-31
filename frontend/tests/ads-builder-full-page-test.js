@@ -180,7 +180,7 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   NO.run(`CB.tab = 'build'; CB.way = 'full'; CB.f = (F => { fuC(F).n = 'Mine'; return F; })(${F0}); renderBuilder();`);
   ok('who may not download can still send it to review', /data-cbdo="file" disabled/.test(NO.els.cbBody.innerHTML) && !/data-cbdo="review" disabled/.test(NO.els.cbBody.innerHTML));
   // two launches with the same word: Quick holds one, Full does not
-  ok('a launch set by hand neither holds nor is held by another', M.json(`[lnfFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), lnfFree({ kind: 'launch', launch: { v: 1, camps: [] } }), lnfFree({ kind: 'neg' })]`).join() === 'true,false,false');
+  ok('a launch set by hand neither holds nor is held by another', M.json(`[staRlFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), staRlFree({ kind: 'launch', launch: { v: 1, camps: [] } }), staRlFree({ kind: 'neg' })]`).join() === 'true,false,false');
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

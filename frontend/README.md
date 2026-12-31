@@ -761,7 +761,7 @@ had one hidden view ("By target").
   Amazon's names in Amazon's order: settings; ad group and products; keywords, a square for each match type with its bid; bidding strategy and placements; beside it the checks, the most a click
   can cost, the rows of the file and the buttons. The order of the parts is one list, `FU_PARTS`. For now one campaign with one ad group; automatic targeting has all four groups at the default bid.
 - **What stops and what warns** (`fuPoints`): only what Amazon would refuse, or what is not filled in, stops the file. Low stock, not for sale, a word that runs already, few clicks a day, Enabled:
-  yellow, the person's own choice, and written into the launch's `why` for whoever approves it. A launch set by hand never holds back another one's words (`lnfFree`).
+  yellow, the person's own choice, and written into the launch's `why` for whoever approves it. A launch set by hand never holds back another one's words (`staRlFree`).
 - **What is typed is kept**: in this browser as it is typed (`localStorage` `cbFull`), and by "Save draft" for the team, on the shared review list like Quick's. A bid stays what it was given: no
   figure of a later day changes it.
 - **Drawing while somebody types**: a field that is left draws the page a moment later (`fuLater`), once the focus is on the next field and no mouse button is down, so Tab and a press right after

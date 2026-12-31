@@ -5050,6 +5050,8 @@ const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p:
 // The words an item gives an exact keyword of their own (a launch: each of its words, and the pages and the new product it takes: lnfKeys;
 // "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
 // keyword in a brand.
+// A launch set by hand (Campaign builder, Full) fights with none: whoever set it was told what runs or waits beside it, and chose.
+const staRlFree = x => (x.launch || {}).v >= 2;
 const staRlWords = x => (x.kind === 'launch' ? ((x.launch || {}).test ? [] : lnfKeys(x.launch)) : x.kind === 'exact' ? [staWordKey(x.term)] : []).map(k => (x.brand || '') + '|' + k);
 // Does another product's ad run in an ad group, one that no open change pauses too?
 const STA_AG_RUN = new WeakMap();        // the rows of a product-ad report → ad group → the SKUs that run in it
@@ -5128,7 +5130,7 @@ function staRlClashMap(states) {
     t.stop.forEach(k => hit(I.live.get(k), y => stopWhy(k, x, y)));
     t.live.forEach(k => hit(I.stop.get(k), y => stopWhy(k, x, y)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
-    staRlWords(x).forEach(k => { const w = lnfFree(x) ? [] : (I.word.get(k) || []).filter(y => (x.kind === 'launch' || y.kind === 'launch') && !lnfFree(y)); if (w.length) hit(w, lnfClash(k)); });
+    staRlWords(x).forEach(k => { const w = (I.word.get(k) || []).filter(y => (x.kind === 'launch' || y.kind === 'launch') && !staRlFree(x) && !staRlFree(y)); if (w.length) hit(w, lnfClash(k)); });
     if (mine.length) out.set(x, mine);
   });
   return out;

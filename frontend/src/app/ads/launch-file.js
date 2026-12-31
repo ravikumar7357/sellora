@@ -277,8 +277,6 @@ const lnfKeys = L => lnfGroupsOf(L).flatMap(g => (g.words || []).filter(w => w.m
   .concat(L && L.goal === 'new' ? [lnfNewKey(L.pk)] : []);
 // Why two launches fight over a key of theirs.
 const lnfClash = k => (k.includes('|page:') ? 'both put this product on the same page' : k.includes('|new:') ? 'both make the first campaigns of this product' : 'the same word would get two exact keywords');
-// A launch set by hand fights with none: whoever set it was told what runs or waits beside it, and chose.
-const lnfFree = x => x.kind === 'launch' && lnfHand(x.launch);
 // Who may download a launch: an admin, or whoever may change ads at Amazon from Sellora (the Apply right: core/access.js), the
 // narrowest right Sellora has for the ads. Everybody with the page may build one and send it to review. Change it here.
 const lnfMay = () => ME.admin === true || ME.adsApply === true;
