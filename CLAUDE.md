@@ -48,7 +48,8 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
    `tgtRecent`, `plcSettled`, `plcRecent` (dec). The other ads caches (the ads parts of the nightly, v2 and live) stay
    mirrored. It may also name `stD14`, `stD60`, `tgtD14`, `tgtD60`, `plcD14`, `plcD60` (the timer `windows`: 14 and 60 days on
    the Advertising pages; Vishesh, from 22 Dec 2026, `docs/fill-listing.md`), on any day: Apps Script never wrote them, so
-   there is no side copy to match first. The same goes for `adBudgets` (the timer `budgets`: each campaign's daily budget and
+   there is no side copy to match first. The same goes for `stLastWeek`, `tgtLastWeek`, `plcLastWeek`, `stMonth`, `tgtMonth`,
+   `plcMonth` (the timer `periods`: last week and this month on the same pages; Vishesh, from 29 Dec 2026), for `adBudgets` (the timer `budgets`: each campaign's daily budget and
    spend, saved every night; Vishesh, from 23 Dec 2026), for `adChanges` (the timer `changes`: Amazon's own record of ad changes, read every
    night for PPC History; Vishesh, from 26 Dec 2026), for `adIds` (the timer `adids`: Amazon's Ad ID of every product ad, read once a day;
    Vishesh, from 26 Dec 2026), for `agD7`, `agD14` and `agD60`, the three together (the timer `adproducts`: which product an ad was for in the last 7, 14 and 60 days, for
@@ -81,7 +82,7 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
     - 21 Dec 2026 (Vishesh, "PPC from Amazon"): the ads timers `ent`, `match` (since the split it builds only `matchAds`)
       and `dec` run there, one timer a day in that order, once their caches are in `MIRROR_SKIP` (rule 4), while Apps
       Script's `entTick`, `matchTick` and `decStart` / `decTick` keep running. The nightly, v2 and live ads parts still
-      move at switch time. The ads timers `windows` (22 Dec 2026), `budgets` (23 Dec 2026), `changes` and `adids` (both 26 Dec 2026), `adproducts` (30 Dec 2026), `today` (24 Dec 2026) and `weeksave` (25 Dec 2026), the last two without an Amazon call, have no Apps Script twin, so they are never "both at once".
+      move at switch time. The ads timers `windows` (22 Dec 2026), `periods` (29 Dec 2026), `budgets` (23 Dec 2026), `changes` and `adids` (both 26 Dec 2026), `adproducts` (30 Dec 2026), `today` (24 Dec 2026) and `weeksave` (25 Dec 2026), the last two without an Amazon call, have no Apps Script twin, so they are never "both at once".
       `weeksave` is the one exception to "reads only": it saves Sellora's weekly store (`audit/weekly`, `weeklyrows`) in the ERP's database, and is switched on only after the ERP side's okay.
 13. **On a PC: build and test only, with stand-ins** (`npm run check`, `npm run build --prefix backend`). **Real runs
     happen on the droplet**: `npm run mirror`, `tools/parity.ts`, `/health` with real settings (`docs/runbook.md`).

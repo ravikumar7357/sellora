@@ -48,7 +48,7 @@ import { AID_CACHE, AID_JOB, AID_KEY, aidReset, aidSummary, aidTick } from './ad
 import { TL_CACHES, TL_JOB, TL_KEY, tlReset, tlSummary, tlTick, tlWaiting } from './today.ts';
 import { WS_CACHES, WS_JOB, WS_KEY, wsReset, wsSummary, wsTick } from './week-save.ts';
 import { APR_JOB, APR_JOBS, APR_KEY, aprReset, aprSummary, aprTick } from './ad-products.ts';
-import { WIN_JOB, WIN_JOBS, WIN_KEY, winReset, winSummary, winTick } from './windows.ts';
+import { PER_JOB, PER_JOBS, PER_KEY, WIN_JOB, WIN_JOBS, WIN_KEY, perReset, perSummary, perTick, winReset, winSummary, winTick } from './windows.ts';
 import { LIVE_TIMER } from '../../sales/timers/job.ts';
 import { LM_TIMER } from '../../listing/timers/lm.ts';
 import { APM_TIMER } from '../../listing/timers/apm.ts';
@@ -334,6 +334,25 @@ export const WINDOWS_TIMER: AdsTimer = {
   summary: st => winSummary(st),
 };
 
+/** Last week and this month, the same three reports (windows.ts, 29 Dec 2026). A timer of its own: with its six names in the
+ *  windows timer's list, that one would stop until MIRROR_SKIP named them too. As windows: Apps Script never built these caches,
+ *  so their names in MIRROR_SKIP are only the switch that starts the timer. */
+export const PERIODS_TIMER: AdsTimer = {
+  name: PER_JOB,
+  replaces: 'nothing in Apps Script (new, 29 Dec 2026): search terms, targets and placements of last week and of this month so far, a pass a day after 16:00',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,
+  stateKey: PER_KEY,
+  writes: Object.keys(PER_JOBS),
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: perTick,
+  // As windows: a side run waits for Apps Script's dec pass, which asks Amazon for the same kinds of report.
+  appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'dec pass', Object.keys(DEC_JOBS), DEC_START_HOUR),
+  passDone: (st, today) => st.day === today && st.phase === 'done',
+  reset: perReset,
+  summary: perSummary,
+};
+
 /** Each campaign's daily budget and spend, saved every night (budgets.ts, 23 Dec 2026). As windows: Apps Script never built this
  *  cache, so its name in MIRROR_SKIP is only the switch that starts the timer. */
 export const BUDGETS_TIMER: AdsTimer = {
@@ -439,7 +458,7 @@ export const WEEK_SAVE_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

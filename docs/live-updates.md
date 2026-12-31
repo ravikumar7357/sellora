@@ -96,7 +96,7 @@ data: {"at":"2026-12-07T10:00:25.000Z"}
 | Amazon's Ad IDs for the bulk file, on Today and Inventory Guard (`ads/ad-ids.js`) | `cache:adIds` (read once a visit, not redrawn live) |
 | PPC History's changes made at Amazon (`ads/amz-changes.js`) | `cache:adChanges` |
 | PPC vs organic (`ads/ppc-organic.js`) | `cache:adsAsin`, `cache:adsAsinDay`, `cache:dailyAsin`, `cache:sessions`, `cache:weekly` |
-| Search terms, Placement decide, PPC new (`ads/search-terms.js`, `ads/placement-decide.js`, `ads/ppc-new.js`) | `cache:stSettled`, `cache:stRecent`, `cache:tgtSettled`, `cache:tgtRecent`, `cache:plcSettled`, `cache:plcRecent`; and once their windows are read, `cache:stD14`, `cache:stD60`, `cache:tgtD14`, `cache:tgtD60`, `cache:plcD14`, `cache:plcD60` |
+| Search terms, Placement decide, PPC new (`ads/search-terms.js`, `ads/placement-decide.js`, `ads/ppc-new.js`) | `cache:stSettled`, `cache:stRecent`, `cache:tgtSettled`, `cache:tgtRecent`, `cache:plcSettled`, `cache:plcRecent`; and once their windows are read, `cache:stD14`, `cache:stD60`, `cache:tgtD14`, `cache:tgtD60`, `cache:plcD14`, `cache:plcD60`, and (last week, this month) `cache:stLastWeek`, `cache:tgtLastWeek`, `cache:plcLastWeek`, `cache:stMonth`, `cache:tgtMonth`, `cache:plcMonth` |
 | Keyword win (`listing/kw-win.js`) | `cache:kwScout` |
 | Listing match (`listing/listing-match.js`) | `cache:lmMeta`, then that brand's `cache:lmListings_*`, `cache:lmCatalog_*`, `cache:lmAplus_<b>`, `cache:lmAplus_Mods_<b>` |
 | Reimbursement (`reimb/reimb-core.js`, `reimb/reimb-data.js`) | `cache:reimbPaid`, `cache:reimbLedger`, `cache:reimbInbound` (nothing writes these yet) |

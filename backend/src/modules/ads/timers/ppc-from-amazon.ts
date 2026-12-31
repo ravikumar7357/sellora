@@ -8,6 +8,7 @@
  * one step a day, each after a side copy matched Apps Script's (sellora parity --side <group>).
  * Beside the steps, on any day of its own (22 Dec 2026): windows, the 14- and 60-day caches (windows.ts). Apps Script has none of
  * them, so there is no parity group and nothing the mirror stops copying: WINDOWS_CACHES in MIRROR_SKIP only starts the timer.
+ * The same way (29 Dec 2026): periods, the same three reports for last week and this month (windows.ts), PERIODS_CACHES.
  * The same way (23 Dec 2026): budgets, each campaign's daily budget and spend every night (budgets.ts), BUDGETS_CACHES; and (24 Dec 2026)
  * today, Today's list and the Campaign builder's ready words (today.ts; no Amazon call), NIGHT_LIST_CACHES; and (25 Dec 2026) weeksave, last
  * night's figures saved into the weekly store (week-save.ts; no Amazon call), WEEK_SAVE_CACHES; and (26 Dec 2026) changes, Amazon's own record of
@@ -17,7 +18,7 @@
  * v2's (v2_adsAsin, v2_adsAsinDay) and the live job's (adsDay …). Those timers also write sales caches, so they wait for
  * their split ("Sales from Amazon"), and their ads parts move at switch time. */
 import { LISTING_FROM_AMAZON } from '../../listing/timers/from-amazon.ts';
-import { AD_IDS_TIMER, AD_PRODUCTS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, DEC_TIMER, ENT_TIMER, MATCH_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, WINDOWS_TIMER, type AdsTimer } from './jobs.ts';
+import { AD_IDS_TIMER, AD_PRODUCTS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, DEC_TIMER, ENT_TIMER, MATCH_TIMER, PERIODS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, WINDOWS_TIMER, type AdsTimer } from './jobs.ts';
 import { MATCH_BIZ_PART } from './match.ts';
 
 export interface PpcStep {
@@ -42,6 +43,8 @@ export const PPC_FROM_AMAZON: readonly string[] = PPC_STEPS.flatMap(s => [...s.c
 
 /** The 14- and 60-day caches: added to the end of whatever the MIRROR_SKIP line holds, they start the windows timer. */
 export const WINDOWS_CACHES: readonly string[] = WINDOWS_TIMER.writes;
+/** Last week's and this month's caches: added to the end of the line in the same way, they start the periods timer. */
+export const PERIODS_CACHES: readonly string[] = PERIODS_TIMER.writes;
 /** The nightly budgets: added to the end of the line in the same way, it starts the budgets timer. */
 export const BUDGETS_CACHES: readonly string[] = BUDGETS_TIMER.writes;
 /** Amazon's own record of ad changes: added to the end of the line in the same way, it starts the changes timer. */
