@@ -12,17 +12,20 @@
  * window. Nothing but cache reads reaches the backend in all of it: nothing is sent to Amazon.
  * THE VALUES AND THE EDIT PANEL (ads/campaigns-panel.js): a click on a daily budget opens the small box, a step and Send to review send it; Edit opens the panel, where the
  * bidding and a placement are changed together; an ad group's default bid; both stay inside a phone's window.
- * THE PARENTS TAB (ads/campaigns-parents.js): a click on it, a parent and a child open in place, the switch of that product's ad and the small box from a campaign row, Back to the campaigns, a phone.
+ * THE PARENTS TAB (ads/campaigns-parents.js, campaigns-parents-map.js): a click on it, the map of a big parent whole at three widths, a parent and a child picked, the switch of that product's ad and the small box
+ * from a campaign's card, all parents laid out, a narrow window and a phone where the campaigns come up from below, the keyboard, Back to the campaigns.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: CAMPS_SHOTS=<dir>, else <OS temp>/sellora-campaigns-chrome.   CHROME=<path> for another browser.
  *   node tests/sellora-campaigns-chrome-test.js */
 'use strict';
-const { canRun, start, sleep, SP30, CPC30, sum, CACHE } = require('./sellora-campaigns-harness.js');
+const { canRun, start, sleep, SP30, CPC30, sum, CACHE, bigParent } = require('./sellora-campaigns-harness.js');
 // Two runners under one parent; the second is advertised in the napkins' ad group too, paused there.
 CACHE.adGroup.d.SP.parent = { B0RUNNER01: 'B0RUNNRPAR', B0RUNNER02: 'B0RUNNRPAR' };
 CACHE.adGroup.d.SP.rows.push({ ag: 'a2', cid: 'c2', a: 'B0RUNNER02', sku: 'RUN-02', s: 40, sp: 12, c: 30, o: 1, i: 700, st: 'a' });
 // The 7 days are there, the 14 and 60 are not.
 CACHE.agD7 = { v: 1, at: CACHE.adGroup.at, err: {}, d: { SP: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [{ ag: 'a1', cid: 'c1', a: 'B0RUNNER01', sku: 'RUN-01', i: 900, c: 60, sp: 30, o: 4, s: 90 }] }, CPC: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [] } } };
+// And a parent of 24 colours in 9 sizes, for the map.
+const BIG = bigParent([['a1', 'c1', 'E'], ['a2', 'c2', 'E']]);
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 400) : '')); } };
@@ -288,37 +291,67 @@ let H = null;
   await send('Page.navigate', { url: BASE + '/#camp' });
   await drawn('pf');
   await click('#campsTabs [data-campstab="par"]');
-  await until(`document.querySelectorAll('#campsTable tr.cpar-par').length === 3`, 15000, 'the parents');
-  ok('a click on Parents: three parents, the tab in the address, its own four windows of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-cparwin]').length`) === 4, await ev('location.hash'));
-  await click('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] .cpar-x');
-  await until(`document.querySelectorAll('#campsTable tr.cpar-kid').length === 2`, 8000, 'its two children');
-  await click('#campsTable tr.cpar-kid[data-k="SP:B0RUNNER02"] .cpar-x');
-  await until(`!!document.querySelector('#campsTable tr.cpar-run')`, 8000, 'the campaigns of the child');
-  await click('[data-cparwin="7"]');
-  await until(`document.querySelector('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] td[data-l="Spend"]').textContent.trim() === '$30'`, 8000, 'the 7 days');
-  ok('7 days: their own figures, the parent and the child still open', await ev(`document.querySelectorAll('#campsTable tr.cpar-run').length`) === 1 && /win=7/.test(await ev('location.hash')), await ev('location.hash'));
-  await click('[data-cparwin="30"]'); await sleep(200);
-  const run = () => ev(`document.querySelector('#campsTable tr.cpar-run').textContent.replace(/\\s+/g, ' ')`);
-  ok('its two children, and under one its campaign, shared by two products', /SP - Napkins - Auto.*Shared by 2 products/.test(await run()), await run());
-  const fits = () => ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()`);
-  eq('nothing to scroll sideways at 1366 px', (await fits()).map(v => v <= 1), [true, true]);
+  await until(`document.querySelectorAll('#cparStage .cpar-card').length === 4 && document.querySelectorAll('#cparStage [role="rowheader"]').length === 15`, 15000, 'the parents and the map');
+  ok('a click on Parents: four parents, the tab in the address, its own four windows of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-cparwin]').length`) === 4, await ev('location.hash'));
+  const fits = () => ev(`(() => { const m = document.querySelector('.cpar-mapw'), d = document.documentElement; return [m ? m.scrollWidth - m.clientWidth : 0, d.scrollWidth - d.clientWidth]; })()`);
+  // every thing that can be pressed is a whole one inside its own box: no words cut, nothing under something else
+  const whole = () => ev(`(() => { const bad = []; document.querySelectorAll('#cparStage :is(.cpar-sq,.cpar-mz,.camps-val,.cpar-figs dd,.segbtn,.cpar-tag,.cpar-sh)').forEach(e => { if (e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') bad.push(e.className + ' ' + e.textContent.trim().slice(0, 30) + ' ' + e.scrollWidth + '>' + e.clientWidth); }); return bad.slice(0, 6); })()`);
+  ok('the big parent is picked: every colour and size, drawn whole at 1366 px, nothing to scroll sideways', (await fits()).every(v => v <= 1) && !(await whole()).length, JSON.stringify([await fits(), await whole()]));
+  await shot('camps-12-parents', true);
+  await click('#cparStage [data-cparmore="colours"]');
+  eq('all 24 colours, each child once', [await ev(`document.querySelectorAll('#cparStage [role="rowheader"]').length`), await ev(`document.querySelectorAll('.cpar-map [data-cparkid]').length`)], [24, BIG]);
   await H.size(1280, 800); await sleep(500);
-  eq('…nor at 1280 px', (await fits()).map(v => v <= 1), [true, true]);
-  await shot('camps-12-parents');
-  await click('#campsTable tr.cpar-run [data-cparad]');
-  await until(`/waiting/.test(document.querySelector('#campsTable tr.cpar-run').textContent)`, 15000, 'the ad waits');
-  ok('the switch of this product\'s ad: it waits in the review list, the switch stays as Amazon has it', await ev(`(() => { const b = document.querySelector('#campsTable tr.cpar-run [data-cparad]'); return b.disabled && b.getAttribute('aria-checked') === 'false'; })()`));
-  await click('#campsTable tr.cpar-run [data-campsval="budget"]');
+  ok('…and at 1280 px', (await fits())[1] <= 1 && !(await whole()).length, JSON.stringify([await fits(), await whole()]));
+  await H.size(1366, 900); await sleep(300);
+  // the keyboard: Tab to a square, Enter, and the focus stays on it
+  await ev(`document.querySelector('.cpar-map [data-cparkid="B0CLOTH101"]').focus()`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await until(`/[?&]k=B0CLOTH101/.test(location.hash)`, 5000, 'the child in the address');
+  ok('the keyboard picks a square too, and stays on it', await ev(`document.activeElement.dataset.cparkid === 'B0CLOTH101' && document.activeElement.classList.contains('is-on')`));
+  await click('#cparStage [data-cparpar="SP:B0RUNNRPAR"]');
+  await until(`/B0RUNNRPAR/.test(document.querySelector('.cpar-hd').textContent)`, 8000, 'the runners');
+  eq('a parent with no colours and sizes: the list, with its two children', await ev(`[...document.querySelectorAll('.cpar-list [data-cparkid]')].map(e => e.dataset.cparkid)`), ['B0RUNNER01', 'B0RUNNER02']);
+  await click('.cpar-list [data-cparkid="B0RUNNER02"]');
+  await until(`/SP - Napkins - Auto/.test((document.querySelector('.cpar-side') || {}).textContent)`, 8000, 'its campaign');
+  await click('[data-cparwin="7"]');
+  await until(`/\\$30/.test(document.querySelector('.cpar-hd').textContent)`, 8000, 'the 7 days');
+  ok('7 days: their own figures, the parent and the child still picked', /win=7/.test(await ev('location.hash')) && /k=B0RUNNER02/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('.cpar-run').length`) === 1, await ev('location.hash'));
+  await click('[data-cparwin="30"]'); await sleep(200);
+  const run = () => ev(`document.querySelector('.cpar-run').textContent.replace(/\\s+/g, ' ')`);
+  ok('under it its campaign, shared with other products', /Shared by \d+ products.*SP - Napkins - Auto/.test(await run()), await run());
+  await click('.cpar-run [data-cparad]');
+  await until(`/waiting/.test(document.querySelector('.cpar-run').textContent)`, 15000, 'the ad waits');
+  ok('the switch of this product\'s ad: it waits in the review list, the switch stays as Amazon has it', await ev(`(() => { const b = document.querySelector('.cpar-run [data-cparad]'); return b.disabled && b.getAttribute('aria-checked') === 'false'; })()`));
+  await click('.cpar-run [data-campsval="budget"]');
   q = await pop();
   ok('the campaign\'s budget opens the same small box', !!q && /Daily budget.*Now \$15\.00/.test(q.text) && q.whole, JSON.stringify(q));
   await click('#campsPop [data-campspop="close"]');
+  ok('Apply to Amazon stands under the campaigns, locked', await ev(`(() => { const b = document.querySelector('.cpar-sf .pk-apply'); return !!b && b.disabled; })()`));
+  await click('#cparStage [data-cparall="1"]'); await sleep(200);
+  eq('All parents: laid out, the stage away', await ev(`[document.querySelectorAll('.cpar-every .cpar-card').length, !!document.querySelector('.cpar-hd')]`), [4, false]);
+  await click('.cpar-every [data-cparpar="SP:B0CLOTHPAR"]');
+  await until(`!!document.querySelector('.cpar-map')`, 8000, 'the map again');
+  await H.size(1000, 800); await sleep(500);
+  ok('at 1000 px the map has the whole width, and the campaigns wait below the window', (await fits())[1] <= 1 && await ev(`getComputedStyle(document.querySelector('.cpar-side')).display === 'none'`), JSON.stringify(await fits()));
   await H.size(390, 844, true); await sleep(600);
   ok('on a phone the page is no wider than the window', (await fits())[1] <= 1, JSON.stringify(await fits()));
-  ok('…and the row\'s values are inside it', await ev(`[...document.querySelectorAll('#campsTable tr.cpar-run :is(button, a)')].filter(e => e.getClientRects().length).every(e => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= document.documentElement.clientWidth + 0.5; })`));
   await shot('camps-13-parents-phone', true);
+  await click('.cpar-map [data-cparkid="B0CLOTH100"]'); await sleep(400);
+  const up = () => ev(`(() => { const e = document.querySelector('.cpar-side'), r = e.getBoundingClientRect(); return [getComputedStyle(e).display !== 'none', Math.round(innerHeight - r.bottom), r.left >= 0 && r.right <= innerWidth, r.top > 0]; })()`);
+  eq('a square pressed: its campaigns come up from the foot of the window', await up(), [true, 0, true, true]);
+  ok('…all of them inside it, and the focus on Close', await ev(`[...document.querySelectorAll('.cpar-side :is(button, a)')].filter(e => e.getClientRects().length).every(e => { const r = e.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5; }) && document.activeElement.classList.contains('cpar-close')`));
+  await shot('camps-14-parents-phone-side');
+  await click('.cpar-side [data-campsval]:not(:disabled)');
+  q = await pop();
+  ok('the small box opens over it, whole', !!q && q.whole, JSON.stringify([q, await ev(`(() => { const b = document.querySelector('.cpar-side [data-campsval="budget"]'), r = b.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [b.disabled, r.top, t && t.outerHTML.slice(0, 160)]; })()`)]));
+  const esc = async () => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 }); await sleep(250); };
+  await esc();
+  ok('Escape closes the box first', (await up())[0] && await ev(`document.getElementById('campsPop').classList.contains('hide')`));
+  await esc();
+  ok('…then the campaigns, and the focus is back on the square', !(await up())[0] && await ev(`document.activeElement.dataset.cparkid === 'B0CLOTH100'`));
   await H.size(1366, 900);
   await ev('history.back()');
-  await until(`window.__H('CAMPS.tab') === '' && window.__H('CAMPS.last && CAMPS.last.level') === 'pf' && !document.querySelector('#campsTable tr.cpar-par')`, 8000, 'Back');
+  await until(`window.__H('CAMPS.tab') === '' && window.__H('CAMPS.last && CAMPS.last.level') === 'pf' && !document.querySelector('#cparStage .cpar-card')`, 8000, 'Back');
   ok('Back: the campaigns again', true);
 
   console.log('== nothing was sent anywhere ==');

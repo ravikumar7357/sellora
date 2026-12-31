@@ -57,6 +57,33 @@ const CACHE = {
 };
 const sum = (rows, k) => rows.reduce((t, x) => t + x[k], 0);
 
+// More of what is saved in the stand-in Firestore, by its path (filled before start()).
+const SAVED = {};
+/** The Parents tab's big one: a tablecloth of 24 colours in 9 sizes, as the shop's is. Its colours and sizes are in the pictures list (imgsnap, imgrows) and its titles and the children without an ad in Listing
+ *  Health's snapshot, its ads in two campaigns' ad groups. ags: [ad group, campaign, on/off letter]. → the number of children. */
+function bigParent(ags) {
+  const C = [['Agate Green', '7fa58a'], ['Emerald Green', '1f7a56'], ['Indigo Blue', '2e4a8f'], ['Rust', 'b4532f'], ['Mustard', 'cf9f2d'], ['Dusty Rose', 'cc8a8a'], ['Charcoal', '4a4f5a'], ['Ivory Block', 'd8ccb0'], ['Teal', '1f8086'], ['Lavender', '8f83bd'],
+    ['Terracotta', 'c46a45'], ['Olive', '7c7f35'], ['Navy', '1f2d5c'], ['Plum', '6d3358'], ['Sage', '9db08c'], ['Coral', 'e5785e'], ['Sky Blue', '7db4d8'], ['Brick Red', '93352b'], ['Sand', 'cdb48c'], ['Peach', 'eeb594'], ['Forest', '2f5233'], ['Slate', '64748b'], ['Berry', '9b2f57'], ['Lemon', 'e6d04f']];
+  const Z = ['60 x 60 Inch', '60 x 84 Inch', '60 x 104 Inch', '60 x 120 Inch', '60 x 144 Inch', '52 x 70 Inch', '70 Inch Round', '90 Inch Round', '14 x 108 Inch'], rows = CACHE.adGroup.d.SP.rows, imgs = [], health = [];
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  C.forEach(([c, hex], i) => Z.forEach((z, j) => {
+    if ((i * 5 + j * 3) % 17 === 4) return;      // (not every colour is sold in every size)
+    const a = 'B0CLOTH' + String(i * 9 + j + 100), sku = `CLOTH-${i + 1}-${j + 1}`;
+    CACHE.adGroup.d.SP.parent = Object.assign({}, CACHE.adGroup.d.SP.parent, { [a]: 'B0CLOTHPAR' });
+    imgs.push({ asin: a, sku, c, z, live: { MAIN: `https://swatch.test/${hex}.svg` } });
+    health.push({ s: sku, i: a, p: 'B0CLOTHPAR', n: `Hand Block Print Tablecloth 100% Cotton ${z} - ${c}`, nf: 1, st: 'Active', ch: 'AMAZON_NA', q: 20, pr: 30 });
+    if (!(i + j) || rnd() > 0.3) ags.forEach(([ag, cid, st], n) => {
+      if (n && (i + j) % 3) return;
+      const sp = Math.round((i + j ? 20 + rnd() * 380 / (1 + i / 5) : 700) * (n ? 40 : 100)) / 100, acos = [0.09, 0.2, 0.22, 0.24, 0.3, 0.38, 0.62, 0][Math.floor(rnd() * 8)];
+      rows.push({ ag, cid, a, sku, sp, s: acos ? Math.round(sp / acos * 100) / 100 : 0, c: Math.round(sp / 0.7), o: acos ? Math.max(1, Math.round(sp / acos / 34)) : 0, i: Math.round(sp * 31), st });
+    });
+  }));
+  SAVED['imgsnap/SP'] = { chunks: 1 }; SAVED['imgrows/SP_0'] = { r: imgs };
+  SAVED['health/SP'] = { chunks: 0, parentNames: { B0CLOTHPAR: 'Tablecloth main' }, rows: health };
+  return imgs.length;
+}
+
 /* ---------------- the stand-in backend: only reads ---------------- */
 const MODE = {}, LOG = [];
 function backend(q) {
@@ -65,7 +92,7 @@ function backend(q) {
 }
 const fbModule = () => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec, the saved stock)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
-const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, {})));
+const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(SAVED)})));
 window.__FB = { STORE, writes: [] };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
@@ -174,7 +201,10 @@ async function start(o = {}) {
     // every request is paused here: this server's go on, every other one fails at once (unless outside addresses are allowed)
     if (x.method === 'Fetch.requestPaused') {
       const u = x.params.request.url;
-      if (u.startsWith(BASE) || o.outside) send('Fetch.continueRequest', { requestId: x.params.requestId });
+      const sw = /^https:\/\/swatch\.test\/([0-9a-f]{6})\.svg$/.exec(u);      // (a made-up product's picture: a square of its colour, answered here)
+      if (sw) send('Fetch.fulfillRequest', { requestId: x.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'image/svg+xml' }],
+        body: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#${sw[1]}"/><g fill="#fff" fill-opacity=".6"><circle cx="10" cy="10" r="4"/><circle cx="30" cy="30" r="4"/><circle cx="30" cy="10" r="2"/><circle cx="10" cy="30" r="2"/></g></svg>`).toString('base64') });
+      else if (u.startsWith(BASE) || o.outside) send('Fetch.continueRequest', { requestId: x.params.requestId });
       else { blocked.push(u); send('Fetch.failRequest', { requestId: x.params.requestId, errorReason: 'BlockedByClient' }); }
     }
   });
@@ -226,4 +256,4 @@ async function start(o = {}) {
   return { BASE, OUT, LAYOUT, LOG, MODE, errs, blocked, send, ev, Hm, until, txt, settle, box, click, hover, shot, size, theme, fresh, signedIn, stop };
 }
 
-module.exports = { CHROME, canRun, start, sleep, money, CACHE, SP30, CPC30, sum };
+module.exports = { CHROME, canRun, start, sleep, money, CACHE, SP30, CPC30, sum, SAVED, bigParent };
