@@ -1744,6 +1744,30 @@ html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dt{margin:0;font-weight:400;color:va
 html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 html.sx-on body.sx-ads .fu-eda{display:flex;gap:8px;margin-top:10px}
 html.sx-on body.sx-ads .fu-eda button{flex:1 1 0;margin:0}
+/* the ad groups: over the two parts that belong to one */
+html.sx-on body.sx-ads .fu-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 -6px;padding:0 4px}
+html.sx-on body.sx-ads button.fu-tab{min-height:36px;max-width:260px;margin:0;padding:0 14px;overflow:hidden;border:1.5px solid var(--card-line);border-radius:var(--r-pill);background:var(--card);color:var(--ink);font:inherit;font-size:13px;text-overflow:ellipsis;white-space:nowrap;box-shadow:none}
+html.sx-on body.sx-ads button.fu-tab:hover{background:var(--hover)}
+html.sx-on body.sx-ads button.fu-tab.on{border-color:var(--brand);background:var(--brand-bg)}
+html.sx-on body.sx-ads .fu-tab b{font-weight:600}
+html.sx-on body.sx-ads .fu-tab small{margin-left:4px;color:var(--muted)}
+html.sx-on body.sx-ads .fu-tabs>.sta-linkbtn{margin:0;padding:8px 6px;font-size:13px;font-weight:600}
+html.sx-on body.sx-ads .fu-main:has(.fu-tab) [data-fusec="ag"],html.sx-on body.sx-ads .fu-main:has(.fu-tab) [data-fusec="tgt"]{border-color:var(--brand)}
+html.sx-on body.sx-ads .fu-h>.sta-linkbtn{margin:0;padding:4px 0;font-size:13px}
+html.sx-on body.sx-ads button.fu-same{margin:0 0 10px}
+/* a pasted list and what becomes of it; the negatives */
+html.sx-on body.sx-ads .fu-add>.sta-linkbtn{height:36px;margin:0;padding:0 4px;font-size:13px;font-weight:600}
+html.sx-on body.sx-ads .fu-paste{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+html.sx-on body.sx-ads .fu-paste textarea{min-height:170px}
+html.sx-on body.sx-ads .fu-paste .fu-pts{margin:0}
+html.sx-on body.sx-ads .fu-paste .cb-btns{justify-content:flex-end;margin:10px 0 0}
+html.sx-on body.sx-ads .fu-paste .cb-btns button{margin:0}
+html.sx-on body.sx-ads .fu-negs{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px 24px}
+html.sx-on body.sx-ads .fu-negs .fu-same{margin:8px 0 0}
+html.sx-on body.sx-ads .fu-ngs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+html.sx-on body.sx-ads .fu-neg{display:flex;align-items:center;gap:6px;max-width:100%;padding:3px 3px 3px 12px;border-radius:var(--r-pill);background:var(--hover);font-size:13px}
+html.sx-on body.sx-ads .fu-neg b{min-width:0;font-weight:600;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .fu-neg small{flex:none;color:var(--muted)}
 /* bidding */
 html.sx-on body.sx-ads .fu-strats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 html.sx-on body.sx-ads .fu-plc{flex:1 1 200px;min-width:0}
@@ -1826,6 +1850,9 @@ html.sx-on body.sx-ads .fu-bar{display:none}
   html.sx-on body.sx-ads .fu-row>.fu-by{flex:1 0 100%}
   html.sx-on body.sx-ads :is(.fu-part,.fu-add) select,html.sx-on body.sx-ads #fuQ,html.sx-on body.sx-ads .fu-plc .cb-inb input{height:44px;min-height:44px;font-size:16px}
   html.sx-on body.sx-ads .fu-list textarea{font-size:16px}
+  html.sx-on body.sx-ads .fu-paste,html.sx-on body.sx-ads .fu-negs{grid-template-columns:minmax(0,1fr)}
+  html.sx-on body.sx-ads .fu-tabs{margin:4px 0 0;padding:0}
+  html.sx-on body.sx-ads button.fu-tab,html.sx-on body.sx-ads .fu-tabs>.sta-linkbtn,html.sx-on body.sx-ads .fu-h>.sta-linkbtn,html.sx-on body.sx-ads .fu-add>.sta-linkbtn,html.sx-on body.sx-ads button.fu-same{min-height:44px}
   html.sx-on body.sx-ads .fu-links .sta-linkbtn{min-height:44px;padding:4px}
   html.sx-on body.sx-ads .fu-chip{flex:1 0 100%;max-width:none}
   html.sx-on body.sx-ads :is(.fu-f1,.fu-szs li)>button{min-height:44px;padding:0 14px}

@@ -1,7 +1,7 @@
 /* OUR OWN TEST (never touched by the sync): THE CAMPAIGN BUILDER'S FULL WAY, its form (from 31 Dec 2026), without a browser, over the real files and the made-up account of
  * ads-builder-test.js. Its file: ads-builder-full-test.js. The same page in a real browser: sellora-ads-builder-full-chrome-test.js.
  *   FORM      full-calc.js: a build by hand, its launch, the bids, the most a click can cost, what is said about it, kept and read again
- *   PAGE      full.js: products, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
+ *   PAGE      full.js: products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-builder-full-page-test.js */
 'use strict';
@@ -40,6 +40,18 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('kept and read again: the same build', M.json(`(F => { fuC(F).plc.top = 40; fuC(F).neg = [{ t: 'x', mt: 'negativeExact' }]; return JSON.stringify(fuPack(fuUnpack(JSON.parse(JSON.stringify(fuPack(F)))))) === JSON.stringify(fuPack(F)); })(${F0})`));
   same('nonsense that was kept is no build, and what is odd in one falls back', M.json(`[fuUnpack(null), fuUnpack({ brand: 'XX', camps: [{}] }), fuUnpack({ brand: 'SP', camps: [{ groups: [] }] }), (F => [fuC(F).strat, fuC(F).bud, fuC(F).plc, fuG(F).kw, fuC(F).pf])(fuUnpack({ brand: 'SP', camps: [{ strat: 'x', bud: 'y', pf: 'abc', plc: { top: 5000 }, groups: [{ kw: [{ t: 'a', b: { exact: 'z', odd: 1 } }, null] }] }] }))]`), [null, null, null, ['LEGACY_FOR_SALES', 0, { top: 900, rest: 0, page: 0 }, [{ t: 'a', b: { exact: 0 } }], '']]);
 
+  // a pasted list, negatives, several ad groups
+  same('a list from Excel: match type and bid in cells of their own, in any order, headings passed over; what is odd says why', M.json(`fuTable('Keyword Text\\tMatch Type\\tBid\\nCloth  Napkins\\tExact\\t$0.62\\nlinen napkins\\t0,5\\tPhrase match\\nboho napkins\\ncloth napkins\\texact\\t0.9\\nx\\tNegative exact\\t\\ny\\tbroad\\t5000\\na b c d e f g h i j k\\tbroad\\t1')`),
+    { rows: [{ t: 'cloth napkins', mt: 'exact', bid: 0.62 }, { t: 'linen napkins', mt: 'phrase', bid: 0.5 }, { t: 'boho napkins', mt: '', bid: 0 }], long: ['a b c d e f g h i j k'], odd: [{ t: 'x', why: 'it is a negative keyword' }, { t: 'y', why: 'its bid of $5,000.00 is not one Amazon takes' }] });
+  same('…with commas; words with a comma between them; a word that is a number or a heading of its own', M.json(`['a b, exact, 0.4\\nc;phrase', 'red, blue;green', '2024', 'exact', 'napkins\\t'].map(t => fuTable(t).rows.map(r => [r.t, r.mt, r.bid]))`), [[['a b', 'exact', 0.4], ['c', 'phrase', 0]], [['red', '', 0], ['blue', '', 0], ['green', '', 0]], [['2024', '', 0]], [['exact', '', 0]], [['napkins', '', 0]]]);
+  same('…into the ad group: its own match type and bid, else those picked', M.json(`(F => { const g = fuG(F), n = fuAddRows(g, [{ t: 'new', mt: 'exact', bid: 1.1 }, { t: 'other', mt: '', bid: 0 }, { t: 'cloth napkins', mt: 'exact', bid: 9 }], ['phrase'], () => 0.3); return [n, g.kw.slice(3), g.kw[0].b.exact]; })(${F0})`), [{ add: 2, had: 1 }, [{ t: 'new', b: { exact: 1.1 } }, { t: 'other', b: { phrase: 0.3 } }], 0.8]);
+  same('ASINs, typed or in a link', M.json(`fuAsins('b0abcdefgh https://www.amazon.com/Some-Name/dp/B0ABCDEFGI?th=1, https://www.amazon.com/gp/product/B0ABCDEFGJ\\nhello B0ABCDEFGH')`), { list: ['B0ABCDEFGH', 'B0ABCDEFGI', 'B0ABCDEFGJ'], bad: ['hello'] });
+  same('a negative stops a keyword: a phrase inside it, side by side; exact, only the same; one or several of a word', M.json(`[['napkin', 'negativePhrase', 'cloth napkins'], ['cloth red', 'negativePhrase', 'cloth big red'], ['cloth napkin', 'negativeExact', 'cloth napkins'], ['cloth', 'negativeExact', 'cloth napkins'], ['nap', 'negativePhrase', 'cloth napkins']].map(([t, mt, k]) => fuStops({ t, mt }, k))`), [true, false, true, false, false]);
+  same('a negative of too many words for a phrase is set aside', M.json(`(o => [fuAddNeg(o, ['a b c d e', 'red', 'red'], 'negativePhrase'), o.neg])({ neg: [] })`), [{ add: 1, had: 1, long: ['a b c d e'] }, [{ t: 'red', mt: 'negativePhrase' }]]);
+  p0 = PT('(c, g) => { c.neg = [{ t: "napkin", mt: "negativePhrase" }]; g.neg = [{ t: "boho napkins", mt: "negativeExact" }]; c.groups.push(Object.assign(fuGroup("Two", 0.5), { prods: g.prods.slice(0, 1), kw: [{ t: "cloth napkins", b: { exact: 0.7 } }] })); }');
+  ok('…said, with both, and what takes it out; one keyword in two ad groups too', p0.some(p => /The negative "napkin" stops 3 keywords of your own/.test(p[1]) && /Negative phrase, against cloth napkins, napkins, boho napkins/.test(p[2]) && p[3] === 'neg|0|c|negativePhrase|napkin') && p0.some(p => /The negative "boho napkins" stops a keyword/.test(p[1]) && p[3] === 'neg|0|0|negativeExact|boho napkins') && p0.some(p => /1 keyword in two ad groups/.test(p[1]) && /cloth napkins \(exact\)/.test(p[2])), p0);
+  same('…"Take out" takes the negative, not the word', M.json(`(F => { const c = fuC(F); c.neg = [{ t: 'napkin', mt: 'negativePhrase' }, { t: 'napkin', mt: 'negativeExact' }]; fuG(F).neg = [{ t: 'a|b', mt: 'negativeExact' }]; fuTake(F, 'neg|0|c|negativePhrase|napkin'); fuTake(F, 'neg|0|0|negativeExact|a|b'); return [c.neg, fuG(F).neg, fuG(F).kw.length]; })(${F0})`), [[{ t: 'napkin', mt: 'negativeExact' }], [], 3]);
+
   console.log('== THE PAGE ==');
   const P = await open(), body = () => strip(P.els.cbBody.innerHTML), html = () => P.els.cbBody.innerHTML;
   const set = async (f, v) => { P.fire('change', { dataset: { fu: f }, value: v }); await settle(20); }, tap = (d, v) => press(P, `[data-${d}]`, { [d]: v === undefined ? '1' : v });
@@ -53,7 +65,7 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('both brands on screen: it asks which one', /Which brand is the campaign for\?/.test(body()) && P.run('CB.f') === null);
   await tap('fubrand', 'SP');
   const heads = () => [...html().matchAll(/<h3 class="cb-h"><i>(\d)<\/i><span>([^<]+)/g)].map(m => m[1] + ' ' + m[2].trim());
-  same('the parts, in Amazon\'s names and order', heads(), ['1 Settings', '2 Ad group and products', '3 Keyword targeting', '4 Campaign bidding strategy']);
+  same('the parts, in Amazon\'s names and order', heads(), ['1 Settings', '2 Ad group and products', '3 Keyword targeting', '4 Negative targeting', '5 Campaign bidding strategy']);
   ok('the boxes of the words go, the form stands on the page', P.els.cbBoxes.classList.contains('hide') && P.els.paneCbuild.classList.contains('cb-isfull') && /Check and launch/.test(body()));
   ok('an empty form: what to fill in, no file, nothing to press but the test file', /no product/.test(body()) && /No keyword yet/.test(body()) && /data-cbdo="file" disabled/.test(html()) && /data-cbdo="review" disabled/.test(html()) && /data-cbdraft="1" disabled/.test(html()) && !/Your file/.test(body()));
   ok('the address says Full', /way=full/.test(P.run('JSON.stringify(cbQuery())').replace(/"way":"/, 'way=')));
@@ -108,6 +120,47 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('…taken out: the square is empty again', kw()[1].b.phrase === undefined && /data-fuon="1\|phrase"/.test(html()));
   await tap('fukw', '3');
   same('a word taken out', kw().map(k => k.t), ['cloth napkins', 'boho napkins', 'napkins']);
+  // a list from Excel, in its own box: what it would do is said before it does it
+  await tap('fupaste');
+  P.fire('input', { id: 'fuList', value: 'cotton napkins\tExact\t0.44\nboho napkins\texact\t2\nfloral napkins\n' + 'word '.repeat(12) });
+  await settle(230);
+  P.run('renderBuilder()');
+  ok('a pasted list: how many go in, are there, are too long, before anything is added', /2 go in/.test(body()) && /1 is in it already/.test(body()) && /1 is too long/.test(body()) && /Add 2 words/.test(body()) && kw().length === 3, body().match(/One keyword on a line.{0,500}/));
+  await tap('fupasted');
+  same('…added: with the match type and bid of the list; the long one stays in the box', [kw().slice(3).map(k => [k.t, k.b]), P.run('FU.list').split(' ').length], [[['cotton napkins', { exact: 0.44 }], ['floral napkins', { broad: 0.38 }]], 12]);
+  await tap('fupaste');
+  await tap('fukw', '4'); await tap('fukw', '3');
+  // several ad groups
+  await tap('funew');
+  same('another ad group: empty, on screen, with the default bid of the first', P.json('[CB.f.gi, fuC(CB.f).groups.length, fuG(CB.f).n, fuG(CB.f).bid, fuG(CB.f).kw.length]'), [1, 2, 'Ad group 2', 0.5, 0]);
+  ok('…it can take the products of the first', /Same products as Ad group 1/.test(body()) && /"Ad group 2" has no product/.test(body()));
+  await tap('fusame');
+  P.run(`fuG(CB.f).prods.pop()`);
+  ok('…its own list: the first keeps its own', P.json('fuC(CB.f).groups.map(g => g.prods.length)').join() === '5,4');
+  await type('#fuKw', 'dinner napkins');
+  await tap('fumt', 'exact');
+  await tap('fukwadd');
+  ok('a word goes into the ad group on screen', P.json('fuC(CB.f).groups.map(g => g.kw.length)').join() === '3,1' && /aria-pressed="true"><b>Ad group 2<\/b> <small>/.test(html()), P.json('fuC(CB.f).groups.map(g => g.kw)'));
+  await tap('fugone');
+  ok('Remove: it asks once, as something is in it', P.json('fuC(CB.f).groups.length') === 2 && /Yes, remove it/.test(body()));
+  await tap('fugi', '0');
+  ok('…another ad group picked: no longer asked', !/Yes, remove it/.test(body()) && P.json('CB.f.gi') === 0 && kw().length === 3);
+  // negatives
+  await type('#fuNeg', 'plastic, one two three four five');
+  await tap('funegadd');
+  ok('negative keywords of the whole campaign, as phrase; one of five words stays, with a way out', P.json('fuC(CB.f).neg').length === 1 && FIELD['#fuNeg'].value === 'one two three four five' && /Add as negative exact/.test(body()) && /negative phrase takes 4 words/.test(body()));
+  await tap('funegex');
+  same('…taken as exact', P.json('fuC(CB.f).neg'), [{ t: 'plastic', mt: 'negativePhrase' }, { t: 'one two three four five', mt: 'negativeExact' }]);
+  await tap('funw', 'g');
+  await type('#fuNegA', 'https://www.amazon.com/dp/B0RIVAL001 nope');
+  await tap('funegaadd');
+  same('a negative product, of this ad group, from a link; what is none stays', [P.json('fuG(CB.f).negA'), P.json('fuC(CB.f).negA'), FIELD['#fuNegA'].value], [['B0RIVAL001'], [], 'nope']);
+  FIELD['#fuNegA'].value = '';
+  await tap('funw', 'c'); await tap('funegx', '1');
+  ok('the rows of the file: two ad groups, a negative of each kind', P.json('fuCount(fuBuild().rows)').map(x => x.join(' ')).join() === 'Campaigns 1,Ad groups 2,Product ads 9,Keywords 7,Negatives 2', P.json('fuCount(fuBuild().rows)'));
+  await tap('fugi', '1'); await tap('fugone'); await tap('fugone');
+  same('…removed: the first is on screen again', P.json('[CB.f.gi, fuC(CB.f).groups.length, fuG(CB.f).kw.length]'), [0, 1, 3]);
+  await tap('funw', 'g'); await tap('funegax', '0'); await tap('funw', 'c'); await tap('funegx', '0');
   // the other settings
   await set('n', '  My   campaign '); await set('bud', '$25'); await set('gn', 'Core'); await set('gbid', '0.55'); await set('plc-top', '25%'); await set('plc-rest', '9999'); await set('end', P.run('sdShift(sdToday(), 60)')); await set('start', '2020-01-01'); await set('bud', 'abc'); await set('gbid', '-3');
   await tap('fustrat', 'AUTO_FOR_SALES'); await tap('fustate', 'enabled');

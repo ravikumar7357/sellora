@@ -36,6 +36,30 @@ function fuSplit(text) {
   const all = [...new Set(String(text || '').split(/[\n\r\t,;]+/).map(fuText).filter(Boolean))];
   return { list: all.filter(t => !fuLong(t)).slice(0, FUC.WORDS), long: all.filter(fuLong) };
 }
+/** A list pasted, as from Excel: a line is a keyword; its match type and its bid may stand in cells of their own beside it, in any order (a line of headings is passed over). Without cells it is read
+ *  as fuSplit reads it. → { rows: [{ t, mt: a match type or '' (none given), bid: dollars or 0 }], long: [text], odd: [{ t, why }] }. */
+const FU_MTS = { broad: 'broad', phrase: 'phrase', exact: 'exact', 'broad match': 'broad', 'phrase match': 'phrase', 'exact match': 'exact' }, FU_HEADS = /^(keywords?( text)?|search terms?|match ?types?|(max |keyword |default )?bids?|words?)$/i;
+function fuTable(text) {
+  const out = { rows: [], long: [], odd: [] }, seen = new Set();
+  String(text || '').split(/[\n\r]+/).forEach((line, li) => {
+    if (!line.trim()) return;
+    let c = line.split('\t').map(x => x.trim());
+    if (c.length === 1 && /[,;]\s*(broad|phrase|exact)( match)?\s*([,;]|$)/i.test(line)) c = line.split(/[,;]/).map(x => x.trim());
+    const put = (t, mt, bid) => { const k = fuText(t); if (!k) return; if (fuLong(k)) { if (!out.long.includes(k)) out.long.push(k); return; } const id = k + '|' + mt; if (seen.has(id)) return; seen.add(id); out.rows.push({ t: k, mt, bid }); };
+    if (c.length === 1) { line.split(/[,;]/).forEach(t => put(t, '', 0)); return; }
+    const cells = c.filter(Boolean);
+    if (cells.length > 1 && cells.every(x => FU_HEADS.test(x)) && !cells.some(x => FU_MTS[x.toLowerCase()])) return;
+    let t = '', mt = '', bid = 0, why = '';
+    cells.forEach(x => {
+      const m = FU_MTS[x.toLowerCase()], n = /^[$€£]?\s*\d+([.,]\d+)?\s*[$€£]?$/.test(x) ? Number(x.replace(/[$€£\s]/g, '').replace(',', '.')) : NaN;
+      if (m && t) mt = m; else if (!isNaN(n) && t) { bid = n; } else if (!t) t = x; else if (/negative/i.test(x)) why = 'it is a negative keyword';
+    });
+    if (bid && (bid < STA.MIN_BID || bid > 1000)) why = `its bid of ${staMoney(bid)} is not one Amazon takes`;
+    if (why) out.odd.push({ t: fuText(t), why }); else put(t, mt, staR2(bid));
+  });
+  out.rows = out.rows.slice(0, FUC.WORDS);
+  return out;
+}
 /** Keywords put into an ad group, each with the match types mt, at bidOf(text, match type). One that is there gets the match types it does not have; its bids stay.
  *  → { add: keywords (word and match type) that are new, had: those that were there }. */
 function fuAddKw(g, list, mt, bidOf) {
@@ -45,6 +69,12 @@ function fuAddKw(g, list, mt, bidOf) {
     if (!k) { k = { t, b: {} }; g.kw.push(k); at.set(t, k); }
     mt.forEach(m => { if (k.b[m] == null) { k.b[m] = bidOf(t, m); n.add++; } else n.had++; });
   });
+  return n;
+}
+/** The rows of a pasted list into an ad group. One without a match type gets those of mt; one without a bid what bidOf says. What is there keeps its bids. → { add, had }. */
+function fuAddRows(g, rows, mt, bidOf) {
+  const n = { add: 0, had: 0 };
+  rows.forEach(r => { const x = fuAddKw(g, [r.t], r.mt ? [r.mt] : mt, (t, m) => r.bid || bidOf(t, m)); n.add += x.add; n.had += x.had; });
   return n;
 }
 const fuOnes = g => g.kw.flatMap(k => FU_MT.filter(m => k.b[m] != null).map(m => ({ t: k.t, mt: m, bid: k.b[m] || g.bid })));
@@ -60,6 +90,26 @@ function fuCost(tgs, brand, like) {
 }
 // The bid a new keyword gets: what you pay a click for it now; never paid for: what such words cost you; nothing to go by, or asked for: the default (0). fig: its figures or null.
 const fuBid = (from, fig, cost, mt) => (from === 'def' ? 0 : fig && fig.c > 0 && fig.sp > 0 ? Math.max(STA.MIN_BID, staR2(fig.sp / fig.c)) : (cost || {})[mt] || 0);
+
+/* ---------- negatives ---------- */
+// ASINs in a text: typed, or in an Amazon link. → { list: [ASIN, once each], bad: [what is none] }.
+function fuAsins(text) {
+  const out = { list: [], bad: [] };
+  String(text || '').split(/[\s,;]+/).filter(Boolean).forEach(x => { const m = /(?:\/(?:dp|gp\/product|gp\/aw\/d|product)\/|[?&]asin=)(b0[a-z0-9]{8})(?![a-z0-9])/i.exec(x), a = (m ? m[1] : x).toUpperCase(); if (!staIsAsin(a)) { if (!out.bad.includes(x)) out.bad.push(x); } else if (!out.list.includes(a)) out.list.push(a); });
+  return out;
+}
+/** Negative keywords into o (an ad group or the campaign). → { add, had, long: [those of too many words for that match type] }. */
+function fuAddNeg(o, list, mt) {
+  const n = { add: 0, had: 0, long: [] }, W = STA.NEG[mt];
+  list.forEach(t => { if (t.split(' ').length > W.words || t.length > W.chars) n.long.push(t); else if (o.neg.some(x => x.t === t && x.mt === mt)) n.had++; else { o.neg.push({ t, mt }); n.add++; } });
+  return n;
+}
+/** Does a negative keyword keep the ad away from a keyword of one's own? Phrase: its words stand in it, side by side; exact: it is the same. Amazon counts one and several of a word as the same. */
+function fuStops(neg, t) {
+  const w = s => fuText(s).split(' ').map(x => (x.length > 3 ? x.replace(/(ie|e)?s$/, '') : x)), a = w(neg.t), b = w(t);
+  if (neg.mt === 'negativeExact') return a.join(' ') === b.join(' ');
+  return b.some((x, i) => a.every((y, j) => b[i + j] === y));
+}
 
 /* ---------- the launch ---------- */
 /** The build as a launch. o: { prod: a product's name, pk: its parent ASIN (of the first product in it; '' while there is none), name(campaign, index): the name it gets while none is typed }. */
@@ -107,6 +157,15 @@ function fuPoints(F, o) {
       const ex = c.groups.flatMap(g => g.kw.filter(k => k.b.exact != null).map(k => k.t));
       ex.forEach(t => { const r = o.running && o.running.get(staWordKey(t)); if (r) put('warn', key + 'run|' + t, `"${t}" runs already${me}`, `Exact in ${r.cn || 'another campaign'}${r.bid > 0 ? `, at ${staMoney(r.bid)}` : ''}`, 'tgt', `kw|${ci}|exact|${t}`); });
       const wait = ex.filter(t => !(o.running && o.running.has(staWordKey(t))) && o.taken.has(F.brand + '|' + staWordKey(t)));
+      // a negative of one's own that stops one's own keyword
+      const hit = new Map();
+      c.groups.forEach((g, gi) => c.neg.map(x => [x, 'c']).concat(g.neg.map(x => [x, String(gi)])).forEach(([x, w]) => g.kw.filter(k => FU_MT.some(m => k.b[m] != null) && fuStops(x, k.t)).forEach(k => { const id = `neg|${ci}|${w}|${x.mt}|${x.t}`, h = hit.get(id) || hit.set(id, { x, l: [] }).get(id); if (!h.l.includes(k.t)) h.l.push(k.t); })));
+      hit.forEach((h, id) => put('warn', key + id, `The negative "${h.x.t}" stops ${h.l.length === 1 ? 'a keyword' : `${h.l.length} keywords`} of your own${me}`, `${STA.NEG[h.x.mt].t}, against ${few(h.l)}`, 'neg', id));
+      // one keyword in two ad groups
+      const two = new Map();
+      c.groups.forEach((g, gi) => fuOnes(g).forEach(x => { const id = x.mt + '|' + x.t; two.set(id, (two.get(id) || new Set()).add(gi)); }));
+      const both = [...two].filter(x => x[1].size > 1).map(x => { const [m, ...t] = x[0].split('|'); return `${t.join('|')} (${m})`; });
+      if (both.length) put('warn', key + 'both', `${both.length} keyword${S(both.length)} in two ad groups${me}`, `They bid against each other: ${few(both)}`, 'tgt');
       if (wait.length) put('warn', key + 'wait', `${wait.length} keyword${S(wait.length)} in another launch too`, few(wait), 'tgt');
     }
     if (M.avg > 0 && c.bud >= LNF.MIN_BUD && M.clicks < FUC.CLICKS) put('warn', key + 'clicks', `The budget buys ${M.clicks < 1 ? 'less than 1 click' : `about ${M.clicks} click${S(M.clicks)}`} a day${me}`, `At your average bid of ${staMoney(M.avg)}`, 'set');
@@ -127,6 +186,7 @@ function fuTake(F, what) {
   if (k === 'sku') { const s = r.join('|'); F.camps.forEach(c => c.groups.forEach(g => { g.prods = g.prods.filter(p => p.sku !== s); })); return true; }
   const c = F.camps[Number(r[0])];
   if (!c) return false;
+  if (k === 'neg') { const o = r[1] === 'c' ? c : c.groups[Number(r[1])], t = r.slice(3).join('|'); if (o) o.neg = o.neg.filter(x => x.mt !== r[2] || x.t !== t); return true; }
   if (k === 'none') { c.groups.forEach(g => { g.kw = g.kw.filter(x => FU_MT.some(m => x.b[m] != null)); }); return true; }
   if (k === 'kw') { const t = r.slice(2).join('|'); c.groups.forEach(g => { g.kw.forEach(x => { if (x.t === t) delete x.b[r[1]]; }); g.kw = g.kw.filter(x => x.t !== t || FU_MT.some(m => x.b[m] != null)); }); return true; }
   return false;
