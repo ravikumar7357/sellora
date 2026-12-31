@@ -89,9 +89,9 @@ function page(o = {}) {
     if (q.cache && caches[q.cache]) return { ok: true, data: caches[q.cache] };
     throw new Error('nothing cached for "' + q.cache + '" yet');
   };
-  const S = setup({ ngram: true, ngText: L('ngram.js') + '\n' + L('campaigns-calc.js') + '\n' + L('camp-kinds.js') + '\n' + L('campaigns-edit.js') + '\n' + L('campaigns-panel.js') + '\n' + L('campaigns.js') + (o.more ? '\n' + o.more : ''), names: RETURN.concat(o.names || []),
+  const S = setup({ ngram: true, ngText: L('ngram.js') + '\n' + L('campaigns-calc.js') + '\n' + L('camp-kinds.js') + '\n' + L('campaigns-edit.js') + '\n' + L('campaigns-panel.js') + '\n' + L('campaigns-parents.js') + '\n' + L('campaigns.js') + (o.more ? '\n' + o.more : ''), names: RETURN.concat(o.names || []),
     ctx: { location: loc, history: { state: null, replaceState: (s, t, u) => { hist.push(u); loc.hash = u.slice(u.indexOf('#')); } }, TAB_NOW: 'camp', baCall,
-      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' } } });
+      wTitle: () => '', WEEKLY: { rows: {}, weeks: [] }, wWeekDone: () => true, BRAND_NAME: { SP: 'Ridhi' }, ...(o.ctx || {}) } });
   if (!o.empty) account(S.C);
   S.$('paneCamp').classList.remove('hide');
   return Object.assign(S, { loc, hist, reads });
@@ -259,7 +259,7 @@ if (require.main === module) (async () => {
     const pane = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8').split('<div id="paneCamp"')[1].split('<!-- /paneCamp -->')[0];
     ok('the pane itself: brand, window, search, the review list, Download Excel and the bar of the ticked campaigns — nothing to upload, no Apply written into it',
       !/Apply|Upload|Save|type="file"/i.test(pane.replace(/Download Excel/g, '')) && /id="campsXl"/.test(pane) && /id="campsRlBtn"/.test(pane) && /id="campsSelBar" class="sta-selbar camps-selbar hide"/.test(pane) && /id="campsChips"/.test(pane));
-    const code = L('campaigns.js'), edit = (L('campaigns-edit.js') + L('campaigns-panel.js') + L('camp-kinds.js')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    const code = L('campaigns.js'), edit = (L('campaigns-edit.js') + L('campaigns-panel.js') + L('campaigns-parents.js') + L('camp-kinds.js')).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
     ok('campaigns.js itself saves nothing: no Firestore write, no POST, no adsPost, no staRlSave / staApply', !/setDoc|updateDoc|addDoc|runTransaction|adsPost|method: 'POST'|staRlSave|staApply\(|pkApplyItems|pkReviewItems|pkBulkItems/.test(code));
     ok('campaigns-edit.js, campaigns-panel.js and camp-kinds.js send a change two ways only, the review list (pkReviewItems) and the bulk file (pkBulkItems): never to Amazon, never a write of its own',
       /pkReviewItems\(/.test(edit) && /pkBulkItems\(/.test(edit) && !/setDoc|updateDoc|addDoc|runTransaction|adsPost|method: 'POST'|staRlSave|staApply\(|pkApplyItems|staApiCall|igApiCall/.test(edit));

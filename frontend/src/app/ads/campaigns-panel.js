@@ -30,9 +30,11 @@ function campsOpenHtml(x) {
 
 /* ---------- the values ---------- */
 const CAMPS_BID = { min: 0.02, max: 1000 }, CAMPS_BUD = { min: 1, max: 10000 };
+// A row by its key: the Campaigns tab's own, else the Parents tab's (a campaign that only the advertised-products report has: ads/campaigns-parents.js).
+const campsGet = (kind, key) => (CAMPS.ix && CAMPS.ix[kind].get(key)) || (CPAR.ix && CPAR.ix[kind] && CPAR.ix[kind].get(key)) || null;
 // The campaign and ad group behind a row, for a review item.
 function campsWho(r) {
-  const IX = CAMPS.ix, c = r.kind === 'cp' ? r : IX && IX.cp.get(r.cp), g = r.kind === 'ag' ? r : r.kind === 'tg' ? IX && IX.ag.get(r.ag) : null;
+  const c = r.kind === 'cp' ? r : campsGet('cp', r.cp), g = r.kind === 'ag' ? r : r.kind === 'tg' ? campsGet('ag', r.ag) : null;
   return { b: r.b, cid: c ? c.id : '', cn: c ? c.name : '', ag: g ? g.id : '', agn: g ? g.name : '' };
 }
 // The figures on screen as a change's reason ("Set on Campaigns: $127 spend, $500 sales, ACoS 25.5% · 14 Oct – 12 Nov"), and as the list's own line.
@@ -73,7 +75,7 @@ function campsField(f, r) {
   return null;
 }
 // The row a value's button stands in.
-const campsRowOf = (f, key) => { const IX = CAMPS.ix; return IX ? (f === 'budget' ? IX.cp : f === 'agbid' ? IX.ag : IX.tg).get(key) || null : null; };
+const campsRowOf = (f, key) => campsGet(f === 'budget' ? 'cp' : f === 'agbid' ? 'ag' : 'tg', key);
 // A value as the table shows it: a button, and under it a change that is open. '' where it can't be changed (the page then writes what it wrote before).
 function campsValueHtml(f, r) {
   const F = campsField(f, r);
@@ -181,7 +183,7 @@ function campsPanelNow(r) {
 const campsPanelWait = (r, k) => (k === 'st' ? campsWaitOf(r) : campsOpenOn(k === 'budget' ? `b|${r.b}|${r.id}` : k === 'strat' ? `s|${r.b}|${r.id}` : `p|${r.b}|${r.id}|${k}`));
 // One value typed or picked: kept when it differs from the one now and can be used. → '' or why not.
 function campsPanelSet(k, raw) {
-  const r = CAMPS.ix && CAMPS.ix.cp.get(CAMPS_PN.key), N = r && campsPanelNow(r), V = CAMPS_PN.v;
+  const r = campsGet('cp', CAMPS_PN.key), N = r && campsPanelNow(r), V = CAMPS_PN.v;
   if (!N) return '';
   delete V[k];
   let why = '';
@@ -195,7 +197,7 @@ function campsPanelSet(k, raw) {
 }
 // The panel's changes as review items, one for each value.
 function campsPanelItems() {
-  const r = CAMPS.ix && CAMPS.ix.cp.get(CAMPS_PN.key), N = r && campsPanelNow(r), V = CAMPS_PN.v;
+  const r = campsGet('cp', CAMPS_PN.key), N = r && campsPanelNow(r), V = CAMPS_PN.v;
   if (!N) return [];
   const w = campsWho(r), o = { why: campsWhy(r, 'Set'), ev: campsEv(r) }, out = [], free = k => V[k] != null && !campsPanelWait(r, k);
   if (free('st')) out.push(campsStateItem(r, V.st === 'paused' ? 'pause-cp' : 'enable-cp'));
@@ -229,12 +231,12 @@ function campsPanelAct(r, N) {
     + `<div id="campsPnFoot" class="camps-pnf">${campsPanelFoot()}</div>`;
 }
 function campsPanelWhere(r) {
-  const IX = CAMPS.ix, ags = [...r.kids].map(k => IX.ag.get(k)).filter(Boolean).sort((a, z) => z.f.sp - a.f.sp), href = g => campsHref({ pf: IX.hasPf ? r.pf : '', cp: r.key, ag: g ? g.key : '' });
+  const IX = CAMPS.ix, ags = [...r.kids].map(k => campsGet('ag', k)).filter(Boolean).sort((a, z) => z.f.sp - a.f.sp), href = g => '#camp?' + new URLSearchParams(Object.assign(IX.hasPf && r.pf ? { pf: r.pf } : {}, { cp: r.key }, g ? { ag: g.key } : {})).toString();
   return `<ul class="camps-pnag">${ags.slice(0, 8).map(g => `<li><a href="${campsEsc(href(g))}" data-campspn="go">${campsEsc(g.name)}</a> <small>${staMoney0(g.f.sp)} spend · ${staInt(g.kids.size)} target${g.kids.size === 1 ? '' : 's'}</small></li>`).join('')}</ul>`
     + `<p><a class="sta-linkbtn" href="${campsEsc(href())}" data-campspn="go">Open its ad groups${ags.length > 8 ? `, all ${staInt(ags.length)}` : ''}: default bids, and each on or paused</a></p>`;
 }
 function campsPanelOpen(key) {
-  const r = CAMPS.ix && CAMPS.ix.cp.get(key), N = r && campsPanelNow(r);
+  const r = campsGet('cp', key), N = r && campsPanelNow(r);
   if (!N || typeof pkDrawerOpen !== 'function') return false;
   campsPopClose();
   Object.assign(CAMPS_PN, { key, v: {}, bad: {} });
@@ -246,7 +248,7 @@ function campsPanelOpen(key) {
 }
 // Drawn again after a change went out, or was taken back while it is open.
 function campsPanelDraw() {
-  const r = CAMPS.ix && CAMPS.ix.cp.get(CAMPS_PN.key), N = r && campsPanelNow(r);
+  const r = campsGet('cp', CAMPS_PN.key), N = r && campsPanelNow(r);
   if (!N || !pkDrawerIsOpen('camp:' + CAMPS_PN.key)) return;
   pkDrawerSet('act', campsPanelAct(r, N));
   pkDrawerSet('history', pkHistoryHtml(x => x.brand === r.b && String(x.cid) === String(r.id), 'No change by Sellora in this campaign yet.'));

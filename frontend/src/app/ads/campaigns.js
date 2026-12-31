@@ -29,9 +29,9 @@
  * The chips over the campaigns (All · On · Paused · Above target ACoS · Changes waiting) only pick which rows show; the one picked is in the address (show=).
  * Main functions: ensureCamps, renderCamps, campsXlSpec. */
 
-// The page's state: brand ('ALL' | 'SP' | 'CPC'), window (a key of STA_WINS), the search, the chip picked over the campaigns (show), the sort, the page of rows, the level's keys
+// The page's state: tab ('' the campaigns | 'par' the parents: ads/campaigns-parents.js), brand ('ALL' | 'SP' | 'CPC'), window (a key of STA_WINS), the search, the chip picked over the campaigns (show), the sort, the page of rows, the level's keys
 // (address keys, see campsLevel), and adPortfolios as read (pf: the cache or null; pfFrom: which name answered; pfErr).
-const CAMPS = { brand: 'ALL', win: '30', q: '', show: 'all', sort: { k: 'sp', d: -1 }, pg: 0, path: {}, pf: null, pfFrom: '', pfErr: '', pfRead: false,
+const CAMPS = { tab: '', brand: 'ALL', win: '30', q: '', show: 'all', sort: { k: 'sp', d: -1 }, pg: 0, path: {}, pf: null, pfFrom: '', pfErr: '', pfRead: false,
   ix: null, ixKey: '', model: null, last: null, hold: false };
 const CAMPS_PF_NAMES = ['adPortfolios', 'side_adPortfolios'];
 // The figure columns, in the agreed order (after the name and the next step): [key, heading, tip].
@@ -76,7 +76,7 @@ function campsSetsHtml(lvl) {
   return `<span class="seg camps-sets" role="group" aria-label="Which columns">${Object.keys(CAMPS_SETS).filter(k => k !== 'settings' || lvl !== 'st')
     .map(k => `<button type="button" class="segbtn${is(k) ? ' on' : ''}" data-campsset="${k}" aria-pressed="${is(k)}">${CAMPS_SETS[k][0]}</button>`).join('')}</span>`;
 }
-const campsSetsSoon = () => { if (campsNewLook() && CAMPS.last) setTimeout(() => { $('campsSets').innerHTML = campsSetsHtml(CAMPS.last.level); }, 0); };
+const campsSetsSoon = () => { if (campsNewLook() && CAMPS.last && !cparOn()) setTimeout(() => { $('campsSets').innerHTML = campsSetsHtml(CAMPS.last.level); }, 0); };
 
 /* ---------- the data ---------- */
 // Can this window be shown? 30 days always; the others once both their reports (search terms and targets) are in.
@@ -86,7 +86,7 @@ const campsWin = () => (campsWinOn(CAMPS.win) ? CAMPS.win : '30');
 // 14 and 60 days are read when they are picked, not before (six big reports no other window needs: staMoreFor).
 const campsLate = k => (k === '14' || k === '60') && !campsWinOn(k) && ST.more !== 'done';
 // The reports came in, or failed (search-terms.js staWinBars): the page draws the window it waits for.
-function campsMoreIn() { if (CAMPS.hold) return; if (CAMPS.win === '14' || CAMPS.win === '60') renderCamps(); else campsWinDraw(); }
+function campsMoreIn() { if (CAMPS.hold || cparOn()) return; if (CAMPS.win === '14' || CAMPS.win === '60') renderCamps(); else campsWinDraw(); }
 async function campsMoreWait() {
   staMoreFor();
   CAMPS.hold = true;                                  // the loading screen, with the button picked already on
@@ -154,6 +154,8 @@ function campsModel() {
 /* ---------- the address ---------- */
 // The page's state as the address holds it (only what is not the default).
 function campsQuery(path) {
+  if (cparOn()) return Object.fromEntries(Object.entries({ tab: 'par', brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', q: CAMPS.q || '', show: CPAR.show !== 'all' ? CPAR.show : '',
+    sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' }).filter(([, v]) => v));
   const P = path || CAMPS.path;
   const o = { brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CAMPS.win !== '30' ? CAMPS.win : '', pf: P.pf || '', cp: P.cp || '', ag: P.ag || '', tg: P.tg || '',
     q: CAMPS.q || '', show: CAMPS.show !== 'all' ? CAMPS.show : '', sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' };
@@ -164,6 +166,8 @@ const campsHref = path => { const q = new URLSearchParams(campsQuery(path)).toSt
 function campsFromHash(reset) {
   const h = adsKit(() => pkHashGet('camp')) || {};
   if (!reset && !Object.keys(h).length) return;
+  CAMPS.tab = h.tab === 'par' ? 'par' : '';
+  if (cparOn()) CPAR.show = CPAR_SHOWS.some(x => x[0] === h.show) ? h.show : 'all';
   CAMPS.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
   CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
   CAMPS.q = h.q || '';
@@ -249,6 +253,12 @@ function campsWinTxt(IX) {
 function campsWinDraw() {
   const el = $('campsWin');
   if (!el) return;
+  if (cparOn()) {      // the parents have one report, of the 30 days to yesterday
+    const P = ['SP', 'CPC'].map(b => staTgtsOf(b, '30y')).find(x => x && x.from);
+    el.innerHTML = '<button type="button" class="segbtn on" data-campswin="30y" aria-pressed="true" title="Which product a spend is for is read for the 30 days to yesterday only">30 days</button>';
+    adsKit(() => adsWhen('campsWhen', P && P.from, P && P.to, {}));
+    return;
+  }
   const wait = !!CAMPS.hold && !campsWinOn(CAMPS.win), on = wait ? CAMPS.win : campsWin(), late = k => k === '14' || k === '60';
   const daysOf = k => (campsWinOn(k) ? ['SP', 'CPC'].map(b => staTgtsOf(b, k)).find(x => x && x.from) : null);
   el.innerHTML = STA_WINS.map(w => {
@@ -447,10 +457,17 @@ function campsTableHtml(L) {
   return { html: head + '<tbody>' + body + '</tbody>' + foot, rows, shown: page.length };
 }
 
+// The two tabs of the page, and what the search looks through.
+function campsTabsDraw() {
+  const el = $('campsTabs'), q = $('campsFilter'), say = cparOn() ? 'Search a product, ASIN, SKU or campaign' : 'Search this level by name';
+  if (el) el.innerHTML = [['', 'Campaigns', 'Portfolio, campaign, ad group, target'], ['par', 'Parents', 'Parent, child, the campaigns it runs in']].map(([k, t, s]) => `<button type="button" class="camps-tab${CAMPS.tab === k ? ' on' : ''}" role="tab" aria-selected="${CAMPS.tab === k}" data-campstab="${k}"><b>${t}</b><small>${s}</small></button>`).join('');
+  if (q) { q.placeholder = say; if (q.setAttribute) q.setAttribute('aria-label', say); }
+}
 // Draw the page: loading, an error, empty, or the level.
 function renderCamps() {
   if (!$('paneCamp') || adsLeft('camp')) return;
   campsWinDraw();
+  campsTabsDraw();
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
   adsKit(() => adsAsOfPaint('campsAsOf', campsBrands(), CAMPS.brand));
   if (staHave()) atgPaint('campsTgt', campsBrands());
@@ -471,6 +488,7 @@ function renderCamps() {
     return;
   }
   adsKit(() => adsLoadOff('camp'));
+  if (cparOn()) { renderParents(); return; }
   const IX = campsIx();
   const L = campsLevel(IX, CAMPS.path);
   CAMPS.path = Object.assign({ pf: '', cp: '', ag: '', tg: '' }, L.path);
@@ -514,6 +532,7 @@ function renderCamps() {
 
 /* ---------- the Excel file: the level on screen ---------- */
 function campsXlSpec() {
+  if (cparOn()) return staHave() ? cparXlSpec() : null;
   const L = CAMPS.last;
   if (!L || !staHave()) return null;
   const IX = campsIx(), cols = campsCols(L.level), rows = campsRows(L), next = L.level === 'st';
@@ -556,7 +575,21 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
   pane.addEventListener('click', e => {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
+    const tab = t.closest('[data-campstab]');
+    if (tab) {
+      if (CAMPS.tab === tab.dataset.campstab) return;
+      Object.assign(CAMPS, { tab: tab.dataset.campstab, q: '', pg: 0 });
+      $('campsFilter').value = '';
+      campsPopClose();
+      const h = new URLSearchParams(campsQuery()).toString();
+      location.hash = 'camp' + (h ? '?' + h : '');      // (a step of its own: Back goes to the other tab)
+      renderCamps();
+      campsFocus(`[data-campstab="${CAMPS.tab}"]`);
+      return;
+    }
+    if (cparOn() && cparClick(t)) return;
     const w = t.closest('[data-campswin]');
+    if (cparOn() && w) return;
     if (w && !w.disabled) {
       CAMPS.win = w.dataset.campswin;
       CAMPS.pg = 0;
