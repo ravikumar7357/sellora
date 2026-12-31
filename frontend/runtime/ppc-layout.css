@@ -1966,6 +1966,8 @@ html.sx-on body.sx-ads .fu-bar{display:none}
   html.sx-on body.sx-ads .fu-tgs>.fu-ct .fu-ref{flex:1 0 100%;flex-wrap:wrap}
   html.sx-on body.sx-ads .fu-ref select{flex:1 1 40%;height:46px}
   html.sx-on body.sx-ads .fu-tgs>.fu-ct .fu-sqc{width:100%}
+  html.sx-on body.sx-ads .fu-ct button.fu-sq::before{content:"Bid ";font-weight:400}
+  html.sx-on body.sx-ads .fu-ref .cb-inb{height:46px}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-tn{flex:1 1 0}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-payn{order:4;flex:1 0 100%;box-sizing:border-box;margin:-6px 0 0;padding-left:52px}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-payn:empty{display:none}
