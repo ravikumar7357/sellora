@@ -1,9 +1,9 @@
 /* OUR OWN TEST: Advertising › Campaign builder, the Full way (from 31 Dec 2026), in a real browser: a campaign set by hand, with real clicks and keys
- * What it checks: several ad groups, a list pasted from Excel, negatives; products to target, the four automatic groups; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
+ * What it checks: a copy of a campaign, several campaigns, Quick's build opened here; several ad groups, a list pasted from Excel, negatives; products to target, the four automatic groups; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
  * again; nothing beside or under something else at 1760, 1440, 1280 and 900 px; on a phone one part at a time, the line at the bottom, the bid from below, big buttons; readable in light and dark.
  * With headless Chrome, over tests/sellora-ads-builder-links-harness.js: made-up figures, nothing real reached or saved. The sums: tests/ads-builder-full-page-test.js.
  * Without Chrome: SKIP, exit 0 — except in CI (CI=true), where it is required.
- * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | targets | phone */
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | targets | copy | phone */
 'use strict';
 const { run, ok, eq, sleep, J } = require('./sellora-ads-builder-links-harness.js');
 
@@ -268,6 +268,61 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     }
     await size(1440, 900);
     await sleep(300);
+  });
+
+  await part('copy', 'A copy of a campaign, several campaigns, Quick opened in Full', async () => {
+    await full();
+    await press('#cbCopy');
+    await until(`document.querySelectorAll('.fu-cps li').length > 1`, 8000, 'the campaigns');
+    eq('Copy a campaign: the search is ready to type in', await at(), 'fuCq');
+    let x = await clash();
+    ok('the list of campaigns: nothing on something else, nothing sideways', !x.length && await sideways() <= 1, [x, await sideways()]);
+    await shot('full-copy-1440');
+    const first = await txt('.fu-cps li b');
+    await type(first.slice(0, 40));
+    await sleep(320);
+    ok('…typed: it finds it', (await ev(`[...document.querySelectorAll('.fu-cps li b')].map(b => b.textContent)`)).includes(first));
+    await press('.fu-cps li [data-fucopy]');
+    let f = await F();
+    ok('Copy: it stands in the form, paused, its name with a number, and the name has the focus', f.camps.length === 1 && f.camps[0].n === first + ' 2' && f.camps[0].state === 'paused' && f.camps[0].groups[0].prods.length > 0 && (await at()) === 'fu=n', [f.camps[0].n, first, await at()]);
+    ok('…and it says what was copied', /Copied/.test(await txt('.fu-note')));
+    await press('#cbCopy');
+    await press('.fu-cps li:nth-child(2) [data-fucopy]');
+    await press('[data-funewc]');
+    f = await F();
+    ok('a second one, and an empty one: three tabs, the empty one marked', f.camps.length === 3 && await ev(`document.querySelectorAll('.fu-camps .fu-tab').length`) === 3 && await ev(`document.querySelectorAll('.fu-camps .fu-tab.is-bad').length`) >= 1);
+    await ev(`window.scrollTo(0, 0)`);
+    x = await clash();
+    ok('…nothing on something else', !x.length && await sideways() <= 1, [x, await sideways()]);
+    await shot('full-camps-1440');
+    await press('[data-fucgone]');
+    await press('[data-fuci="0"]');
+    ok('the empty one goes at once; a tab opens its campaign', (await F()).camps.length === 2 && await ev(`document.querySelector('[data-fu="n"]').value`) === first + ' 2');
+    await theme('dark');
+    await still();
+    eq('everything can be read, in the dark too', await pale('#paneCbuild'), []);
+    await shot('full-camps-dark-1440');
+    await theme('light');
+    await size(390, 844, true);
+    await Hm('renderBuilder(); 1');
+    await press('#cbCopy');
+    x = await clash();
+    ok('on a phone: the list and the tabs, nothing on something else, nothing sideways, big enough for a thumb', !x.length && await sideways() <= 1 && await ev(`[...document.querySelectorAll('.fu-copy button, .fu-camps button, #cbCopy, #cbAgain')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43).length`) === 0, [x, await sideways(), await ev(`[...document.querySelectorAll('.fu-copy button, .fu-camps button, #cbCopy, #cbAgain')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43).map(b => b.textContent + b.getBoundingClientRect().height)`)]);
+    await ev(`window.scrollTo(0, 0)`);
+    await shot('full-phone-copy');
+    await size(1440, 900);
+    // Quick
+    await Hm(`fuForget(); CB.f = null; CB.way = 'quick'; CB.tab = 'build'; cbStart('SP|B0NAPPARNT'); renderBuilder(); 1`);
+    await sleep(200);
+    const n = await Hm('cbBuild(cbModel()).camps.length');
+    ok('Quick has the button, beside Start again', n > 0 && (await txt('#cbToFull')) === (n > 1 ? `Open these ${n} in Full` : 'Open it in Full') && (await box('#cbToFull')).r <= (await box('#cbAgain')).l, [n, await txt('#cbToFull')]);
+    await shot('full-from-quick-1440');
+    await press('#cbToFull');
+    ok('…pressed: its campaigns are in Full', (await F()).camps.length === n && /from Quick/i.test(await txt('.fu-note')));
+    x = await clash();
+    ok('…nothing on something else', !x.length && await sideways() <= 1, [x, await sideways()]);
+    await shot('full-quick-in-full-1440');
+    await Hm(`fuForget(); CB.f = null; 1`);
   });
 
   await part('phone', 'On a phone', async () => {

@@ -5,17 +5,20 @@
  *
  * WHAT A PERSON TYPES STAYS AS IT IS: no figure of a day changes it. It is kept in this browser as it is typed (fuKeep), so a closed page loses nothing, and by "Save draft" for the whole team
  * (the shared review list, status 'draft', as Quick's). Red points stop the file, yellow ones do not, and whoever approves the launch reads them too (its why).
+ * IT STARTS FROM something that is there, too: a copy of a campaign at Amazon ("Copy a campaign", fuCopyIn: beside what is on screen), of one launched here, or Quick's build ("Open these in Full":
+ * fuQuickIn, which leaves Quick as it is). A build may hold several campaigns (fuCampsHtml); they go out in one file.
  * NOTHING GOES TO AMAZON FROM HERE: "Send to review" and "Download bulk file" are the builder's own (cbDo).
  *
  * THE ORDER OF THE PARTS IS ONE LIST (FU_PARTS): Amazon's form may have another one; to change it, change the list.
  * On a phone one part is open at a time, a line at the bottom says what it costs and leads to the checks, and a bid opens from below.
- * Main functions: fuDraw (the page), fuBuild (what is on screen, worked out), fuClick / fuChange / fuInput / fuKey (its controls, called by cbWire), fuJob (the launch for cbDo), fuDraftSave, fuDraftOpen. */
+ * Main functions: fuDraw (the page), fuBuild (what is on screen, worked out), fuClick / fuChange / fuInput / fuKey (its controls, called by cbWire), fuJob (the launch for cbDo), fuDraftSave, fuDraftOpen, fuOffer. */
 
 // ed: the bid that is open { k: 'kw' (keyword i, match type m) | 'pg' (product i) | 'au' (automatic group m), v (what is typed) }; pick: 'find' | 'list' | '' how products are looked for; q, fam: the search, the product whose sizes are listed; say: what the last add did;
 // all, allp: every keyword, every product shown; rows: the file's rows shown; part: the part open on a phone; from: when what is on screen was typed, when it came from this browser's copy; saved: { t, team }
 // the last save; on: the form is on screen (not a question, nor what was sent); gsure: "Remove this ad group" was pressed once; list: the pasted list that is open (its text); px: a new product target is "expanded"; nw: whose negatives are on screen, the campaign's 'c' or the ad group's 'g'; nmt: the
-// match type a new negative gets; press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen.
-const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, px: false, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, t: 0 };
+// match type a new negative gets; press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen, or 'next': next waits, { brand, camps, note, go: what it is, in words }.
+// cop: "Copy a campaign" is open, cq: its search; note: what was copied and what not { t, s }; csure: "Remove this campaign" was pressed once.
+const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, px: false, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, cop: false, cq: '', note: null, csure: false, next: null, t: 0 };
 const FU_LS = 'cbFull';
 const FU_SHOW = 100;     // keywords listed before "Show all"
 // (a window made narrow or a phone turned: the parts are drawn for it: fuPress)
@@ -45,7 +48,7 @@ function fuFresh(b) { const s = igSet(b); return fuNew(b, s.bid, s.budget); }
 function fuPut(F, from) {
   CB.f = F;
   ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA', '#fuPg'].forEach(s => { const el = $('cbBody').querySelector(s); if (el) el.value = ''; });
-  Object.assign(FU, { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: from || 0, sure: false, gsure: false, list: null, ask: '', pts: false, saved: from ? { t: from, team: false } : null });
+  Object.assign(FU, { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: from || 0, sure: false, gsure: false, list: null, ask: '', next: null, cop: false, cq: '', note: null, csure: false, pts: false, saved: from ? { t: from, team: false } : null });
   if (F) staPfLoad();
 }
 // Full opens: on what this browser kept (of another brand than the one in the bar: fuDraw asks), else on an empty form. Both brands on screen: which one is asked (fuBrandHtml).
@@ -67,16 +70,18 @@ const fuPk = (b, a) => { const pm = (ST.ag[b] || {}).parent || {}, r = ((typeof 
 /** The build on screen, worked out: { F, c, g, b, M, pk, prod, L (its launch), sizes: Map SKU → size, faults, points, rows, cost, start, names, ok }. */
 function fuBuild() {
   const F = CB.f, M = cbListings(cbModel()), b = F.brand, c = fuC(F), g = fuG(F), names = M.names[b] || new Set(), start = lnfStart('');
-  const first = F.camps.flatMap(x => x.groups.flatMap(y => y.prods))[0], pk = first ? fuPk(b, first.asin) : '', prod = pk ? cbName(M, b, pk) : '';
+  // the product a campaign is for: its first one
+  const of = l => { const p = l.flatMap(x => x.groups.flatMap(y => y.prods))[0]; return p ? fuPk(b, p.asin) : ''; }, pk = of(F.camps), prod = pk ? cbName(M, b, pk) : '', mine = of([c]) || pk, own = x => of([x]);
   cbPace();
   const age = cbStockAge(b), sizes = new Map();
   F.camps.forEach(x => x.groups.forEach(y => y.prods.forEach(p => { if (!sizes.has(p.sku)) sizes.set(p.sku, cbSizeOf(b, p.asin, p.sku, age)); })));
   const used = new Set(names);
   F.camps.forEach(x => { if (lnfTyped(x.n)) used.add(lnfLow(x.n)); });
-  const L = fuLaunch(F, { prod, pk, name: x => (pk ? lnfName(prod, pk, x.auto ? 'Auto' : 'Manual', '', used) : '') }), faults = lnfFaults(L, names), R = faults.length ? { rows: [] } : lnfRows(L);
+  const L = fuLaunch(F, { prod, pk, name: x => (own(x) ? lnfName(cbName(M, b, own(x)), own(x), x.auto ? 'Auto' : 'Manual', '', used) : '') }), faults = lnfFaults(L, names), R = faults.length ? { rows: [] } : lnfRows(L);
   const P = ((ST.pf || {}).d || {})[b], pfOk = P && P.pf && staPfOk(P) ? id => !!P.pf[id] : null;
-  const points = fuPoints(F, { faults, running: M.run[b], taken: M.taken, sizes, stockOld: age == null || age > CBC.STOCK_DAYS, rows: (R.rows || []).length, start, pfOk, many: F.camps.length > 1 });
-  return { F, c, g, b, M, pk, prod, L, sizes, faults, points, rows: R.rows || [], cost: fuCost(M.S.tgAll, b, pk ? cbLike(M, b, pk) : () => false), costA: c.auto ? fuCostAuto(M.S.tgAll, b, pk ? cbLike(M, b, pk) : () => false) : null, start, names, P, pfOk, ok: !points.some(p => p.tone === 'todo' || p.tone === 'bad') };
+  const points = fuPoints(F, { faults, running: M.run[b], taken: M.taken, sizes, stockOld: age == null || age > CBC.STOCK_DAYS, rows: (R.rows || []).length, start, pfOk, many: F.camps.length > 1 ? L.camps.map(x => x.n) : null });
+  const like = mine ? cbLike(M, b, mine) : () => false;
+  return { F, c, g, b, M, pk, prod, L, sizes, faults, points, rows: R.rows || [], cost: fuCost(M.S.tgAll, b, like), costA: c.auto ? fuCostAuto(M.S.tgAll, b, like) : null, start, names, P, pfOk, ok: !points.some(p => p.tone === 'todo' || p.tone === 'bad') };
 }
 
 /* ---------- drawing ---------- */
@@ -102,11 +107,17 @@ function fuSetHtml(X) {
     + fuLab('End date', fuIn('end', c.end, { type: 'date', at: `min="${start}"` }), '', 'Empty: it runs until you stop it')
     + `${fuLab('Daily budget', fuCash('bud', c.bud))}</div><div class="fu-row"><div class="cb-in"><span>Targeting</span>${fuSeg('data-fuauto', [['1', 'Automatic targeting'], ['', 'Manual targeting']], c.auto ? '1' : '', 'Targeting')}</div></div>`
     + (pfOk ? '' : '<p class="cb-dim">Portfolios are not read yet, so the campaign goes in none. You can move it at Amazon.</p>');
-  return fuPart('set', body, { sub: CB.brand === 'ALL' ? staBrandName(X.b) : '', side: fuSeg('data-fustate', [['paused', 'Paused'], ['enabled', 'Enabled']], c.state, 'At Amazon it starts'), say: `${c.auto ? 'Automatic' : 'Manual'}, ${staMoney(c.bud)} a day, ${c.state === 'enabled' ? 'enabled' : 'paused'}` });
+  return fuPart('set', body, { sub: CB.brand === 'ALL' ? staBrandName(X.b) : '', side: `<span class="fu-side">${F.camps.length > 1 ? `<button type="button" class="sta-linkbtn${FU.csure ? ' lnd-sure' : ''}" data-fucgone="1">${FU.csure ? 'Yes, remove it' : 'Remove this campaign'}</button>` : ''}${fuSeg('data-fustate', [['paused', 'Paused'], ['enabled', 'Enabled']], c.state, 'At Amazon it starts')}</span>`, say: `${c.auto ? 'Automatic' : 'Manual'}, ${staMoney(c.bud)} a day, ${c.state === 'enabled' ? 'enabled' : 'paused'}` });
 }
 // A size in stock, in words; low: under the days a new campaign should have.
 const fuStock = x => ({ t: x.days == null ? (x.units == null ? 'Stock not known' : `${staInt(x.units)} units`) : fuS(x.days, 'day') + ' of stock', low: x.days != null && x.days < CBC.COVER });
 const fuShop = x => (x.shop === 'ok' || x.shop === 'unk' ? '' : LR_SHOP_WORD[x.shop]);
+/** The campaigns of the build, over all its parts: which one is on screen, those with something to fill in or mend marked, and "Create another campaign". */
+function fuCampsHtml(X) {
+  const { F, L, points } = X, ci = Math.min(F.ci || 0, F.camps.length - 1), names = L.camps.map(x => x.n || 'No name'), short = fuShort(names), n = c => (c.auto ? 'automatic' : (k => fuS(k, c.groups.some(g => g.pt) ? 'target' : 'keyword'))(c.groups.reduce((t, g) => t + fuOnes(g).length + fuPages(g).length, 0)));
+  const bad = i => points.filter(p => p.c === i && (p.tone === 'todo' || p.tone === 'bad')).length;
+  return `<div class="fu-tabs fu-camps" role="group" aria-label="Campaigns">${F.camps.length < 2 ? '' : `<span class="cb-dim">${F.camps.length} campaigns, one file:</span>` + F.camps.map((c, i) => `<button type="button" class="fu-tab${i === ci ? ' on' : ''}${bad(i) ? ' is-bad' : ''}" data-fuci="${i}" aria-pressed="${i === ci}" title="${cbEsc(names[i])}${bad(i) ? `: ${bad(i)} to fill in or mend` : ''}"><b>${cbEsc(short[i])}</b> <small>${n(c)}</small></button>`).join('')}<button type="button" class="sta-linkbtn" data-funewc="1">+ Create another campaign</button></div>`;
+}
 /** The ad groups of the campaign, over the two parts that belong to one: which one is on screen, and "Create another ad group". */
 function fuTabsHtml(X) {
   const { c, F } = X, gi = Math.min(F.gi || 0, c.groups.length - 1), n = g => (c.auto ? fuS(g.prods.length, 'product') : fuS(fuOnes(g).length + fuPages(g).length, g.pt ? 'target' : 'keyword'));
@@ -254,28 +265,28 @@ function fuSavedTxt(F) {
   return d ? (F.at > (d.up || 0) + 2000 && s ? `Draft, changed since · kept here ${fuTime(s.t)}` : `Draft · ${lndWhoTxt(d)}`) : s ? `Kept in this browser, ${fuTime(s.t)}` : '';
 }
 function fuCheckHtml(X) {
-  const { F, c, points, rows, ok, b } = X, m = fuMoney(c), may = lnfMay(), can = ok && !CB.busy, warn = points.filter(p => p.tone === 'warn').length, n = points.filter(p => p.tone === 'todo' || p.tone === 'bad').length, tested = lnfTested(ST_RL.items);
-  const bud = F.camps.reduce((t, x) => t + (Number(x.bud) || 0), 0), li = p => `<li class="fu-pt is-${p.tone}"><i aria-hidden="true"></i><span><b>${cbEsc(p.t)}</b>${p.s ? `<small>${cbEsc(p.s)}</small>` : ''}</span>${p.out ? `<button type="button" class="sta-linkbtn" data-fuout="${cbEsc(p.out)}" aria-label="Take out: ${cbEsc(p.t)}">Take out</button>` : ''}</li>`;
+  const { F, points, rows, ok, b } = X, m = fuMoneyAll(F), several = F.camps.length > 1, may = lnfMay(), can = ok && !CB.busy, warn = points.filter(p => p.tone === 'warn').length, n = points.filter(p => p.tone === 'todo' || p.tone === 'bad').length, tested = lnfTested(ST_RL.items);
+  const bud = F.camps.reduce((t, x) => t + (Number(x.bud) || 0), 0), li = p => `<li class="fu-pt is-${p.tone}"><i aria-hidden="true"></i><span><b>${cbEsc(p.t)}</b>${p.s ? `<small>${cbEsc(p.s)}</small>` : ''}</span>${p.out ? `<button type="button" class="sta-linkbtn" data-fuout="${cbEsc(p.out)}" aria-label="${p.lab || 'Take out'}: ${cbEsc(p.t)}">${p.lab || 'Take out'}</button>` : ''}</li>`;
   const many = points.filter(p => p.tone === 'warn'), few = points.filter(p => p.tone !== 'warn'), show = FU.pts ? many : many.slice(0, 6), k1 = few.filter(p => p.tone !== 'ok');
   return `<aside class="fu-check" aria-label="Check and launch"><div class="fu-h"><h3 class="cb-h">Check and launch</h3><small class="cb-dim" id="fuSaved">${cbEsc(fuSavedTxt(F))}</small></div>`
-    + `<div class="fu-sum"><div><small>Daily budget</small><b>${staMoney(bud)}</b></div><div><small>Most you can pay a click</small><b>${m.top ? staMoney(m.most) : '—'}</b></div>${m.top ? `<p>About ${fuS(m.clicks, 'click')} a day at your average bid of ${staMoney(m.avg)}. ${m.most > m.top ? `${staMoney(m.most)} is your highest bid at ${m.at.charAt(0).toLowerCase() + m.at.slice(1)}.` : 'It is your highest bid.'}</p>` : '<p>It shows here once there is something to target.</p>'}</div>`
+    + `<div class="fu-sum"><div><small>Daily budget${several ? 's' : ''}</small><b>${staMoney(bud)}</b></div><div><small>Most you can pay a click</small><b>${m.top ? staMoney(m.most) : '—'}</b></div>${m.top ? `<p>About ${fuS(m.clicks, 'click')} a day at your average bid${several ? 's' : ` of ${staMoney(m.avg)}`}. ${m.most > m.top ? `${staMoney(m.most)} is your highest bid at ${m.at.charAt(0).toLowerCase() + m.at.slice(1)}.` : 'It is your highest bid.'}</p>` : '<p>It shows here once there is something to target.</p>'}</div>`
     + `<ul class="fu-pts">${k1.slice(0, 8).concat(show).map(li).join('')}${k1.length > 8 ? `<li class="fu-pt is-bad"><i aria-hidden="true"></i><span><b>${k1.length - 8} more to mend</b></span></li>` : ''}${show.length < many.length ? `<li><button type="button" class="sta-linkbtn" data-fupts="1">${many.length - show.length} more to look at</button></li>` : ''}${few.filter(p => p.tone === 'ok').map(li).join('')}</ul>`
     + (rows.length ? `<div class="fu-file"><div class="fu-fh"><b>Your file</b><button type="button" class="sta-linkbtn" data-furows="1" aria-expanded="${FU.rows}">${FU.rows ? 'Hide the rows' : `See all ${staInt(rows.length)} rows`}</button></div><dl>${fuCount(rows).map(([t, x]) => `<div><dt>${t}</dt><dd>${staInt(x)}</dd></div>`).join('')}</dl></div>` : '')
     + (ok && warn ? `<p class="fu-yel">The yellow ${warn === 1 ? 'point does' : 'points do'} not stop you. Whoever approves the launch sees ${warn === 1 ? 'it' : 'them'} too.</p>` : n ? `<p class="fu-yel">${n === 1 ? 'One thing' : `${n} things`} to fill in or mend before the file can be made.</p>` : '')
     + (may && !(tested && tested.status === 'done') ? `<p class="cb-dim">Amazon has not taken Sellora's test file yet. ${tested ? 'It was downloaded and waits for its upload.' : `Upload it once, before the first real launch. <button type="button" class="sta-linkbtn" data-lndtest="${b}"${CB.busy ? ' disabled' : ''}>Get the test file</button>`}</p>` : '')
     + `<div class="fu-btns cb-btns"><button type="button" class="cb-dl" data-cbdo="file"${can && may ? '' : ' disabled'}>${CB.busy === 'file' ? 'Making the file…' : 'Download bulk file'}</button><button type="button" class="ghost" data-cbdo="review"${can ? '' : ' disabled'}>${CB.busy === 'review' ? STA_SAVING : 'Send to review'}</button><button type="button" class="ghost" data-cbdraft="1"${CB.busy || !fuHeld(F) ? ' disabled' : ''} title="Kept for the whole team, under Launched">${CB.busy === 'draft' ? STA_SAVING : 'Save draft'}</button>${adsKit(() => pkLockNew(pkLockBtn()))}</div>`
-    + (may ? '' : `<p class="cb-saywhy">${LNF_NO}</p>`) + adsKit(() => pkLockNew(pkLockNote(pkLockHere()))) + `<p class="cb-dim">Upload the file at Amazon: Campaign manager, Bulk operations. ${F.camps.some(x => x.state === 'enabled') ? 'An enabled campaign runs from its start date.' : 'The campaign arrives paused.'}</p></aside>`;
+    + (may ? '' : `<p class="cb-saywhy">${LNF_NO}</p>`) + adsKit(() => pkLockNew(pkLockNote(pkLockHere()))) + `<p class="cb-dim">Upload the file at Amazon: Campaign manager, Bulk operations. ${F.camps.some(x => x.state === 'enabled') ? 'An enabled campaign runs from its start date.' : several ? 'The campaigns arrive paused.' : 'The campaign arrives paused.'}</p></aside>`;
 }
 function fuRowsHtml(X) {
-  const it = { kind: 'launch', launch: X.L }, td = v => `<td>${cbEsc(v == null ? '' : v)}</td>`;
-  return `<section class="fu-part fu-rowsec"><div class="fu-h"><h3 class="cb-h">All ${staInt(X.rows.length)} rows of the file</h3></div><div class="sta-wrap"><table class="xl"><thead><tr><th>Entity</th><th>Ad group</th><th>What</th><th>Match type</th><th class="num">Bid or budget</th><th>State</th></tr></thead><tbody>${X.rows.slice(0, 500).map(r => { const p = lnfPreview(it, r); return `<tr>${td(r.Entity)}${td(p.agn)}${td(p.what)}${td(r['Match Type'])}<td class="num">${cbEsc(p.bid)}</td>${td(r.State)}</tr>`; }).join('')}</tbody></table></div>${X.rows.length > 500 ? `<p class="cb-dim">The first 500. The file has them all.</p>` : ''}</section>`;
+  const it = { kind: 'launch', launch: X.L }, td = v => `<td>${cbEsc(v == null ? '' : v)}</td>`, many = X.F.camps.length > 1;
+  return `<section class="fu-part fu-rowsec"><div class="fu-h"><h3 class="cb-h">All ${staInt(X.rows.length)} rows of the file</h3></div><div class="sta-wrap"><table class="xl"><thead><tr>${many ? '<th>Campaign</th>' : ''}<th>Entity</th><th>Ad group</th><th>What</th><th>Match type</th><th class="num">Bid or budget</th><th>State</th></tr></thead><tbody>${X.rows.slice(0, 500).map(r => { const p = lnfPreview(it, r); return `<tr>${many ? td(r['Campaign ID']) : ''}${td(r.Entity)}${td(p.agn)}${td(p.what)}${td(r['Match Type'])}<td class="num">${cbEsc(p.bid)}</td>${td(r.State)}</tr>`; }).join('')}</tbody></table></div>${X.rows.length > 500 ? `<p class="cb-dim">The first 500. The file has them all.</p>` : ''}</section>`;
 }
 const fuBrandHtml = () => `<div class="cb-pickp"><h3 class="cb-h">Which brand is the campaign for?</h3><div class="cb-ps">${adBrands().map(b => `<button type="button" class="cb-p" data-fubrand="${b}"><span><b>${staBrandName(b)}</b><small>A new campaign, set by hand</small></span></button>`).join('')}</div></div>`;
 // Another brand is picked in the bar, or a draft is opened, while a campaign that is in no draft is on screen: what to do with it is the person's choice.
 function fuAskHtml() {
-  const F = CB.f, x = FU.ask ? lndDraft(FU.ask) : null, n = lnfTyped(fuC(F).n) || 'The campaign you are setting';
-  const go = x ? 'open the draft' : `start one for ${staBrandName(CB.brand)}`;
-  return `<div class="cbl-note cbl-ask" role="alertdialog" aria-label="A campaign is on screen already" tabindex="-1"><p><b>${cbEsc(n)}</b> (${staBrandName(F.brand)}) is not saved as a draft.</p><div class="cb-btns"><button type="button" class="ghost" data-fuask="save"${CB.busy ? ' disabled' : ''}>Save it as a draft, then ${go}</button><button type="button" class="ghost" data-fuask="drop">Throw it away and ${go}</button><button type="button" class="ghost" data-fuask="stay">Stay with it</button></div></div>`;
+  const F = CB.f, x = FU.ask ? lndDraft(FU.ask) : null, n = F.camps.length > 1 ? `The ${F.camps.length} campaigns you are setting` : lnfTyped(fuC(F).n) || 'The campaign you are setting';
+  const go = x ? 'open the draft' : FU.next ? FU.next.go : `start one for ${staBrandName(CB.brand)}`;
+  return `<div class="cbl-note cbl-ask" role="alertdialog" aria-label="A campaign is on screen already" tabindex="-1"><p><b>${cbEsc(n)}</b> (${staBrandName(F.brand)}) ${F.camps.length > 1 ? 'are' : 'is'} not saved as a draft.</p><div class="cb-btns"><button type="button" class="ghost" data-fuask="save"${CB.busy ? ' disabled' : ''}>Save ${F.camps.length > 1 ? 'them' : 'it'} as a draft, then ${go}</button><button type="button" class="ghost" data-fuask="drop">Throw ${F.camps.length > 1 ? 'them' : 'it'} away and ${go}</button><button type="button" class="ghost" data-fuask="stay">Stay with ${F.camps.length > 1 ? 'them' : 'it'}</button></div></div>`;
 }
 function fuDraw() {
   $('cbTablePg').innerHTML = '';
@@ -291,10 +302,88 @@ function fuDraw() {
   if (FU.ed && fuEdGet(X.g, FU.ed) == null) FU.ed = null;
   FU.on = true;
   const note = FU.from ? `<div class="cbl-note fu-from" role="status"><p>This is what you typed on ${STA_DTL.format(FU.from)}. It was kept in this browser. Press Start again for an empty form.</p></div>` : '';
-  $('cbBody').innerHTML = `${note}<div class="fu"><div class="fu-main">${FU_PARTS.map(k => FU_DRAW[k](X)).join('')}${FU.rows && X.rows.length ? fuRowsHtml(X) : ''}</div>${fuCheckHtml(X)}</div>${fuBarHtml(X)}`;
+  $('cbBody').innerHTML = `${note}${fuNoteHtml()}${FU.cop ? fuCopyHtml(X) : ''}<div class="fu"><div class="fu-main">${fuCampsHtml(X)}${FU_PARTS.map(k => FU_DRAW[k](X)).join('')}${FU.rows && X.rows.length ? fuRowsHtml(X) : ''}</div>${fuCheckHtml(X)}</div>${fuBarHtml(X)}`;
   typed.forEach(([s, v]) => { const el = v ? $('cbBody').querySelector(s) : null; if (el) el.value = v; });      // (what is typed and not added yet)
   fuFit();
   fuBack(at);
+}
+/* ---------- "Copy a campaign" ---------- */
+// The product ads of a brand as far as they are known: Amazon's list of Ad IDs, when it is read (whole: true), else those the 30 days' report has (shown once at least).
+function fuAds(M, b) {
+  const P = aidPack(b);
+  if (!P) return { whole: false, l: (((ST.ag[b] || {}).rows) || []).map(x => ({ cid: String(x.cid), ag: String(x.ag), sku: x.sku, asin: x.a, on: !x.st || /^[Ea?]$/.test(x.st) })).filter(x => x.sku) };
+  const by = new Map();
+  M.skus.forEach((s, k) => { if (k.startsWith(b + '|')) s.forEach(x => by.set(x, k.slice(b.length + 1))); });
+  return { whole: true, l: P.ad.map(r => ({ cid: String(r[2]), ag: String(r[1]), sku: r[3], asin: by.get(r[3]) || '', on: r[4] === 'E' })) };
+}
+/** The campaigns of a brand that can be copied: [{ cid, n, on, auto, g, kw, tg, sku: how many, o, sp, s: its last 30 days, text: what it is found by }], those that are on first, the most orders first. null: Amazon's
+ *  record is not read. Once a model and list of ads. */
+function fuCps(M, b) {
+  const E = staEnt(b), R = ((ST.ent || {}).d || {})[b], P = aidPack(b), had = (M.fuCp || (M.fuCp = {}))[b];
+  if (!E || !R) return null;
+  if (had && had.P === P && had.listed === M.listed) return had;
+  const at = new Map(Object.entries(R.cp || {}).map(([cid, c]) => [cid, { cid, n: c[0], on: cbOn(c[1]), auto: /^AUTO/i.test(c[7] || ''), g: 0, kw: 0, tg: 0, sku: new Set(), pk: new Set(), as: new Set(), o: 0, sp: 0, s: 0 }])), ads = fuAds(M, b), pm = (ST.ag[b] || {}).parent || {};
+  Object.values(R.ag || {}).forEach(g => { const x = at.get(String(g[0])); if (x && cbOn(g[3])) x.g++; });
+  (R.kw || []).forEach(k => { const x = at.get(String(k[2])); if (x && cbOn(k[6])) x.kw++; });
+  (R.tg || []).forEach(t => { const x = at.get(String(t[2])); if (x && cbOn(t[5])) x.tg++; });
+  ads.l.forEach(a => { const x = at.get(a.cid); if (!x || !a.on) return; x.sku.add(a.sku); if (a.asin) { x.as.add(a.asin); x.pk.add(pm[a.asin] || a.asin); } });
+  ((ST.ag[b] || {}).rows || []).forEach(r => { const x = at.get(String(r.cid)); if (x) { x.o += Number(r.o) || 0; x.sp += Number(r.sp) || 0; x.s += Number(r.s) || 0; } });
+  const l = [...at.values()].map(x => Object.assign(x, { text: staLow([x.n, ...x.sku, ...x.as, ...x.pk, ...[...x.pk].map(k => cbName(M, b, k))].join(' ')), sku: x.sku.size })).sort((p, q) => q.on - p.on || q.o - p.o || (p.n < q.n ? -1 : 1));
+  return (M.fuCp[b] = { P, listed: M.listed, l, ads });
+}
+const FU_CPS = 6;
+function fuCopyHtml(X) {
+  const C = fuCps(X.M, X.b), F = X.F, held = fuHeld(F), words = staLow(FU.cq).split(/\s+/).filter(Boolean), l = C ? C.l.filter(x => words.every(w => x.text.includes(w))) : [];
+  const row = x => `<li><span><b>${cbEsc(x.n)}</b><small>${x.auto ? 'Automatic' : 'Manual'}, ${x.on ? 'on' : 'paused'} · ${[fuS(x.g, 'ad group'), x.kw ? fuS(x.kw, 'keyword') : '', !x.auto && x.tg ? fuS(x.tg, 'target') : '', fuS(x.sku, 'product')].filter(Boolean).join(', ')}${x.o > 0 ? ` · <span class="fu-nob">${fuS(x.o, 'order')} in 30 days, ACoS ${staPct(x.s > 0 ? x.sp / x.s * 100 : null)}</span>` : ''}</small></span><button type="button" class="sta-btn sm" data-fucopy="${cbEsc(x.cid)}" aria-label="Copy ${cbEsc(x.n)}">Copy</button></li>`;
+  return `<section class="fu-part is-open fu-copy" aria-label="Copy a campaign"><div class="fu-h"><h3 class="cb-h"><span>Copy a campaign <small>Start from one that works, then change what you like</small></span></h3><button type="button" class="sta-linkbtn" data-fucop="">Close</button></div>`
+    + (C ? `<input type="search" id="fuCq" value="${cbEsc(FU.cq)}" placeholder="Find a campaign by name, product or ASIN" aria-label="Find a campaign" autocomplete="off"><div id="fuCps">${l.length ? `<ul class="fu-cps">${l.slice(0, FU_CPS).map(row).join('')}</ul>${l.length > FU_CPS ? `<p class="cb-dim">${staInt(l.length - FU_CPS)} more. Type more of the name to find one.</p>` : ''}` : pkEmpty('No campaign matches.')}</div>`
+      + `<p class="cb-dim">Comes along: products, ad groups, keywords, targets, bids, negatives, bidding, placements, budget. New: the name (a number behind it) and the start date, and it starts paused. The old campaign stays as it is.</p>${held ? `<p class="cb-dim">The copy goes beside ${F.camps.length > 1 ? `the ${F.camps.length} campaigns` : 'the campaign'} on screen, and they go out in one file. For the copy alone, press Start again first.</p>` : ''}`
+      : pkEmpty('Amazon\'s list of campaigns could not be read, so none can be copied now.')) + '</section>';
+}
+const fuNoteHtml = () => (FU.note ? `<div class="cbl-note fu-from fu-note" role="status"><p>${FU.note.t}</p>${FU.note.s ? `<p>${FU.note.s}</p>` : ''}<button type="button" class="cb-x" data-funote="1" aria-label="Close this note">${cbIc('no')}</button></div>` : '');
+// The names in use: at Amazon, in the review list, in the build on screen but for the campaign x.
+const fuUsed = (M, F, x) => new Set([...(M.names[F.brand] || [])].concat(F.camps.filter(c => c !== x && lnfTyped(c.n)).map(c => lnfLow(c.n))));
+/** A copy of a campaign at Amazon, beside what is on screen; on an empty form, in its place. */
+function fuCopyIn(cid) {
+  const X = fuBuild(), { M, b, F } = X, C = fuCps(M, b), R = ((ST.ent || {}).d || {})[b], x = C && C.l.find(y => y.cid === cid), P = (R || {}).cp && R.cp[cid], s = igSet(b);
+  const r = x && fuCopy(R, cid, C.ads.l.filter(a => a.cid === cid), { n: fuFree(P[0], fuUsed(M, F)), pf: X.pfOk ? String((X.P.cp || {})[cid] || '') : '', bid: s.bid, bud: s.budget });
+  if (!r) return false;
+  if (fuHeld(F)) F.camps.push(r.c); else F.camps = [r.c];
+  Object.assign(F, { ci: F.camps.length - 1, gi: 0 });
+  Object.assign(FU, { cop: false, cq: '', say: null, all: false, allp: false, list: null, pick: '', gsure: false, csure: false, part: 'set', from: 0, note: { t: `<b>Copied "${cbEsc(P[0])}".</b> It starts paused, under a new name, and the old one stays as it is.${F.camps.length > 1 ? ` It stands beside the ${F.camps.length === 2 ? 'other campaign' : `other ${F.camps.length - 1}`} of this file.` : ''}`,
+    s: [r.left.length ? `Left out: ${cbEsc(r.left.join(', '))}.` : '', C.ads.whole ? '' : 'Look over its products: one that Amazon did not show in the last 30 days is not in Sellora\'s record, so it is missing here.'].filter(Boolean).join(' ') } });
+  fuTouch();
+  return true;
+}
+/** Campaigns that come from somewhere else (N: { brand, camps, note, go }) onto a form of their own. An unsaved campaign on screen: asked first (fuAskHtml). */
+function fuOffer(N) {
+  if (!CB.f) { const k = fuKept(); if (k) fuPut(k.F, fuSafe(k.F) ? 0 : k.at); }
+  Object.assign(CB, { way: 'full', tab: 'build', done: null, ask: null, note: '' });
+  if (CB.f && fuHeld(CB.f) && !fuSafe(CB.f)) Object.assign(FU, { ask: 'next', next: N }); else fuNextIn(N);
+}
+function fuNextIn(N) {
+  const F = fuFresh(N.brand);
+  F.camps = N.camps;
+  if (CB.brand !== 'ALL') CB.brand = N.brand;
+  fuPut(F);
+  FU.note = N.note;
+  fuTouch();
+}
+// Quick's build, as it stands on screen. Quick keeps it.
+function fuQuickIn() {
+  const M = cbModel(), X = cbBuild(M);
+  if (!X || !X.camps.length) return;
+  const used = new Set(M.names[X.brand]), d = X.B.id ? lndDraft(X.B.id) : null, n = X.camps.length;
+  if (d) d.launch.camps.forEach(c => used.add(lnfLow(c.n)));       // (its own draft has these names)
+  fuOffer({ brand: X.brand, camps: fuCampsOf(cbLaunch(X, M, false), { used }), go: n === 1 ? 'open the one from Quick' : `open the ${n} from Quick`,
+    note: { t: `<b>${n === 1 ? 'The campaign' : `The ${n} campaigns`} from Quick.</b> Change what you like. Quick still has ${n === 1 ? 'it' : 'them'} as ${n === 1 ? 'it was' : 'they were'}: launch from one of the two, not from both.`, s: '' } });
+}
+// A campaign launched from here, as it was launched: a copy of it.
+function fuAgainIn(x, i) {
+  const c = ((x.launch || {}).camps || [])[i];
+  if (!c) return;
+  fuOffer({ brand: x.brand, camps: fuCampsOf(Object.assign({}, x.launch, { camps: [c] }), { used: new Set(cbModel().names[x.brand]), copy: true }), go: 'open the copy',
+    note: { t: `<b>Copied "${cbEsc(c.n)}"</b> as it was launched. It starts paused, under a new name.`, s: 'For the bids it has at Amazon now, press Copy a campaign and find it there.' } });
 }
 function fuBarHtml(X) {
   const n = X.points.filter(p => p.tone !== 'ok').length;
@@ -412,6 +501,7 @@ async function fuClick(at, again) {
     again(`[data-cbway="${CB.way}"]`);
     return true;
   }
+  if (at('#cbToFull')) { fuQuickIn(); again('[data-fuci="0"]'); return true; }
   if (!cbFullOn() || CB.tab !== 'build') return false;
   if ((b = at('[data-fubrand]'))) { fuPut(fuFresh(b.dataset.fubrand)); again('[data-fu="n"]'); return true; }
   if ((b = at('[data-fuask]'))) { await fuAnswer(b.dataset.fuask); return true; }
@@ -435,6 +525,17 @@ async function fuClick(at, again) {
   else if ((b = at('[data-fupx]'))) { const [i, x] = b.dataset.fupx.split('|'), p = g.pages[Number(i)]; if (p && !!p.x !== (x === '1')) { if (g.pages.some(o => o !== p && o.a === p.a)) g.pages.splice(Number(i), 1); else p.x = x === '1'; fuTouch(); } again(`[data-fupx="${b.dataset.fupx}"]`); }
   else if ((b = at('[data-fupgx]'))) { g.pages.splice(Number(b.dataset.fupgx), 1); fuTouch(); again('#fuPg'); }
   else if ((b = at('[data-fuau]'))) { const a = g.auto.find(x => x.k === b.dataset.fuau); if (a) { a.on = !a.on; fuTouch(); } again(`[data-fuau="${b.dataset.fuau}"]`); }
+  else if (at('#cbCopy')) { FU.cop = !FU.cop; FU.cq = ''; FU.note = null; if (FU.cop) aidLoad().then(() => { if (FU.cop && cbFullB()) fuLater(); }); again(FU.cop ? '#fuCq' : '#cbCopy'); }
+  else if (at('[data-fucop]')) { FU.cop = false; again('#cbCopy'); }
+  else if ((b = at('[data-fucopy]'))) { if (fuCopyIn(b.dataset.fucopy)) again('[data-fu="n"]'); }
+  else if (at('[data-funote]')) { FU.note = null; again('[data-fu="n"]'); }
+  else if ((b = at('[data-fuci]'))) { Object.assign(F, { ci: Number(b.dataset.fuci), gi: 0 }); fuTurn(); again(`[data-fuci="${F.ci}"]`); }
+  else if (at('[data-funewc]')) { F.camps.push(fuCamp(g.bid, c.bud)); Object.assign(F, { ci: F.camps.length - 1, gi: 0 }); fuTurn(); FU.part = 'set'; fuTouch(); again('[data-fu="n"]'); }
+  else if (at('[data-fucgone]')) {
+    if (fuHeld({ camps: [c] }) && !FU.csure) FU.csure = true;
+    else { F.camps.splice(F.camps.indexOf(c), 1); Object.assign(F, { ci: Math.max(0, Math.min(F.ci, F.camps.length - 1)), gi: 0 }); fuTurn(); fuTouch(); }
+    again(FU.csure ? '[data-fucgone]' : `[data-fuci="${F.ci}"]`);
+  }
   else if ((b = at('[data-fugi]'))) { F.gi = Number(b.dataset.fugi); Object.assign(FU, { say: null, all: false, allp: false, gsure: false, list: null }); again(`[data-fugi="${F.gi}"]`); }
   else if (at('[data-funew]')) {
     let n = c.groups.length + 1;
@@ -472,7 +573,7 @@ async function fuClick(at, again) {
   else if (at('[data-fuallp]')) { FU.allp = true; again('[data-fudrop]'); }
   else if (at('[data-fuall]')) { FU.all = true; again('#fuKw'); }
   else if (at('[data-fupts]')) { FU.pts = true; again('.fu-pts .sta-linkbtn'); }
-  else if ((b = at('[data-fuout]'))) { fuTake(F, b.dataset.fuout); fuTouch(); again('.fu-pts .sta-linkbtn'); }
+  else if ((b = at('[data-fuout]'))) { const t = b.dataset.fuout, x = t.startsWith('name|') ? F.camps[Number(t.slice(5))] : null; if (x) x.n = fuFree(fuBuild().L.camps[F.camps.indexOf(x)].n, fuUsed(fuBuild().M, F, x)); else fuTake(F, t); fuTouch(); again('.fu-pts .sta-linkbtn'); }
   else if (at('[data-furows]')) { FU.rows = !FU.rows; again('[data-furows]'); if (FU.rows) { const el = $('cbBody').querySelector('.fu-rowsec'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } }
   else if ((b = at('[data-fupart]'))) { const k = b.dataset.fupart; FU.part = FU.part === k ? '' : k; again(`[data-fupart="${k}"]`); }
   else if (at('[data-fugo]')) { const el = $('cbBody').querySelector('.fu-check'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); }
@@ -482,6 +583,8 @@ async function fuClick(at, again) {
   } else return false;
   return true;
 }
+// Another campaign is on screen: what was open in the last one closes.
+const fuTurn = () => Object.assign(FU, { say: null, all: false, allp: false, list: null, pick: '', gsure: false, csure: false, ed: null });
 const fuEdFocus = () => { const el = $('cbBody').querySelector('#fuEd'); if (el) { el.focus({ preventScroll: true }); if (el.select) el.select(); } };
 // A step was pressed: the field and the most it can cost, without drawing the page.
 function fuEdShow() {
@@ -532,6 +635,7 @@ let FU_QT = 0;
 function fuInput(t) {
   if (!cbFullOn() || !CB.f) return;
   if (t.id === 'fuQ') { FU.q = t.value; clearTimeout(FU_QT); FU_QT = setTimeout(() => { const el = $('cbBody').querySelector('#fuHits'); if (el) { FU.fam = ''; const d = document.createElement('div'); d.innerHTML = fuFindHtml(fuBuild()); const h = d.querySelector('#fuHits'); el.innerHTML = h ? h.innerHTML : ''; } }, 180); }
+  else if (t.id === 'fuCq') { FU.cq = t.value; clearTimeout(FU_QT); FU_QT = setTimeout(() => { const el = $('cbBody').querySelector('#fuCps'); if (el && FU.cop) { const d = document.createElement('div'); d.innerHTML = fuCopyHtml(fuBuild()); const h = d.querySelector('#fuCps'); el.innerHTML = h ? h.innerHTML : ''; } }, 180); }
   else if (t.id === 'fuEd' && FU.ed) { FU.ed.v = t.value; fuEdShow(); }
   else if (t.id === 'fuList') { FU.list = t.value; clearTimeout(FU_QT); FU_QT = setTimeout(() => { const el = $('cbBody').querySelector('#fuPv'); if (el && FU.list != null) el.innerHTML = fuPvHtml(fuBuild()); }, 180); }
 }
@@ -555,13 +659,13 @@ function fuPaste(e, again) {
 }
 // The question of fuAskHtml, answered.
 async function fuAnswer(k) {
-  const F = CB.f, id = FU.ask;
+  const F = CB.f, id = FU.ask, N = FU.next;
   if (!F || CB.busy) return;
-  if (k === 'stay') { FU.ask = ''; if (CB.brand !== 'ALL') CB.brand = F.brand; renderBuilder(); return; }
+  if (k === 'stay') { FU.ask = ''; FU.next = null; if (CB.brand !== 'ALL') CB.brand = F.brand; renderBuilder(); return; }
   if (k === 'save') { await fuDraftSave(); if (!fuSafe(F)) return; }      // (not saved: it said why, and the question stands)
   fuForget();
   const x = id ? lndDraft(id) : null;
-  if (x) fuOpen(x); else fuPut(CB.brand !== 'ALL' ? fuFresh(CB.brand) : null);
+  if (x) fuOpen(x); else if (id === 'next' && N) fuNextIn(N); else fuPut(CB.brand !== 'ALL' ? fuFresh(CB.brand) : null);
   renderBuilder();
 }
 

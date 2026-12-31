@@ -29,7 +29,7 @@ const fuC = F => F.camps[Math.min(F.ci || 0, F.camps.length - 1)], fuG = F => { 
 const fuText = t => lnfText(t).toLowerCase();
 const fuLong = t => t.split(' ').length > STA.KW.words || t.length > STA.KW.chars;
 // Has anything been put into it? (An untouched form is not worth keeping or asking about.)
-const fuHeld = F => !!F && F.camps.some(c => lnfTyped(c.n) || c.groups.length > 1 || c.neg.length || c.negA.length || c.groups.some(g => g.prods.length || g.kw.length || g.pages.length || g.neg.length || g.negA.length));
+const fuHeld = F => !!F && (F.camps.length > 1 || F.camps.some(c => lnfTyped(c.n) || c.groups.length > 1 || c.neg.length || c.negA.length || c.groups.some(g => g.prods.length || g.kw.length || g.pages.length || g.neg.length || g.negA.length)));
 
 /* ---------- keywords ---------- */
 // Lines, commas and semicolons part them. → { list: [text, once each], long: [text] }.
@@ -129,6 +129,72 @@ function fuStops(neg, t) {
   return b.some((x, i) => a.every((y, j) => b[i + j] === y));
 }
 
+/* ---------- from something that is there: a campaign at Amazon, a launch, a Quick build ---------- */
+/** A name nobody has: the name with " 2" behind it; one that ends in a number already gets the next ("X 2" → "X 3", when there is an "X" too). used: the names in use, lower case; the new one is put
+ *  into it. keep: the name itself, while it is free. */
+function fuFree(name, used, keep) {
+  let n = lnfTyped(name), i = 2, x = n;
+  if (!n) return '';
+  if (!keep || used.has(lnfLow(n))) {
+    const m = /^(.+) (\d{1,2})$/.exec(n);
+    if (m && m[2] > 1 && used.has(lnfLow(m[1]))) { n = m[1]; i = Number(m[2]) + 1; }
+    do x = `${n.slice(0, LNF.NAME_MAX - 4).trim()} ${i++}`; while (used.has(lnfLow(x)));
+  }
+  used.add(lnfLow(x));
+  return x;
+}
+/** The campaigns of a launch, of the four goals or by hand, as campaigns of a form. o: { used: the names in use, copy: true: a copy (a number behind its name, paused), else the campaigns themselves }. */
+function fuCampsOf(L, o) {
+  return lnfForms(L).map(f => Object.assign(fuCamp(0, f.bud), { n: fuFree(f.n, o.used, !o.copy), state: !o.copy && f.state === 'enabled' ? 'enabled' : 'paused', end: o.copy ? '' : f.end || '', pf: f.pf || '', auto: !!f.auto, strat: LNF_STRAT[f.strat] ? f.strat : LNF.STRATEGY,
+    plc: Object.assign({ top: 0, rest: 0, page: 0 }, f.plc), neg: (f.neg || []).map(x => ({ t: x.t, mt: x.mt })), negA: (f.negA || []).slice(), groups: f.groups.map(g => {
+      const G = Object.assign(fuGroup(g.n, g.bid), { prods: (g.skus || []).map((sku, i) => ({ sku, asin: (g.asins || [])[i] || '' })), neg: (g.neg || []).map(x => ({ t: x.t, mt: x.mt })), negA: (g.negA || []).slice(), pages: (g.pages || []).map(p => ({ a: p.a, x: !!p.x, bid: p.bid || 0 })) });
+      (g.words || []).forEach(w => fuAddKw(G, [fuText(w.t)], [w.mt], () => w.bid || 0));
+      G.pt = !G.kw.length && G.pages.length > 0;
+      if ((g.auto || []).length) G.auto = fuAuto().map(a => { const y = g.auto.find(z => z.k === a.k); return y ? { k: a.k, on: !!y.on, bid: y.bid || 0 } : a; });
+      return G;
+    }) }));
+}
+/** A campaign of Amazon's record as a campaign of a form: what is on in it. (All its ad groups paused: those.) The old one is only read.
+ *  R: the record as it was read ({ cp, ag, kw, tg, neg }: backend, ent.ts), ads: its product ads [{ ag, sku, asin, on }], o: { n: the new name, pf: its portfolio, bid, bud: for what has none }.
+ *  → { c: the campaign, left: [what did not come along, in words] }, or null when the record does not have it. */
+function fuCopy(R, cid, ads, o) {
+  const P = (R.cp || {})[cid];
+  if (!P) return null;
+  const G = Object.entries(R.ag || {}).filter(x => String(x[1][0]) === cid), up = G.filter(x => cbOn(x[1][3])), left = [], c = fuCamp(0, P[2] > 0 ? P[2] : o.bud), n = { kw: 0, tg: 0, ad: 0 }, cat = [], nob = [], odd = [], S = (k, t) => `${staInt(k)} ${t}${k === 1 ? '' : 's'}`, few = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  const by = (l, i) => { const m = new Map(); (l || []).forEach(x => { if (String(x[2]) === cid) (m.get(String(x[i])) || m.set(String(x[i]), []).get(String(x[i]))).push(x); }); return m; }, kw = by(R.kw, 1), tg = by(R.tg, 1), neg = by((R.neg || []).filter(x => x[0] === 'ag'), 3);
+  const page = s => { const m = /^asin(-expanded)?="([^"]+)"$/i.exec(String(s).trim()), a = m ? m[2].toUpperCase() : ''; return m && staIsAsin(a) ? { a, x: !!m[1] } : null; };
+  const no = (to, l) => l.forEach(x => { const mt = /PHRASE/i.test(x[5]) ? 'negativePhrase' : /EXACT/i.test(x[5]) ? 'negativeExact' : '', t = fuText(x[4]), p = mt ? null : page(x[4]); if (mt ? !t : !p) odd.push(String(x[4])); else if (mt) { if (!to.neg.some(y => y.t === t && y.mt === mt)) to.neg.push({ t, mt }); } else if (!to.negA.includes(p.a)) to.negA.push(p.a); });
+  Object.assign(c, { n: o.n, pf: o.pf || '', auto: /^AUTO/i.test(P[7] || ''), strat: LNF_STRAT[P[3]] ? P[3] : LNF.STRATEGY, plc: Object.fromEntries(LNF_PLC.map(([k], i) => [k, Math.min(LNF.PLC_MAX, Math.max(0, Math.round(Number(P[4 + i]) || 0)))])) });
+  no(c, (R.neg || []).filter(x => x[0] === 'cp' && String(x[2]) === cid));
+  c.groups = (up.length ? up : G).map(([id, g]) => {
+    const x = fuGroup(lnfTyped(g[1]) || 'Ad group 1', g[2] > 0 ? g[2] : o.bid);
+    ads.filter(a => String(a.ag) === id).forEach(a => { if (!a.on) n.ad++; else if (!a.asin) nob.push(a.sku); else if (!x.prods.some(p => p.sku === a.sku)) x.prods.push({ sku: a.sku, asin: a.asin }); });
+    (kw.get(id) || []).forEach(k => { const t = fuText(k[3]), m = staLow(k[4]); if (!cbOn(k[6])) n.kw++; else if (t && LNF_MATCH[m]) fuAddKw(x, [t], [m], () => k[5] || 0); });
+    if (c.auto) x.auto = fuAuto().map(a => { const t = (tg.get(id) || []).find(y => staLow(y[3]) === LNF_AUTO.find(z => z[0] === a.k)[1]); return t ? { k: a.k, on: cbOn(t[5]), bid: t[4] || 0 } : a; });
+    else (tg.get(id) || []).forEach(t => { const p = page(t[3]); if (!cbOn(t[5])) n.tg++; else if (p) fuAddPages(x, [p.a], p.x, () => t[4] || 0); else cat.push(String(t[3])); });
+    x.pt = !x.kw.length && ((tg.get(id) || []).length > 0 && !c.auto);
+    no(x, neg.get(id) || []);
+    return x;
+  });
+  if (!c.groups.length) c.groups = [fuGroup('Ad group 1', o.bid)];
+  if (up.length && G.length > up.length) left.push(S(G.length - up.length, 'paused ad group'));
+  if (n.ad) left.push(S(n.ad, 'paused product'));
+  if (n.kw) left.push(S(n.kw, 'paused keyword'));
+  if (n.tg) left.push(S(n.tg, 'paused target'));
+  if (cat.length) left.push(`${S(cat.length, 'category or other target')} (${few(cat)})`);
+  if (odd.length) left.push(`${S(odd.length, 'negative')} of another kind (${few(odd)})`);
+  if (nob.length) left.push(`${S(nob.length, 'product')} without an ASIN in Sellora (${few(nob)})`);
+  if (P[3] && !LNF_STRAT[P[3]]) left.push('its bidding strategy, which the file does not know: the copy has "down only"');
+  return { c, left };
+}
+// Names that begin alike, as a tab shows them: what sets each apart ("Napkins - B0… - Exact - red" → "red").
+function fuShort(names) {
+  const p = names.map(n => n.split(' - ')), k = Math.min(...p.map(x => x.length - 1));
+  let i = 0;
+  while (i < k && p.every(x => x[i] === p[0][i])) i++;
+  return p.map(x => x.slice(i).join(' - '));
+}
+
 /* ---------- the launch ---------- */
 /** The build as a launch. o: { prod: a product's name, pk: its parent ASIN (of the first product in it; '' while there is none), name(campaign, index): the name it gets while none is typed }. */
 function fuLaunch(F, o) {
@@ -151,16 +217,26 @@ function fuMoney(c) {
   return { top, most: P.v, at: P.t, avg, clicks: avg > 0 && c.bud > 0 ? Math.floor(c.bud / avg + 1e-9) : 0 };
 }
 
+// … of the whole file: the most a click can cost in any of its campaigns, the clicks of all their budgets.
+function fuMoneyAll(F) {
+  const l = F.camps.map(fuMoney), m = l.slice().sort((p, q) => q.most - p.most)[0];
+  return Object.assign({}, m, { clicks: l.reduce((t, x) => t + x.clicks, 0) });
+}
+
 /* ---------- what is said about it ---------- */
 /**
- * [{ k (its own key), tone: 'todo' | 'bad' | 'warn' | 'ok', t (in bold), s (a second line), out: what its "Take out" takes out ('sku|…', 'kw|exact|…', 'off|word'), '' for none, part: the part of the page it is about }].
+ * [{ k (its own key), tone: 'todo' | 'bad' | 'warn' | 'ok', t (in bold), s (a second line), out: what its button takes out ('sku|…', 'kw|exact|…', 'off|word'; 'name|…': gives a free name), '' for none, lab: what the button says ('': "Take out"), part: the part of the page it
+ *  is about, c: which campaign (null: all) }].
  * o: { faults: lnfFaults of its launch, running: cbRunning (null: Amazon's record is not read), taken: cbTaken, sizes: Map SKU → cbSizeOf, stockOld: the stock's read is too old to say, rows: how many rows
- *  the file has, start: the first day it can start, pfOk: Portfolio ID → is it there (null: not read), many: the campaigns of the build have their names said }.
+ *  the file has, start: the first day it can start, pfOk: Portfolio ID → is it there (null: not read), many: the names of the build's campaigns, said when there are
+ *  several (none: null) }.
  */
 function fuPoints(F, o) {
-  const out = [], put = (tone, k, t, s, part, take) => out.push({ tone, k, t, s: s || '', part: part || '', out: take || '' }), PART = { n: 'set', bud: 'set', end: 'set', pf: 'set', strat: 'bid', plc: 'bid', groups: 'ag', bid: 'ag', skus: 'ag', target: 'tgt', words: 'tgt', pages: 'tgt', auto: 'tgt', neg: 'neg', negA: 'neg' };
+  let at = null;
+  const out = [], put = (tone, k, t, s, part, take, lab) => out.push({ tone, k, t, s: s || '', part: part || '', out: take || '', lab: lab || '', c: at }), PART = { n: 'set', bud: 'set', end: 'set', pf: 'set', strat: 'bid', plc: 'bid', groups: 'ag', bid: 'ag', skus: 'ag', target: 'tgt', words: 'tgt', pages: 'tgt', auto: 'tgt', neg: 'neg', negA: 'neg' };
   const S = n => (n === 1 ? '' : 's'), few = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
-  o.faults.forEach((f, i) => put(f.todo ? 'todo' : 'bad', `f${i}`, f.t, '', f.g != null && f.f === 'n' ? 'ag' : PART[f.f] || 'set'));
+  o.faults.forEach((f, i) => { at = f.c == null ? null : f.c; put(f.todo ? 'todo' : 'bad', `f${i}`, f.t, o.many && f.g != null ? `In ${o.many[f.c] ? `"${o.many[f.c]}"` : 'the campaign without a name'}` : '', f.g != null && f.f === 'n' ? 'ag' : PART[f.f] || 'set', f.dup ? `name|${f.c}` : '', f.dup ? 'Use a free name' : ''); });
+  at = null;
   if (o.rows > FUC.ROWS) put('bad', 'rows', `${staInt(o.rows)} rows are too many for one launch.`, `Take out some: ${staInt(FUC.ROWS)} fit.`);
   // products: low on stock, not for sale; once each
   const skus = [...new Set(F.camps.flatMap(c => c.groups.flatMap(g => g.prods.map(p => p.sku))))], all = skus.map(s => o.sizes.get(s) || { sku: s, name: s, days: null, shop: 'unk' });
@@ -168,12 +244,17 @@ function fuPoints(F, o) {
   low.forEach(x => put('warn', 'low|' + x.sku, `${x.name} is low on stock`, x.days > 0 ? `${staInt(x.days)} day${S(x.days)} left` : 'None left', 'ag', 'sku|' + x.sku));
   off.forEach(x => put('warn', 'off|' + x.sku, `${x.name} is not for sale`, x.shopWhy || '', 'ag', 'sku|' + x.sku));
   F.camps.forEach((c, ci) => {
-    const me = o.many ? ` in "${lnfTyped(c.n)}"` : '', M = fuMoney(c), key = ci + '|';
+    at = ci;
+    const me = o.many ? ` in ${o.many[ci] ? `"${o.many[ci]}"` : 'the campaign without a name'}` : '', M = fuMoney(c), key = ci + '|';
     if (!c.auto) {
       const kws = g => (g.pt ? [] : g.kw), empty = c.groups.flatMap(g => kws(g).filter(k => !FU_MT.some(m => k.b[m] != null)).map(k => k.t));
       if (empty.length) put('warn', key + 'empty', `${empty.length} word${S(empty.length)} without a match type`, `Not in the file: ${few(empty)}`, 'tgt', 'none|' + ci);
       const ex = c.groups.flatMap(g => kws(g).filter(k => k.b.exact != null).map(k => k.t));
-      ex.forEach(t => { const r = o.running && o.running.get(staWordKey(t)); if (r) put('warn', key + 'run|' + t, `"${t}" runs already${me}`, `Exact in ${r.cn || 'another campaign'}${r.bid > 0 ? `, at ${staMoney(r.bid)}` : ''}`, 'tgt', `kw|${ci}|exact|${t}`); });
+      // (three and more of one campaign, as in a copy of it, are one point)
+      const runs = new Map();
+      ex.forEach(t => { const r = o.running && o.running.get(staWordKey(t)); if (r) (runs.get(r.cn || '') || runs.set(r.cn || '', []).get(r.cn || '')).push({ t, r }); });
+      runs.forEach((l, cn) => (l.length > 2 ? put('warn', key + 'runs|' + cn, `${l.length} keywords run already${me}`, `Exact in ${cn || 'another campaign'}: ${few(l.map(x => x.t))}`, 'tgt')
+        : l.forEach(({ t, r }) => put('warn', key + 'run|' + t, `"${t}" runs already${me}`, `Exact in ${cn || 'another campaign'}${r.bid > 0 ? `, at ${staMoney(r.bid)}` : ''}`, 'tgt', `kw|${ci}|exact|${t}`))));
       const wait = ex.filter(t => !(o.running && o.running.has(staWordKey(t))) && o.taken.has(F.brand + '|' + staWordKey(t)));
       // a negative of one's own that stops one's own keyword
       const hit = new Map();
@@ -193,6 +274,12 @@ function fuPoints(F, o) {
     if (c.pf && o.pfOk && !o.pfOk(c.pf)) put('warn', key + 'pf', `Its portfolio is not in Amazon's list${me}`, 'Pick another, or none', 'set');
     if (c.state === 'enabled') put('warn', key + 'on', `It is set to Enabled${me}`, `It can spend from ${staShortDay(c.start > o.start ? c.start : o.start)}, once the file is uploaded.`, 'set');
   });
+  at = null;
+  // one keyword in two campaigns of the file
+  const twin = new Map();
+  F.camps.forEach((c, ci) => { if (!c.auto) c.groups.forEach(g => fuOnes(g).forEach(x => { const id = x.mt + '|' + x.t; twin.set(id, (twin.get(id) || new Set()).add(ci)); })); });
+  const dbl = [...twin].filter(x => x[1].size > 1).map(x => { const [m, ...t] = x[0].split('|'); return `${t.join('|')} (${m})`; });
+  if (dbl.length) put('warn', 'twin', `${dbl.length} keyword${S(dbl.length)} in two campaigns of this file`, `They bid against each other: ${few(dbl)}`, 'tgt');
   if (!o.running) put('warn', 'ent', 'What runs already is not known', 'Amazon\'s list of keywords could not be read.', 'tgt');
   if (skus.length && o.stockOld) put('warn', 'stock', 'Days of stock are not known', 'The stock was not read in the last days.', 'ag');
   if (skus.length && !off.length && all.every(x => x.shop === 'ok')) put('ok', 'sale', skus.length === 1 ? 'The product is for sale' : 'Every product is for sale', skus.length === 1 ? '' : `${skus.length} of ${skus.length}`, 'ag');
