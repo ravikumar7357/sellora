@@ -9097,7 +9097,40 @@
   @media (prefers-reduced-motion:reduce){ button.camps-sw>i{transition:none} }
   .camps-swl{font-size:12px;font-weight:600;color:var(--muted)}
   .camps-swl.is-on{color:var(--accent-ink)}
-  .camps-wait{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--act-ink);white-space:nowrap}
+  .camps-wait>span,.camps-wait .sta-linkbtn{white-space:nowrap}
+  .camps-wait{display:block;margin-top:4px;max-width:150px;font-size:12px;font-weight:600;color:var(--act-ink);white-space:normal}
+  /* A value that can be changed (step 2, ads/campaigns-panel.js): a daily budget, a default bid, a bid. The figure on a dashed line. */
+  button.camps-val{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:2px 8px;margin-left:-8px;border-radius:var(--r-ctl);font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;white-space:nowrap}
+  button.camps-val>span{border-bottom:1.5px dashed var(--faint)}
+  button.camps-val:hover{background:var(--brand-bg);color:var(--brand-ink)}
+  button.camps-val:hover>span{border-bottom-color:var(--brand-ink)}
+  button.camps-val:focus-visible{box-shadow:var(--ring)}
+  button.camps-val:disabled{cursor:not-allowed;background:none;color:var(--ink)}
+  button.camps-val:disabled>span{border-bottom-color:transparent}
+  .camps-sub .camps-edit{font-size:12px}
+  /* the small box beside it */
+  .camps-pop{position:fixed;z-index:44;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);padding:14px 16px;border:1px solid var(--card-line);border-radius:var(--r-card);background:var(--card);color:var(--ink);box-shadow:var(--sh-2,var(--sh-1))}
+  .camps-pop.hide{display:none}
+  .camps-poph{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+  .camps-popn{margin:2px 0 10px;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+  .camps-popv{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .camps-popv label,.camps-pni{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+  .camps-popv input,.camps-pni input{width:96px;margin:0;font-variant-numeric:tabular-nums}
+  .camps-pops{display:inline-flex;gap:4px}
+  .camps-pops button{padding:5px 8px;font-size:12px}
+  .camps-popsay{margin:8px 0 10px;font-size:12.5px;color:var(--muted)}
+  .camps-popb{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  /* the edit panel: one line for each setting, and what goes at its foot */
+  .camps-pnr{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 16px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .camps-pnt b{display:block;font-size:13.5px}
+  .camps-pnt small{font-size:12px;color:var(--muted)}
+  .camps-pnv .camps-wait{max-width:260px}
+  .camps-pnf{padding-top:12px}
+  .camps-pnl{margin:0 0 10px;font-size:13px;line-height:1.5}
+  .camps-pnb{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .camps-pnag{margin:0;padding-left:18px;line-height:1.7}
+  .camps-pnag small{color:var(--muted)}
+  .camps-selbar .camps-pct{width:auto;min-width:78px;margin:0}
   .sta-scope table.xl.camps-tbl td.sta-stick.camps-name.camps-ticked{padding-left:44px}
   /* (the tick's label is the whole left edge of the row, so a press a little beside the box still ticks it and never opens the row) */
   .camps-tick{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;width:44px;cursor:pointer}

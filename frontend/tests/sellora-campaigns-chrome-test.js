@@ -10,6 +10,8 @@
  * (the switch itself stays as Amazon has it), Undo takes it back; ticks give one bar with Pause / Turn on, a LOCKED Apply to Amazon and
  * Send to review; the chips pick which campaigns show; the review list opens on the Campaigns view; on a phone the bar stays inside the
  * window. Nothing but cache reads reaches the backend in all of it: nothing is sent to Amazon.
+ * THE VALUES AND THE EDIT PANEL (ads/campaigns-panel.js): a click on a daily budget opens the small box, a step and Send to review send it; Edit opens the panel, where the
+ * bidding and a placement are changed together; an ad group's default bid; both stay inside a phone's window.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  * Screenshots: CAMPS_SHOTS=<dir>, else <OS temp>/sellora-campaigns-chrome.   CHROME=<path> for another browser.
  *   node tests/sellora-campaigns-chrome-test.js */
@@ -192,6 +194,51 @@ let H = null;
   await click('#campsChips [data-campsshow="all"]');
   await until(`document.querySelectorAll('#campsTable tbody tr.camps-row').length === 2`, 8000, 'every campaign again');
 
+  console.log('== a daily budget, and the edit panel ==');
+  const pop = () => ev(`(() => { const p = document.getElementById('campsPop'), r = p.getBoundingClientRect(); return p.classList.contains('hide') ? null : { text: p.textContent.replace(/\\s+/g, ' ').trim(), whole: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, focus: document.activeElement.id,
+    lock: !!p.querySelector('button.pk-apply.is-locked:disabled') }; })()`);
+  ok('the table is as wide as its card: nothing to scroll sideways with the budgets in it', await ev(`(() => { const b = document.getElementById('campsBody'); return b.scrollWidth <= b.clientWidth + 1; })()`), await ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth, b.clientWidth].join(); })()`));
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c1"]');
+  let q = await pop();
+  ok('a click on a daily budget: the box beside it, whole in the window, the field ready to type in, Apply to Amazon locked', !!q && q.whole && q.focus === 'campsPopIn' && q.lock && /Now \$25\.00/.test(q.text), JSON.stringify(q));
+  ok('…and the campaign did not open', await ev(`window.__H('CAMPS.last.level')`) === 'cp');
+  await click('#campsPop [data-campspop="set"][data-v="30.00"]');
+  ok('+20%: "$25.00 → $30.00, +20%"', /\$25\.00 → \$30\.00, \+20%/.test((await pop()).text), (await pop()).text);
+  await shot('camps-7-budget-box');
+  await click('#campsPopGo');
+  await until(`/30\\.00 waiting/.test(document.querySelector('#campsTable tr[data-campskey="SP:c1"]').textContent)`, 15000, 'the budget waiting');
+  ok('Send to review: the box is shut, the change is in the list and under the budget', await pop() === null && /SP c1 {2}review camp/.test(await open()), await open());
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c3"]');
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await until(`document.getElementById('campsPop').classList.contains('hide')`, 8000, 'Escape shuts the box');
+  ok('Escape shuts the box and goes back to its button', await ev(`document.activeElement.dataset.k`) === 'SP:c3');
+
+  await click('#campsTable [data-campsedit="SP:c1"]');
+  await until(`!document.getElementById('pkDrawer').classList.contains('hide') && !!document.querySelector('#pkDrBody [data-campspnset="strat"]')`, 8000, 'the edit panel');
+  await sleep(400);
+  const panel = () => ev(`(() => { const p = document.getElementById('pkDrPanel'), f = document.getElementById('campsPnFoot'); return { title: document.getElementById('pkDrTitle').textContent, foot: f.textContent.replace(/\\s+/g, ' ').trim(), over: p.scrollWidth - p.clientWidth,
+    bud: p.querySelector('[data-campspnin="budget"]').disabled, lock: !!f.querySelector('button.pk-apply.is-locked:disabled') }; })()`);
+  q = await panel();
+  ok('Edit: the panel of that campaign, its budget shut (one waits), Apply to Amazon locked, nothing changed yet', q.title === 'SP - Runner - Broad' && q.bud && q.lock && /^Nothing changed yet/.test(q.foot) && q.over <= 0, JSON.stringify(q));
+  await click('#pkDrBody [data-campspnset="strat"][data-v="MANUAL"]');
+  await ev(`(() => { const i = document.querySelector('#pkDrBody [data-campspnin="tos"]'); i.value = '40'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  q = await panel();
+  ok('fixed bids and top of search 40%: "2 changes", both written out', /^2 changes: Bidding Down only → Fixed bids · Top of Search \+20% → \+40%/.test(q.foot), q.foot);
+  await shot('camps-8-edit-panel');
+  await click('#campsPnFoot [data-campspn="review"]');
+  await until(`/^Nothing changed yet/.test(document.getElementById('campsPnFoot').textContent) && /Fixed bids waiting/.test(document.getElementById('pkDrBody').textContent)`, 15000, 'both sent');
+  ok('sent together: the panel shows both waiting', /\+40% waiting/.test(await ev(`document.getElementById('pkDrBody').textContent.replace(/\\s+/g, ' ')`)));
+  await click('#pkDrClose');
+  await send('Page.navigate', { url: BASE + '/#camp?pf=SP%3Ap1&cp=SP%3Ac1' });
+  await drawn('ag');
+  await click('#campsTable [data-campsval="agbid"]');
+  ok('one level down: the ad group\'s default bid opens the same box', /Default bid.*Now \$0\.75/.test(((await pop()) || {}).text || ''), JSON.stringify(await pop()));
+  await shot('camps-9-ad-group');
+  await click('#campsPop [data-campspop="close"]');
+  await send('Page.navigate', { url: BASE + '/#camp?pf=SP%3Ap1' });
+  await drawn('cp');
+  await until(`!!document.querySelector('#campsTable tr[data-campskey="SP:c3"] .camps-wait [data-openrl]')`, 8000, 'the campaigns again');
+
   await click('#campsTable tr[data-campskey="SP:c3"] .camps-wait [data-openrl]');
   await until(`!document.getElementById('stRl').classList.contains('hide') && !!document.querySelector('#stRlTable tbody tr')`, 15000, 'the review list');
   const rl = await ev(`({ view: [...document.querySelectorAll('#stRlViews [aria-pressed="true"]')].map(b => b.dataset.rlview).join(), text: document.getElementById('stRlTable').textContent.replace(/\\s+/g, ' ') })`);
@@ -217,6 +264,18 @@ let H = null;
   ok('the bar and each of its buttons inside the window', ph.bar && ph.btns.length >= 5 && ph.btns.every(b => b[1]), JSON.stringify(ph.btns));
   ok('each campaign\'s switch and tick, and the chips, inside the window', ph.sw.length === 2 && ph.sw.every(Boolean) && ph.ticks.length === 2 && ph.ticks.every(Boolean) && ph.chips.length === 5 && ph.chips.every(Boolean), JSON.stringify([ph.sw, ph.ticks, ph.chips]));
   await shot('camps-6-phone', true);
+  await click('#campsTable [data-campsval="budget"][data-k="SP:c3"]');
+  q = await pop();
+  ok('on a phone the box of a budget is whole in the window', !!q && q.whole, JSON.stringify(q));
+  await shot('camps-10-phone-box');
+  await click('#campsPop [data-campspop="close"]');
+  await click('#campsTable [data-campsedit="SP:c3"]');
+  await until(`!!document.querySelector('#pkDrBody [data-campspnset="strat"]')`, 8000, 'the panel on a phone');
+  await sleep(400);
+  q = await panel();
+  ok('…and nothing in the edit panel is past its edge', q.over <= 0, JSON.stringify(q));
+  await shot('camps-11-phone-panel');
+  await click('#pkDrClose');
   await H.size(1366, 900);
 
   console.log('== nothing was sent anywhere ==');

@@ -1838,6 +1838,8 @@ html.sx-on body.sx-ads .camps-pick{display:inline-flex;align-items:center;flex-w
 /* Campaigns, the campaign level's edits (30 Dec 2026, ads/campaigns-edit.js; their own look is in styles.css): room for a row's tick beside its name, and in the
  * dark bar of the ticked campaigns the choice Pause / Turn on reads light on dark, the one picked dark on light */
 html.sx-on body.sx-ads #campsTable>tbody>tr>td.camps-name.camps-ticked{padding-left:44px}
+@media (min-width:621px) and (max-width:1340px){html.sx-on body.sx-ads #campsTable :is(td.sta-stick.camps-name,th:first-child){min-width:226px}}   /* (seven columns with the budget: the name gives way, not the table) */
+html.sx-on body.sx-ads .camps-pop #campsPopGo:disabled{color:var(--on-brand);opacity:.55}
 html.sx-on body.sx-ads .main>[id^="pane"] .camps-selbar .camps-selact .segbtn{color:var(--card);min-height:32px}
 html.sx-on body.sx-ads .main>[id^="pane"] .camps-selbar .camps-selact .segbtn.on{background:var(--card);color:var(--ink);box-shadow:none}
 /* links on these pages are the brand's blue */

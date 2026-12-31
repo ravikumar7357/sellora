@@ -125,7 +125,7 @@ const toast = S => S.$('pkToast').innerHTML;
     S.loc.hash = '#camp?cp=SP%3Ac1';
     C.campsFromHash(true);
     C.renderCamps();
-    ok('one level down (the campaign\'s ad groups): no bar, no tick, no switch; the tick is kept for when the campaigns show again', bar(S).classList.contains('hide') && !/data-campstick|data-campssw/.test(tbl(S)) && C.CAMPS_ED.sel.has('SP:c1'));
+    ok('one level down (the campaign\'s ad groups): no bar, no tick, no campaign\'s switch; the tick is kept for when the campaigns show again', bar(S).classList.contains('hide') && !/data-campstick|data-campssw=/.test(tbl(S)) && C.CAMPS_ED.sel.has('SP:c1'));
   }
 
   console.log('== the bulk file: with the campaign\'s portfolio and end date, or not at all ==');

@@ -4451,8 +4451,8 @@ const STA_RL_TIP_LOCAL = 'Kept in this browser until the shared review list is s
 const STA_RL_TIP_FS = 'The shared review list: changes from every Ads page, waiting to be approved, then applied or downloaded as an Amazon bulk file. Opens on this page\'s changes.';
 function staRlPage(x) {
   if (!x || typeof x !== 'object') return 'other';
+  if (x.reason === 'camp') return 'camp';             // (a change made on the Campaigns page, whatever its kind: ads/campaigns-edit.js)
   if (x.kind === 'plc') return 'plc';
-  if (x.reason === 'camp') return 'camp';             // (a campaign switched on or paused on the Campaigns page: ads/campaigns-edit.js)
   if (x.kind === 'stock' || x.reason === 'stock') return 'invguard';
   if (x.kind === 'daypart') return 'daypart';
   if (x.kind === 'launch' || x.lid) return 'cbuild';   // (lid: a negative the Campaign builder suggested for a launch)
@@ -4529,8 +4529,11 @@ function staWordItems(r, picks) {
       why: r.tag === 'blocked' ? 'Blocked word' : r.tag === 'competitor' ? 'Competitor brand' : `In ${staInt(r.n)} terms, ${staInt(r.c)} clicks, no order`,
     }, c.o > 0 ? { sellsHere: true, why: `Sells here — chosen by hand: ${staInt(c.o)} order${c.o === 1 ? '' : 's'} · ${staMoney(c.s)} sales in this campaign` } : {})));
 }
+// A campaign's own settings (budget, bidding, an ad group's bid and state): their kinds are in ads/camp-kinds.js. null: not one of them, or that file is not here yet.
+const staMoreKind = x => { const k = typeof CMK !== 'undefined' && x ? CMK[x.kind] : null; return k && k.ok(x) ? k : null; };
 function staKindName(x) {
   x = x || {};
+  if (staMoreKind(x)) return staMoreKind(x).name(x);
   if (x.kind === 'plc') return x.plc && x.plc.to > x.plc.from ? 'Raise placement' : 'Lower placement';
   if (x.kind === 'neg') return !x.neg ? 'Add negative' : x.neg.type === 'na' ? 'Add negative ASIN target' : 'Add ' + ((STA.NEG[x.neg.type] || {}).t || 'negative').toLowerCase();
   if (x.kind === 'bid') return x.bid && x.bid.dir === 'up' ? 'Raise bid' : 'Lower bid';
@@ -4627,6 +4630,7 @@ async function staRlSeen() {
       const hit = staEntOf(x.brand, x.ag, x.kw, x.mt);
       seen = !!hit && (x.kind === 'pause' ? /PAUSED/i.test(hit.st || '') : Math.abs((hit.bid || 0) - x.bid.to) < 0.005);
     }
+    else if (staMoreKind(x)) seen = staMoreKind(x).seen(x, E);
     // new campaigns: once Amazon's record holds each of them, by name
     else if (x.kind === 'launch') seen = lnfSeen(x, E);
     else if (x.kind === 'stock' && (x.stock || {}).create) seen = lnfByName(E).has(staLow(x.stock.create.name));
@@ -4656,7 +4660,7 @@ async function staRlSeen() {
  * Main functions: staHandDays, staHandMake, staHandSeen, staHandOver, staHandUndo, staHandOff. */
 const STA_HAND_DAYS = 7;
 const STA_SEEN_FROM = Date.UTC(2027, 0, 1);     // campaigns paused or turned on, and Inventory Guard's bids, are seen from about this day on
-const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock'];
+const STA_HAND_KINDS = ['neg', 'bid', 'pause', 'exact', 'asinT', 'plc', 'stock', 'budget', 'strat', 'agbid', 'agstate'];
 // When a time the backend wrote was, in ms ('2026-12-26 06:10' of India, or a full time); 0 when not known.
 const staReadMs = s => (/\d(Z|[+-]\d\d:?\d\d)$/.test(s || '') ? 0 : staStamp(s)) || Date.parse(s || '') || 0;
 // The product ads of the advertised-products report behind a change (campaign, ad group and SKU).
@@ -4680,6 +4684,7 @@ function staHandSeen(x, E) {
     if (now != null && now === Number(x.plc.to)) return {};
     return moved(x.plc.from, now, x.plc.to > x.plc.from) ? { asked: { plc: x.plc, what: x.what || '' }, plc: Object.assign({}, x.plc, { to: now }), what: `${x.plc.name} ${plxPct(x.plc.from)} → ${plxPct(now)}` } : null;
   }
+  if (staMoreKind(x)) return staMoreKind(x).hand(x, E, read);
   if (x.kind === 'pause') { const hit = staEntOf(x.brand, x.ag, x.kw, x.mt); return (hit ? !/ENABLED/i.test(hit.st || 'ENABLED') : x.live && read && E.kw.size + E.tg.size > 0) ? {} : null; }
   if (x.kind === 'neg' && x.neg) {
     // for the whole campaign or for its ad group: either way the search is blocked there (kept with where it is, for its undo)
@@ -4921,6 +4926,7 @@ const STA_RL_STATE = { 'pause-ad': ['Enabled', 'Paused', 'product ad'], 'enable-
   'pause-cp': ['Enabled', 'Paused', 'campaign'], 'enable-cp': ['Paused', 'Enabled', 'campaign'] };
 function staRlChange(x) {
   const m = v => (v > 0 ? staMoney(v) : '—'), pct = v => (v == null || v === '' || !isFinite(Number(v)) ? '—' : (Number(v) > 0 ? '+' : '') + Math.round(Number(v)) + '%');
+  if (staMoreKind(x)) return staMoreKind(x).change(x);
   const bidEd = (v, what) => ({ val: Number(v) || 0, min: 0.02, max: 1000, step: 0.01, unit: '$', what: what || 'Bid' });
   if (x.kind === 'bid' && x.bid) return { now: x.bid.from ? m(x.bid.from) : x.bid.cpc ? 'CPC ' + m(x.bid.cpc) : '—', to: m(x.bid.to), sub: '', edit: bidEd(x.bid.to) };
   if (x.kind === 'pause') return { now: 'Enabled', to: 'Paused', sub: x.kw ? 'the keyword' : 'the target' };
@@ -5040,7 +5046,7 @@ function staRlChip(x) {
  * Apply until one side goes. */
 const STA_RL_CLASH_OPEN = ['review', 'approved', 'failed', 'exported', 'applying'];
 const STA_RL_CLASH_OUT = ['approved', 'exported', 'applying'];
-const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement' };
+const STA_RL_NOUN = { t: 'keyword or target', a: 'product ad', c: 'campaign', p: 'placement', b: 'daily budget', s: 'campaign\'s bidding', d: 'default bid', g: 'ad group' };
 // The words an item gives an exact keyword of their own (a launch: each of its words, and the pages and the new product it takes: lnfKeys;
 // "Add as exact": its term), brand|word. Two launches, or a launch and "Add as exact", with the same word fight: one word has one exact
 // keyword in a brand.
@@ -5083,6 +5089,11 @@ function staRlTouch(x) {
       add(t.set, kw(x.ag, s.bid.kw, s.bid.mt));
       if (up(s.bid.to, s.bid.from)) { add(t.live, cp(x.cid)); add(t.live, ag(x.ag)); }
     }
+  } else if (staMoreKind(x)) {
+    const m = staMoreKind(x);
+    add(t.set, m.set(x));
+    if (m.stop) add(t.stop, m.stop(x));
+    if (m.up && m.up(x)) { add(t.live, cp(x.cid)); if (!m.upCp) add(t.live, ag(x.ag)); }
   } else if (x.kind === 'daypart' && x.dp && Number(x.dp.v) > 0) (x.dp.cids || []).forEach(id => add(t.live, cp(id)));
   return t;
 }
@@ -5108,14 +5119,14 @@ function staRlClashMap(states) {
     if ((y.kind === 'neg' || y.kind === 'exact' || y.kind === 'asinT') && y.term) put(I.term, (y.brand || '') + '|' + staLow(y.term), y);
     staRlWords(y).forEach(k => put(I.word, k, y));
   });
-  const stopWhy = k => `one pauses ${k.startsWith('cp|') ? 'the campaign' : 'a product ad of the ad group'}, the other raises a bid or adds in it`;
+  const stopWhy = (k, y, z) => `one pauses ${k.startsWith('cp|') ? 'the campaign' : y.kind === 'agstate' || z.kind === 'agstate' ? 'the ad group' : 'a product ad of the ad group'}, the other raises a bid or adds in it`;
   const out = new Map();
   xs.forEach(x => {
     const t = T.get(x), seen = new Set([x]), mine = [];
-    const hit = (ys, why) => (ys || []).forEach(y => { if (!seen.has(y) && !(x.id && y.id === x.id)) { seen.add(y); mine.push({ y, why }); } });
+    const hit = (ys, why) => (ys || []).forEach(y => { if (!seen.has(y) && !(x.id && y.id === x.id)) { seen.add(y); mine.push({ y, why: typeof why === 'function' ? why(y) : why }); } });
     t.set.forEach(k => hit(I.set.get(k), `both change the same ${STA_RL_NOUN[k[0]] || 'thing'}`));
-    t.stop.forEach(k => hit(I.live.get(k), stopWhy(k)));
-    t.live.forEach(k => hit(I.stop.get(k), stopWhy(k)));
+    t.stop.forEach(k => hit(I.live.get(k), y => stopWhy(k, x, y)));
+    t.live.forEach(k => hit(I.stop.get(k), y => stopWhy(k, x, y)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
     staRlWords(x).forEach(k => { const w = (I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'); if (w.length) hit(w, lnfClash(k)); });
     if (mine.length) out.set(x, mine);
@@ -5215,7 +5226,8 @@ async function staRlSet(status) {
 // Change a bid or a % before approving (4 Dec 2026): a waiting item only; the step "Changed before approving" keeps what it
 // was and what it became (PPC History). Dayparting's rules are not edited here: they apply from their schedule.
 function staRlEditPatch(x, v) {
-  const swap = (txt, a, b) => String(txt || '').replace(a, () => b);
+  const swap = (txt, a, b) => String(txt || '').replace(a, () => b), more = staMoreKind(x);
+  if (more) return more.patch ? more.patch(x, v) : null;
   if (x.kind === 'bid' && x.bid) {
     const bid = Object.assign({}, x.bid, { to: v }, x.bid.from ? { dir: v >= x.bid.from ? 'up' : 'down' } : {});
     return { bid, what: x.bid.from ? `${staMoney(x.bid.from)} → ${staMoney(v)}` : swap(x.what, staMoney(x.bid.to), staMoney(v)) };
@@ -5359,18 +5371,22 @@ function staPfDraw() {
   if (open('stRl') && ST_RL.where) staRlDraw();
 }
 window.addEventListener('sellora-cache', e => { if (e.detail && STA_PF.includes(e.detail.name) && (ST.pf || STA_PF_AT)) { e.detail.handled = true; staPfLoad(true); } });
-/** The row that pauses (state 'paused') or turns on ('enabled') one campaign: { row }, or { skip: why not, hand: 1: a person can do it in Amazon, ended: 1 }. */
-function staCampRow(b, cid, state) {
+/** The row that pauses (state 'paused') or turns on ('enabled') one campaign: { row }, or { skip: why not, hand: 1: a person can do it in Amazon, ended: 1 }.
+ *  more: { cols: other columns of the campaign (its budget, its bidding: ads/camp-kinds.js), say: what that is, for the words }: then the row says nothing of its state. */
+function staCampRow(b, cid, state, more) {
   if (!cid) return { skip: 'No campaign ID on record.' };
   const P = ((ST.pf || {}).d || {})[b] || {}, end = (P.end || {})[cid];
-  const no = why => ({ skip: `${why}: ${state === 'paused' ? 'pause it' : 'turn it on'} in Campaign Manager, because a row without them would take it out of its portfolio or remove its end date`, hand: 1 });
+  const no = why => ({ skip: `${why}: ${more ? more.say : state === 'paused' ? 'pause it' : 'turn it on'} in Campaign Manager, because a row without them would take it out of its portfolio or remove its end date`, hand: 1 });
   if (!P.cp || !P.end || !staReadMs(P.at)) return no('Its portfolio and end date are not read yet');
   if (!staPfOk(P)) return no(`Its portfolio and end date were read over ${STA_PF_H} hours ago`);
   if (end == null || (end && !/^\d{4}-\d\d-\d\d$/.test(end))) return no('Its portfolio and end date were not in Amazon\'s last list');
   if (end && end < sdToday()) return { skip: `It ended on ${staShortDay(end)}: change it in Campaign Manager`, hand: 1, ended: 1 };
-  return { row: Object.assign({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': cid, 'State': state },
+  return { row: Object.assign({ 'Product': 'Sponsored Products', 'Entity': 'Campaign', 'Operation': 'Update', 'Campaign ID': cid }, more ? more.cols : { 'State': state },
     P.cp[cid] ? { 'Portfolio ID': String(P.cp[cid]) } : {}, end ? { 'End Date': end.replace(/-/g, '') } : {}) };
 }
+// The bidding a placement's row carries: what the campaign had when the change was made, or what a change of its bidding made since asks for, so a placement never puts the old one back.
+const staPlcStrat = x => { const s = ST_RL.items.filter(y => y && y.kind === 'strat' && y.strat && y.brand === x.brand && String(y.cid) === String(x.cid) && ['exported', 'done', 'applied'].includes(y.status) && (y.at || 0) > (x.at || 0))
+  .sort((p, q) => q.at - p.at)[0]; return STA_STRATEGY_BULK[s ? s.strat.to : x.plc.strategy] || ''; };
 // { row: { column → value } } for one item, { rows: [...] } for one that is several rows (a new campaign: a launch of the Campaign
 // builder, or Inventory Guard's "Create auto campaign"), or { skip: why it cannot go into a file yet }. staRowsOf: its rows as a list.
 const staRowsOf = b => (!b || b.skip ? [] : b.rows || [b.row]);
@@ -5381,13 +5397,14 @@ function staBulkRow(x) {
     return no ? { skip: no } : lnfRows(x.launch);
   }
   if (x.kind === 'daypart') return { skip: 'A dayparting rule changes bids by the hour: a bulk file cannot carry it. Apply it from Dayparting.' };
+  if (staMoreKind(x)) return x.cid ? staMoreKind(x).row(x) : { skip: 'No campaign ID on record.' };
   if (!['neg', 'bid', 'pause', 'exact', 'asinT', 'plc'].includes(x.kind)) return { skip: `Sellora cannot write this kind of change (${x.kind || 'no kind'}) in a bulk file.` };
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   if (!x.cid) return { skip: 'No campaign ID on record.' };
   if (x.kind === 'plc') {
     // One placement's bid adjustment, as an absolute percentage (Amazon's bulk file has no "+10").
     return { row: Object.assign(base, { 'Entity': 'Bidding Adjustment', 'Operation': 'Update', 'Placement': x.plc.bulk, 'Percentage': x.plc.to },
-      x.plc.strategy && STA_STRATEGY_BULK[x.plc.strategy] ? { 'Bidding Strategy': STA_STRATEGY_BULK[x.plc.strategy] } : {}) };
+      staPlcStrat(x) ? { 'Bidding Strategy': staPlcStrat(x) } : {}) };
   }
   if (x.kind === 'neg') {
     if (x.neg.type === 'na') {
@@ -5446,7 +5463,7 @@ function staPreview() {
   ['stRlRemove', 'stRlApprove', 'stRlUnapprove', 'stRlHand', 'stRlRestore', 'stRlCancel'].forEach(id => { if ($(id)) $(id).classList.add('hide'); });
   ['stRlDl', 'stRlApply'].forEach(id => { if ($(id)) $(id).classList.remove('hide'); });
   staRlApplyBtn(0, true);
-  const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => ys.reduce((t, y) => t + staRowsOf(y.b).length, 0), nRows = rowsIn(ready);
+  const brands = [...new Set(ready.map(y => y.x.brand))], rowsIn = ys => staFoldRows(ys.flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row })))).length, nRows = rowsIn(ready);
   $('stRlSub').textContent = `${nRows} row${nRows === 1 ? '' : 's'} in ${brands.length} file${brands.length === 1 ? '' : 's'} (${brands.map(staBrandName).join(', ')}), sheet "Sponsored Products Campaigns".`
     + (pn ? ` ${pn}'s view.` : '') + (wait.length ? ` ${wait.length} can't go in the file: listed at the bottom.` : '');
   const td = v => `<td>${staEsc(v == null ? '' : v)}</td>`;
@@ -5459,7 +5476,7 @@ function staPreview() {
   }).join('');
   const rowHtml = y => (y.b.rows ? newHtml(y) : oneHtml(y));
   const oneHtml = ({ x, b: { row }, c }) => `<tr${c ? ' class="sta-clash"' : ''}><td></td>${td(staBrandName(x.brand))}${td(row['Entity'])}${td(row['Operation'])}${td((x.dest && x.dest.cn) || x.cn)}${td(row['Ad Group ID'] ? ((x.dest && x.dest.agn) || x.agn || row['Ad Group ID']) : '— (whole campaign)')}`
-    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Ad ID'] ? `${x.term} · Ad ID ${row['Ad ID']}` : '') || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
+    + `<td>${staEsc(row['Keyword Text'] || row['Product Targeting Expression'] || row['Keyword ID'] || row['Product Targeting ID'] || row['Placement'] || (row['Ad ID'] ? `${x.term} · Ad ID ${row['Ad ID']}` : '') || (row['Entity'] === 'Campaign' ? `the campaign · ${row['State'] || x.what || ''}` : row['Entity'] === 'Ad Group' ? `the ad group · ${x.what || ''}` : ''))}${c ? `<small class="sta-s sta-clashtxt">Clash: ${staEsc(c)}</small>` : ''}</td>${td(row['Match Type'])}`
     + `<td class="num">${row['Bid'] != null ? staMoney(row['Bid']) + (was(x) ? ` <small class="sta-s">was ${staMoney(was(x))}</small>` : '') : row['Percentage'] != null ? staEsc(row['Percentage'] + '%' + (x.plc && x.plc.from != null ? ' (was ' + x.plc.from + '%)' : '')) : ''}</td>${td(row['State'])}</tr>`;
   const head = (t, n, cls) => `<tr class="sta-batch${cls ? ' ' + cls : ''}"><td></td><td colspan="9"><b>${staEsc(t)}</b> <span class="sta-dash">${n}</span></td></tr>`;
   const groups = STA_RL_PAGES.map(([k, , name]) => [name, ready.filter(y => staRlPage(y.x) === k)]).filter(g => g[1].length);
@@ -5479,12 +5496,23 @@ function staPreview() {
   $('stRlDl').textContent = `Download ${brands.length > 1 ? brands.length + ' files' : 'file'} · ${nRows} row${nRows === 1 ? '' : 's'}`;
   $('stRlDl').disabled = !ready.length || !!clash.length;
 }
+// Several changes of one campaign, or of one ad group, in one file are ONE row (30 Dec 2026: its state, its budget and its bidding can go out together, and Amazon takes a thing's row once). A
+// placement's row beside a change of the campaign's bidding carries the new bidding. Every other row is as it was. [{ x, row }] → the same, shorter.
+function staFoldRows(pairs) {
+  const at = new Map(), out = [], strat = new Map(), id = y => (y.row['Operation'] === 'Update' && /^(Campaign|Ad Group)$/.test(y.row['Entity']) ? [y.x.brand, y.row['Entity'], y.row['Campaign ID'], y.row['Ad Group ID'] || ''].join('|') : '');
+  pairs.forEach(y => {
+    const k = id(y), i = k ? at.get(k) : null;
+    if (i != null) out[i] = { x: out[i].x, row: Object.assign({}, out[i].row, y.row) }; else { if (k) at.set(k, out.length); out.push(y); }
+    if (k && y.row['Entity'] === 'Campaign' && y.row['Bidding Strategy']) strat.set(y.x.brand + '|' + y.row['Campaign ID'], y.row['Bidding Strategy']);
+  });
+  return out.map(y => { const s = y.row['Entity'] === 'Bidding Adjustment' && strat.get(y.x.brand + '|' + y.row['Campaign ID']); return s && s !== y.row['Bidding Strategy'] ? { x: y.x, row: Object.assign({}, y.row, { 'Bidding Strategy': s }) } : y; });
+}
 // One .xlsx per brand from [{ x, row }], named for the day (and "UNDO" for a reverse file).
 async function staBulkFiles(pairs, tag) {
   const day = new Date().toISOString().slice(0, 10);
   const brands = [...new Set(pairs.map(y => y.x.brand))];
   for (const b of brands) {
-    const mine = pairs.filter(y => y.x.brand === b);
+    const mine = staFoldRows(pairs.filter(y => y.x.brand === b));
     const rows = [STA_BULK_COLS].concat(mine.map(y => STA_BULK_COLS.map(c => y.row[c] == null ? '' : y.row[c])));
     const blob = new Blob([staXlsx('Sponsored Products Campaigns', rows)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const a = document.createElement('a');
@@ -5546,7 +5574,7 @@ async function staFileMake(items, tag, name) {
     STM = null;
     staRlBadge();
   }
-  const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = pairs.length;
+  const lost = go.filter(y => y.no), pairs = go.filter(y => !y.no).flatMap(y => staRowsOf(y.b).map(row => ({ x: y.x, row }))), n = staFoldRows(pairs).length;
   if (lost.length && !n) return `Not downloaded: ${lost[0].no}.`;
   lost.forEach(y => left.push(`${name(y.x)}: ${y.no}`));
   if (!n && left.length) return `Not downloaded: ${left.slice(0, 2).join('; ')}${left.length > 2 ? `; and ${left.length - 2} more` : ''}.`;      // (no file, so nothing has changed: the ticks stay)
@@ -5617,10 +5645,11 @@ function staUndoRow(x) {
   const base = { 'Product': 'Sponsored Products', 'Campaign ID': x.cid };
   const E = staEnt(x.brand);
   if (x.kind === 'stock' && !/-ad$/.test((x.stock || {}).act)) return igUndoRow(x, E);      // Inventory Guard's: the campaign's state, the bid (ads/inv-guard.js)
+  if (staMoreKind(x)) return staMoreKind(x).back(x);
   if (x.kind === 'plc') {
     if (x.plc.from == null) return { skip: 'the old % is not on record' };
     return { row: Object.assign(base, { 'Entity': 'Bidding Adjustment', 'Operation': 'Update', 'Placement': x.plc.bulk, 'Percentage': x.plc.from },
-      x.plc.strategy && STA_STRATEGY_BULK[x.plc.strategy] ? { 'Bidding Strategy': STA_STRATEGY_BULK[x.plc.strategy] } : {}) };
+      staPlcStrat(x) ? { 'Bidding Strategy': staPlcStrat(x) } : {}) };
   }
   if (x.kind === 'bid' || x.kind === 'pause') {
     const hit = staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null);
@@ -5702,6 +5731,7 @@ const staApplyWhy = () => { const left = staApplySteps().filter(s => !s.ok); ret
 // The Amazon Ads API call for one item (Sponsored Products v3), or null when an ID it needs is not on record.
 function staApiCall(x) {
   if (x.kind === 'stock') return typeof igApiCall === 'function' ? igApiCall(x) : null;   // Inventory Guard's own calls (ads/inv-guard.js)
+  if (staMoreKind(x)) return null;      // (no call for these yet: Apply leaves them where they are, ads/camp-kinds.js)
   const hit = x.kind === 'bid' || x.kind === 'pause' ? (staEntOf(x.brand, x.ag, x.kw, x.mt) || (x.kid ? { id: x.kid, kind: staKwMt(x.mt) ? 'kw' : 'tg' } : null)) : null;
   const kw = ct => 'application/vnd.' + ct + '.v3+json';
   if (x.kind === 'bid' || x.kind === 'pause') {

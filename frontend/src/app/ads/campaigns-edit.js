@@ -9,11 +9,13 @@
  * or not at all: search-terms.js staCampRow) and PPC History treat it as they treat Today's and Inventory Guard's. Apply to Amazon stands in the bar,
  * LOCKED (pkLockSet: a place with no Apply of its own yet, so it stays shut also on the day the lock opens, until Apply is written for it).
  * A campaign that already has such a change open, from any page, shows it under its switch, and is not asked a second time.
- * Not here yet (the next steps): daily budget, bidding, placement %, ad groups, bids.
+ * The other values (daily budget, bidding, placement %, an ad group's and a target's bid and state) and the edit panel: ads/campaigns-panel.js. What is sent from there goes through
+ * campsSendItems and campsBulkItems here.
  * Main functions: campsSwitchHtml, campsTickHtml, campsChipsHtml, campsShows, campsFlip, campsSelBar, campsBarDo. Test: tests/sellora-campaigns-edit-test.js. */
 
-// The ticks (keys of campaigns: 'SP:123'), the bar's choice ('pause' | 'on' | '': the first that has a campaign), and whether a save is on its way.
-const CAMPS_ED = { sel: new Set(), act: '', busy: false };
+// The ticks (keys of campaigns: 'SP:123'), the bar's choice ('pause' | 'on' | 'budget' | '': the first that has a campaign), by how much a budget moves there (%), whether a save is on its way,
+// and how many changes went out from this page.
+const CAMPS_ED = { sel: new Set(), act: '', pct: 10, busy: false, sent: 0 };
 // The chips over the campaigns: [key (in the address: show=), words].
 const CAMPS_SHOWS = [['all', 'All'], ['on', 'On'], ['paused', 'Paused'], ['above', 'Above target ACoS'], ['waiting', 'Changes waiting']];
 // (each chip's dot is one of the colours the other pages' chips have: styles.css button.sta-chip.a-…)
@@ -38,7 +40,7 @@ function campsShows(r, k) {
   if (k === 'on') return campsStateOf(r) === 'enabled';
   if (k === 'paused') return campsStateOf(r) === 'paused';
   if (k === 'above') { const t = campsAcosTone(r.b, r.f); return t === 'warn' || t === 'bad'; }
-  if (k === 'waiting') return !!campsWaitOf(r);
+  if (k === 'waiting') return !!campsWaitOf(r) || ['b', 's', 'p|tos', 'p|ros', 'p|pp'].some(p => { const [a, pk] = p.split('|'); return campsOpenOn(`${a}|${r.b}|${r.id}${pk ? '|' + pk : ''}`); });
   return true;
 }
 // The chips, with how many campaigns of the level each shows (after the search, so a count is the rows a press gives). '' at every other level.
@@ -74,20 +76,21 @@ function campsStateItem(r, act) {
   return it;
 }
 const campsActOf = r => (campsStateOf(r) === 'enabled' ? 'pause-cp' : 'enable-cp');
-// Sends changes to the review list and says so, with Undo for 30 seconds (core/page-kit.js pkSaySent). The ticks of the ones sent come off.
-async function campsSend(rows, act, btn) {
-  if (CAMPS_ED.busy || !rows.length) return '';
+// Sends changes to the review list and says so, with Undo for 30 seconds (core/page-kit.js pkSaySent). untick: the ticks of the campaigns sent come off. CAMPS_ED.sent counts what went.
+async function campsSendItems(items, btn, untick) {
+  if (CAMPS_ED.busy || !items.length) return '';
   CAMPS_ED.busy = true;
-  const saved = btn && btn.dataset && btn.dataset.campssw ? () => {} : staSaving(btn);
-  if (btn && btn.dataset && btn.dataset.campssw) btn.disabled = true;      // (a switch has no room for "Saving…": it is off until the page is drawn again)
+  const sw = !!(btn && btn.dataset && (btn.dataset.campssw || btn.dataset.campssw2)), saved = sw ? () => {} : staSaving(btn);
+  if (sw) btn.disabled = true;      // (a switch has no room for "Saving…": it is off until the page is drawn again)
   try {
     await staRlHave();
-    const items = rows.filter(r => !campsWaitOf(r)).map(r => campsStateItem(r, act || campsActOf(r)));
-    if (!items.length) return pkMsg('Nothing sent: that change is in the review list already.', true);
-    const R = await pkReviewItems(items);
-    R.added.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
+    const go = items.filter(x => !(staRlTouch(x).set || []).some(k => campsOpenOn(k)));      // (someone may have asked for it a moment ago)
+    if (!go.length) return pkMsg('Nothing sent: that change is in the review list already.', true);
+    const R = await pkReviewItems(go);
+    CAMPS_ED.sent = (CAMPS_ED.sent || 0) + R.added.length;
+    if (untick) R.added.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
     staRlBadge();
-    return pkSaySent({ msg: R.msg, added: R.added, bad: R.bad, view: 'camp' }, () => renderCamps());
+    return pkSaySent({ msg: R.msg, added: R.added, bad: R.bad, view: 'camp' }, () => { renderCamps(); campsPanelDraw(); });
   } catch (e) {
     return pkMsg('Could not send to review: ' + saveErrWhy(e), true);
   } finally {
@@ -96,6 +99,28 @@ async function campsSend(rows, act, btn) {
     renderCamps();
   }
 }
+// Changes straight into a bulk file, each kept in the review list as downloaded.
+async function campsBulkItems(items, btn, untick) {
+  if (CAMPS_ED.busy || !items.length) return '';
+  CAMPS_ED.busy = true;
+  const saved = staSaving(btn);
+  try {
+    await staRlHave();
+    await staPfWait();
+    const msg = await pkBulkItems(items, 'campaigns');
+    CAMPS_ED.sent = (CAMPS_ED.sent || 0) + items.length;
+    if (untick) items.forEach(it => CAMPS_ED.sel.delete(campsKey(it.brand, it.cid)));
+    staRlBadge();
+    return pkMsg(msg, /could not|not downloaded/i.test(msg));
+  } catch (e) {
+    return pkMsg('Not in a bulk file: ' + String((e && e.message) || e), true);
+  } finally {
+    CAMPS_ED.busy = false;
+    saved();
+    renderCamps();
+  }
+}
+const campsSend = (rows, act, btn) => campsSendItems(rows.map(r => campsStateItem(r, act || campsActOf(r))), btn, true);
 // A press on one campaign's switch: the other state, asked for through the review list.
 function campsFlip(key, btn) {
   const r = CAMPS.ix && CAMPS.ix.cp.get(key);
@@ -131,12 +156,20 @@ function campsSelRows() {
   const IX = CAMPS.ix;
   return IX ? [...CAMPS_ED.sel].map(k => IX.cp.get(k)).filter(Boolean) : [];
 }
-// What the bar can ask for: the ticked campaigns that are on (pause) and the ones that are paused (on), and which of the two is picked.
+// What the bar can ask for: the ticked campaigns that are on (pause) and the ones that are paused (on), those whose daily budget is known (budget, by CAMPS_ED.pct), and which of them have no
+// such change open yet (fresh).
+const CAMPS_PCTS = [-30, -20, -10, 10, 20, 30, 50];
+const campsBudTo = r => { const F = campsField('budget', r); return F ? Math.max(CAMPS_BUD.min, Math.min(CAMPS_BUD.max, Math.round(F.now * (1 + CAMPS_ED.pct / 100) * 100) / 100)) : 0; };
 function campsBarPlan() {
-  const sel = campsSelRows(), pause = sel.filter(r => campsStateOf(r) === 'enabled'), on = sel.filter(r => campsStateOf(r) === 'paused');
-  const act = CAMPS_ED.act === 'on' && on.length ? 'on' : CAMPS_ED.act === 'pause' && pause.length ? 'pause' : pause.length ? 'pause' : on.length ? 'on' : '';
-  const rows = act === 'pause' ? pause : act === 'on' ? on : [];
-  return { sel, pause, on, act, rows, fresh: rows.filter(r => !campsWaitOf(r)) };
+  const sel = campsSelRows(), pause = sel.filter(r => campsStateOf(r) === 'enabled'), on = sel.filter(r => campsStateOf(r) === 'paused'), budget = sel.filter(r => campsField('budget', r));
+  const by = { pause, on, budget }, act = by[CAMPS_ED.act] && by[CAMPS_ED.act].length ? CAMPS_ED.act : pause.length ? 'pause' : on.length ? 'on' : '';
+  const rows = by[act] || [], open = r => (act === 'budget' ? campsOpenOn(`b|${r.b}|${r.id}`) : campsWaitOf(r));
+  return { sel, pause, on, budget, act, rows, fresh: rows.filter(r => !open(r)) };
+}
+// The bar's changes as review items.
+function campsBarItems(P, all) {
+  if (P.act === 'budget') return P.fresh.filter(r => Math.abs(campsBudTo(r) - campsField('budget', r).now) >= 0.005).map(r => campsField('budget', r).make(campsBudTo(r)));
+  return (all ? P.rows : P.fresh).map(r => campsStateItem(r, P.act === 'pause' ? 'pause-cp' : 'enable-cp'));
 }
 // Draw the bar (L: the level on screen; null or another level: no bar).
 function campsSelBar(L) {
@@ -145,36 +178,20 @@ function campsSelBar(L) {
   const P = L && L.level === 'cp' ? campsBarPlan() : { sel: [] };
   bar.classList.toggle('hide', !P.sel.length);
   if (!P.sel.length) { bar.innerHTML = ''; return; }
-  const sp = P.sel.reduce((t, r) => t + (r.f.sp || 0), 0), open = P.rows.length - P.fresh.length, n = P.fresh.length;
+  const sp = P.sel.reduce((t, r) => t + (r.f.sp || 0), 0), open = P.rows.length - P.fresh.length, n = campsBarItems(P).length, file = P.act === 'budget' ? n : P.rows.length;
   const pick = (k, t, list) => `<button type="button" class="segbtn${P.act === k ? ' on' : ''}" data-campsbar="${k}" aria-pressed="${P.act === k}"${list.length ? '' : ' disabled'}>${t} <b>${staInt(list.length)}</b></button>`;
   bar.innerHTML = `<span class="camps-seltxt"><b>${staInt(P.sel.length)} selected</b> · ${staMoney0(sp)} spend${open ? ` · ${staInt(open)} already in the review list` : ''}</span>`
-    + `<span class="seg camps-selact" role="group" aria-label="What to do with the ticked campaigns">${pick('pause', 'Pause', P.pause)}${pick('on', 'Turn on', P.on)}</span>`
+    + `<span class="seg camps-selact" role="group" aria-label="What to do with the ticked campaigns">${pick('pause', 'Pause', P.pause)}${pick('on', 'Turn on', P.on)}${pick('budget', 'Budget', P.budget)}</span>`
+    + (P.act === 'budget' ? `<select id="campsBarPct" class="camps-pct" data-campsbarpct="1" aria-label="Change each daily budget by">${CAMPS_PCTS.map(p => `<option value="${p}"${p === CAMPS_ED.pct ? ' selected' : ''}>${p > 0 ? '+' : '−'}${Math.abs(p)}%</option>`).join('')}</select>` : '')
     + (adsKit(() => pkLockSet()) || '')
     + `<button type="button" data-campsbar="review"${n ? '' : ' disabled'}>Send ${staInt(n)} to review</button>`
-    + `<button type="button" class="ghost" data-campsbar="bulk"${P.rows.length ? '' : ' disabled'} title="One file a brand, to upload in Amazon's Campaign Manager. A campaign whose portfolio and end date are not read stays out, and the page says so.">Add to bulk file</button>`
+    + `<button type="button" class="ghost" data-campsbar="bulk"${file ? '' : ' disabled'} title="One file a brand, to upload in Amazon's Campaign Manager. A campaign whose portfolio and end date are not read stays out, and the page says so.">Add to bulk file</button>`
     + '<button type="button" class="ghost" data-campsbar="clear">Clear</button>';
 }
-// A press in the bar. what: 'pause' | 'on' (what to ask for) · 'review' · 'bulk' · 'clear'.
+// A press in the bar. what: 'pause' | 'on' | 'budget' (what to ask for) · 'review' · 'bulk' · 'clear'.
 async function campsBarDo(what, btn) {
   if (what === 'clear') { CAMPS_ED.sel.clear(); CAMPS_ED.act = ''; renderCamps(); return ''; }
-  if (what === 'pause' || what === 'on') { CAMPS_ED.act = what; renderCamps(); return ''; }
-  const P = campsBarPlan(), act = P.act === 'pause' ? 'pause-cp' : 'enable-cp';
-  if (what === 'review') return campsSend(P.fresh, act, btn);
-  if (what !== 'bulk' || CAMPS_ED.busy || !P.rows.length) return '';
-  CAMPS_ED.busy = true;
-  const saved = staSaving(btn);
-  try {
-    await staRlHave();
-    await staPfWait();
-    const msg = await pkBulkItems(P.rows.map(r => campsStateItem(r, act)), 'campaigns');
-    P.rows.forEach(r => CAMPS_ED.sel.delete(r.key));
-    staRlBadge();
-    return pkMsg(msg, /could not|not downloaded/i.test(msg));
-  } catch (e) {
-    return pkMsg('Not in a bulk file: ' + String((e && e.message) || e), true);
-  } finally {
-    CAMPS_ED.busy = false;
-    saved();
-    renderCamps();
-  }
+  if (what === 'pause' || what === 'on' || what === 'budget') { CAMPS_ED.act = what; renderCamps(); return ''; }
+  if (what === 'review') return campsSendItems(campsBarItems(campsBarPlan()), btn, true);
+  return what === 'bulk' ? campsBulkItems(campsBarItems(campsBarPlan(), true), btn, true) : '';
 }
