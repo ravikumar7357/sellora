@@ -21,7 +21,7 @@ const LND = {
   ORDERS: 3,          // orders of the new exact keyword before the old places may be blocked
   LATE: 3,            // days after the download until a campaign that is not there is called late
 };
-const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(staLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
+const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(lnfLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
 
 // A launch Amazon had, and of which nothing is there any more (all archived): its words, pages and product are free again.
 const lndGone = (x, E) => !!x && x.kind === 'launch' && x.status === 'done' && !!E && !((x.launch || {}).camps || []).some((c, i) => E.cp[lndCid(x, i, E)]);

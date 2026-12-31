@@ -1540,6 +1540,8 @@ html.sx-on body.sx-ads .lnd-old span{flex:1 1 auto;min-width:0;overflow-wrap:any
 html.sx-on body.sx-ads .lnd-old small{display:block;color:var(--muted)}
 html.sx-on body.sx-ads .lnd-old em{flex:none;font-style:normal;color:var(--muted)}
 html.sx-on body.sx-ads .lnd-neg>button{margin:8px var(--cb-p) 0}
+html.sx-on body.sx-ads .lnd-tb{display:flex;flex-wrap:wrap;gap:10px;padding:10px var(--cb-p) 0}
+html.sx-on body.sx-ads .lnd-tb button{margin:0}
 html.sx-on body.sx-ads #paneCbuild table.lnd-t :is(td,th):first-child{padding-left:var(--cb-p)}
 html.sx-on body.sx-ads #paneCbuild table.lnd-t td.cb-w{width:34%}
 html.sx-on body.sx-ads #paneCbuild table.lnd-t td:is(.lnd-st,.lnd-next){white-space:normal}
@@ -1614,6 +1616,7 @@ html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
   html.sx-on body.sx-ads .lnd-st .bud-bar+small{display:block;margin:4px 0 0}
   html.sx-on body.sx-ads :is(.lnd-db>button,.lnd-w>button,.lnd-next>button){min-height:44px;padding-left:14px;padding-right:14px}
   html.sx-on body.sx-ads .lnd-neg>button{width:calc(100% - 2*var(--cb-p));min-height:48px}
+  html.sx-on body.sx-ads .lnd-tb button{flex:1 1 140px;min-height:48px}
   html.sx-on body.sx-ads .cb-left{padding:14px 12px}
   html.sx-on body.sx-ads .cb-right{padding:14px 0}
   html.sx-on body.sx-ads .cb-in input,html.sx-on body.sx-ads .cb-left .cb-inb input,html.sx-on body.sx-ads .cb-camps .cb-inb input,html.sx-on body.sx-ads .cb-wl .cb-inb input{height:44px;min-height:44px}
