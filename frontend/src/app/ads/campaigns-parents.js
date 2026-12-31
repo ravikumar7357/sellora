@@ -12,7 +12,7 @@
 
 const CPAR = { open: new Set(), kid: new Set(), more: new Map(), show: 'all', ix: null, key: '', load: null, read: false, win: '30', w: {}, p: {} };
 const CPAR_KIDS = 10;
-const CPAR_SHOWS = [['all', 'All', ''], ['above', 'Above target ACoS', 'reduce'], ['none', 'Children with no ad shown', 'pthin'], ['waiting', 'Changes waiting', 'review']];
+const CPAR_SHOWS = [['all', 'All', ''], ['above', 'Above target ACoS', 'reduce'], ['none', 'With children not shown', 'pthin'], ['waiting', 'Changes waiting', 'review']];
 const cparOn = () => CAMPS.tab === 'par';
 
 /* ---------- the days ---------- */
@@ -196,7 +196,7 @@ function cparRunHtml(r) {
   const bud = campsValueHtml('budget', C), bid = campsValueHtml('agbid', G);
   return `<tr class="camps-row cpar-run" data-k="${campsEsc(r.key)}"><td class="sta-stick camps-name"><div class="camps-nm"><a class="camps-down" href="${campsEsc(href)}" title="Open this ad group on the Campaigns tab: its keywords and targets">${campsEsc(C.name)}</a>`
     + `<small class="camps-sub">${campsEsc(G.name)}${known ? ` · <button type="button" class="sta-linkbtn camps-edit" data-campsedit="${campsEsc(C.key)}" aria-label="Edit ${campsEsc(C.name)}">Edit</button>` : ''}</small>`
-    + `<small class="cpar-sh${r.n > 1 ? '' : ' is-own'}" title="${r.n > 1 ? `The ad group advertises ${r.n} products: its bid, and the campaign's budget, are for all of them` : 'The ad group advertises this product alone'}">${r.n > 1 ? `Shared by ${staInt(r.n)} products` : 'Only this product'}</small>${cw ? campsOpenHtml(cw) : ''}</div></td>`
+    + `<small class="cpar-sh${r.n > 1 ? '' : ' is-own'}" title="${r.n > 1 ? `The ad group showed ads for ${r.n} products in these days: its bid, and the campaign's budget, are for all of them` : 'In these days the ad group showed ads for this product alone'}">${r.n > 1 ? `Shared by ${staInt(r.n)} products` : 'Only this product shown'}</small>${cw ? campsOpenHtml(cw) : ''}</div></td>`
     + cparFigs(r) + `<td data-l="Product ad">${cparAdHtml(r)}</td><td data-l="Budget and bid"><span class="cpar-v"><small>Budget</small>${bud || '<span class="sta-dash">—</span>'}</span><span class="cpar-v"><small>Bid</small>${bid || '<span class="sta-dash">—</span>'}</span></td></tr>`;
 }
 function cparTableHtml(X) {

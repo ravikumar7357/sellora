@@ -14,7 +14,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), 'got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
 const settle = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const cents = v => Math.round(v * 100) / 100, btn = () => ({ dataset: {}, style: {}, innerHTML: 'x', textContent: 'x', disabled: false });
-const NAMES = ['CPAR', 'cparWin', 'cparPick', 'cparIndex', 'cparRows', 'cparHit', 'cparShows', 'cparName', 'cparRunHtml', 'cparAdHtml', 'cparAdFlip', 'cparAdItem', 'cparRun', 'cparClick', 'cparXlSpec', 'campsField', 'campsSendItems', 'campsValueHtml', 'campsGet', 'campsPanelNow',
+const NAMES = ['CPAR', 'cparDays', 'campsPanelOpen', 'campsEv', 'staRange', 'setDrawer: f => { pkDrawerOpen = f; }', 'cparWin', 'cparPick', 'cparIndex', 'cparRows', 'cparHit', 'cparShows', 'cparName', 'cparRunHtml', 'cparAdHtml', 'cparAdFlip', 'cparAdItem', 'cparRun', 'cparClick', 'cparXlSpec', 'campsField', 'campsSendItems', 'campsValueHtml', 'campsGet', 'campsPanelNow',
   'staBulkRow', 'staRlPage'];
 // Two parents of Ridhi and one of Cotton Print Club. B0RUNNER02 and B0NAPKIN01 are advertised together in ad group a2; B0RUNNER03 has no ad in the report.
 const R = (ag, cid, a, sku, sp, s, o, c, i, st) => ({ ag, cid, a, sku, sp, s, o, c, i, st });
@@ -79,12 +79,27 @@ const live = S => S.C.ST_RL.items.filter(x => ['review', 'approved', 'exported']
     C.CPAR.show = 'waiting'; C.renderCamps();
     eq('the chip Changes waiting: the parent and the child it is in, and the other parent that the changed campaign is for too', names(S), ['par Hand block table runner', 'kid Runner, 14 x 108 in', 'run SP - Napkins - Auto', 'par B0NAPKNPAR']);
     C.CPAR.show = 'none'; C.renderCamps();
-    eq('the chip Children with no ad shown', names(S), ['par Hand block table runner', 'kid Runner, 14 x 90 in']);
+    eq('the chip With children not shown', names(S), ['par Hand block table runner', 'kid Runner, 14 x 90 in']);
   }
   {
     const S = await open(), C = S.C;
     const x = C.cparAdItem(C.cparRun('SP:B0NAPKIN01|a2|NAP-01') || (C.cparIndex(), C.cparRun('SP:B0NAPKIN01|a2|NAP-01')));
     ok('a pause of one product\'s ad made here has no Ad ID, and says why', x.stock.act === 'pause-ad' && !x.stock.adId && /know its stock/.test(x.stock.noId), x.stock);
+  }
+
+  console.log('== the edit panel opened from a parent: the days on screen, not the other tab\'s ==');
+  {
+    const S = await open({}), C = S.C, shown = [];
+    C.setDrawer(o => { shown.push(o); return true; });
+    C.campsPanelOpen('SP:c1');
+    const D = C.cparDays(), own = C.CAMPS.ix.cp.get('SP:c1'), row = C.CPAR.ix.cp.get('SP:c1');
+    ok('the two tabs have two reports of this campaign (another 30 days, sales counted another way)', own && row && own !== row && C.CAMPS.ix.win.from !== D.from, [C.CAMPS.ix.win, D]);
+    ok('its header is the whole campaign in the days of this tab', shown.length === 1 && shown[0].sub.includes('whole campaign: $127 spend · $500 sales') && !shown[0].sub.includes(C.staRange(C.CAMPS.ix.win.from, C.CAMPS.ix.win.to)), shown.map(x => x.sub));
+    eq('…a change made from here says those days', [C.campsEv(row).win, C.campsEv(own).win], ['30d', 'settled']);
+    ok('…it says when Amazon was asked for the budget, and the ad groups keep their number of targets', /Budget, bidding and on or paused as Amazon had them \d+ Dec, \d\d:\d\d/.test(shown[0].act) && /1 target</.test(shown[0].where), shown[0].where);
+    C.CAMPS.tab = '';
+    C.campsPanelOpen('SP:c1');
+    ok('opened from the Campaigns tab: that tab\'s days, as before', shown[1].sub.includes(C.staRange(C.CAMPS.ix.win.from, C.CAMPS.ix.win.to)), shown[1].sub);
   }
 
   console.log('== 7, 14 and 60 days ==');
