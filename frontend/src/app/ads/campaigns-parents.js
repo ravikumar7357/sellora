@@ -1,17 +1,16 @@
 /* ================= ADS · CAMPAIGNS, THE PARENTS TAB: Parent → child → the campaigns that child runs in (30 Dec 2026; vishesh: "can we add another tab for parents, and inside a parent all its childs,
  * and inside those childs all the campaigns they are running, and make changes in those campaigns same as people do in Amazon") =================
- * Screen: Advertising › Optimise › Campaigns, the second of its two tabs (#camp?tab=par). One table that opens in place: a parent, its children (10 at a time), and under a child one row for each
- * campaign and ad group its ad is in.
+ * Screen: Advertising › Optimise › Campaigns, the second of its two tabs (#camp?tab=par). This file: the days, the index of parents, children and the campaigns each child's ad is in, the chips, the search, the switch
+ * of a product's own ad, and the Excel file. What is on screen (a shelf of parents, a map of every colour and size, one child's campaigns beside it): ads/campaigns-parents-map.js.
  * READS: the advertised-products report Search Term Analysis has loaded (the adGroup cache, ST.ag: one row per product ad, 30 days to yesterday, 30-day sales): the only one that says which product a
  * spend belongs to. The last 7, 14 and 60 days are the caches agD7, agD14 and agD60 (7-day sales), of the backend's job adproducts (backend/src/modules/ads/timers/ad-products.ts): WHILE THAT IS OFF
  * their buttons are shut, "not read yet", and the tab has its 30 days. In those windows a product ad of the 30 days that was not shown stays listed, with zeros: it can still be changed. The parent of a child: Amazon's answer kept by Product Performance, else Listing Health's, else the
  * report's own (ads/ppc-new.js pxParentOf). A child that Listing Health has and the report does not is listed too, as "No ad shown": its ads had no impression in those days, or it has none.
  * WHAT CAN BE CHANGED: this product's own ad (a switch), and the campaign's daily budget and the ad group's default bid, which are for every product in them: the row says how many. Edit opens the campaign's
  * panel (ads/campaigns-panel.js). Every change is a review item (campsSendItems); NOTHING HERE REACHES AMAZON, and Apply to Amazon stands locked in the box and in the panel.
- * Main functions: cparWinLoad, cparPack, cparIndex, cparRows, cparTableHtml, renderParents, cparAdFlip, cparXlSpec. Test: tests/sellora-campaigns-parents-test.js. */
+ * Main functions: cparWinLoad, cparPack, cparIndex, cparRows, renderParents, cparAdFlip, cparXlSpec. Test: tests/sellora-campaigns-parents-test.js. */
 
-const CPAR = { open: new Set(), kid: new Set(), more: new Map(), show: 'all', ix: null, key: '', load: null, read: false, win: '30', w: {}, p: {} };
-const CPAR_KIDS = 10;
+const CPAR = { show: 'all', ix: null, key: '', load: null, read: false, win: '30', w: {}, p: {} };
 const CPAR_SHOWS = [['all', 'All', ''], ['above', 'Above target ACoS', 'reduce'], ['none', 'With children not shown', 'pthin'], ['waiting', 'Changes waiting', 'review']];
 const cparOn = () => CAMPS.tab === 'par';
 
@@ -123,9 +122,8 @@ function cparName(P) {
   return n || staTitle(P.asin) || (best && staTitle(best.asin)) || P.asin;
 }
 function cparKidName(K) {
-  let s = '';
-  try { s = pxSize(K.asin); } catch (e) { s = ''; }
-  return s || staTitle(K.asin) || [...K.skus][0] || K.asin;
+  const v = cparOf(K), s = [v.c && v.c.t, v.z && v.z.t].filter(Boolean).join(', ');
+  return (v.c && v.z ? s : '') || staTitle(K.asin) || s || [...K.skus][0] || K.asin;
 }
 // Every key a run's changes stand under in the review list (campsOpenOn).
 const cparKeys = r => [`a|${r.b}|${r.ag}|${staLow(r.sku)}`, `b|${r.b}|${r.cid}`, `c|${r.b}|${r.cid}`, `s|${r.b}|${r.cid}`, `d|${r.b}|${r.ag}`, `g|${r.b}|${r.ag}`];
@@ -161,27 +159,8 @@ function cparRows(X) {
 
 /* ---------- drawing ---------- */
 const CPAR_FIGS = [['sp', 'Spend'], ['s', 'Sales'], ['acos', 'ACoS'], ['o', 'Orders'], ['cpc', 'CPC'], ['cvr', 'CVR'], ['i', 'Impressions'], ['c', 'Clicks']];
-const CPAR_HIDE = ['CPC', 'CVR', 'Impressions', 'Clicks'];
-const cparFigs = x => CPAR_FIGS.map(([k, l]) => {
-  const bar = k === 'acos' && x.f.sp > 0 ? campsRange(campsRates(x.f).acos, atgOf(x.b)) : '', tone = k === 'acos' ? campsAcosTone(x.b, x.f) : '';
-  return `<td data-l="${l}" class="num${tone ? ' camps-' + tone : ''}${bar ? ' camps-acosc' : ''}">${bar || campsFigTxt(k, x.f)}</td>`;
-}).join('');
 const cparPic = (asins, name) => { const u = asins.map(a => pkImg(a)).find(Boolean); return u ? `<span class="pk-pic"><img src="${campsEsc(u)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="pk-pic pk-nopic" aria-hidden="true">${campsEsc(String(name).charAt(0).toUpperCase())}</span>`; };
-const cparToggle = (what, key, on, name) => `<button type="button" class="cpar-x" data-cparx="${what}" data-k="${campsEsc(key)}" aria-expanded="${on}" aria-label="${on ? 'Close' : 'Open'} ${campsEsc(name)}"><i aria-hidden="true">${on ? '▾' : '▸'}</i></button>`;
 const cparPlural = (n, w, many) => `${staInt(n)} ${n === 1 ? w : many || w + 's'}`;
-function cparParHtml(P, on) {
-  const kids = [...P.kids.values()], ads = kids.filter(K => K.runs.length).length, name = cparName(P);
-  return `<tr class="camps-row cpar-par${on ? ' is-open' : ''}" data-cparrow="par" data-k="${campsEsc(P.key)}"><td class="sta-stick camps-name"><div class="cpar-n">${cparToggle('par', P.key, on, name)}${cparPic([P.asin, ...kids.map(K => K.asin)], name)}`
-    + `<div class="camps-nm"><b class="cpar-t">${campsEsc(name)}</b><small class="camps-sub">${campsEsc(staBrandName(P.b))} · ${campsEsc(P.asin)}</small><small class="camps-sub">${ads === kids.length ? cparPlural(ads, 'child', 'children') : `${staInt(ads)} of ${cparPlural(kids.length, 'child', 'children')} with an ad shown`} · ${cparPlural(P.cids.size, 'campaign')}</small></div></div></td>`
-    + cparFigs(P) + '<td data-l="Product ad"></td><td data-l="Budget and bid"></td></tr>';
-}
-function cparKidHtml(K, on) {
-  const name = cparKidName(K), run = K.runs.filter(r => r.st === 'E').length, cids = new Set(K.runs.map(r => r.cid)).size;
-  return `<tr class="camps-row cpar-kid${on ? ' is-open' : ''}" data-cparrow="kid" data-k="${campsEsc(K.key)}"><td class="sta-stick camps-name"><div class="cpar-n">${K.runs.length ? cparToggle('kid', K.key, on, name) : '<span class="cpar-x" aria-hidden="true"></span>'}${cparPic([K.asin], name)}`
-    + `<div class="camps-nm"><span class="cpar-t">${campsEsc(name)}</span><small class="camps-sub">${pkAsinLink(K.asin)}${K.skus.size ? ' · ' + campsEsc([...K.skus][0]) + (K.skus.size > 1 ? ` +${K.skus.size - 1}` : '') : ''}</small></div></div></td>`
-    + (K.runs.length ? cparFigs(K) : CPAR_FIGS.map(([, l]) => `<td data-l="${l}" class="num"><span class="sta-dash">—</span></td>`).join(''))
-    + `<td data-l="Product ad">${K.runs.length ? `<span class="cpar-c">${run} of ${K.runs.length} on</span>` : '<span class="sta-dash" title="No impression in the 30 days to yesterday, or it is in no campaign">No ad shown</span>'}</td><td data-l="Budget and bid">${K.runs.length ? `<span class="cpar-c">${cparPlural(cids, 'campaign')}</span>` : ''}</td></tr>`;
-}
 // This product's own ad in one ad group: its switch, or what stands in its way.
 const cparAdKey = r => `a|${r.b}|${r.ag}|${staLow(r.sku)}`;
 function cparAdHtml(r) {
@@ -191,46 +170,11 @@ function cparAdHtml(r) {
   return `<span class="camps-swbox"><button type="button" class="camps-sw${on ? ' is-on' : ''}" role="switch" aria-checked="${on}" data-cparad="${campsEsc(r.key)}"${w ? ' disabled' : ''} aria-label="The ad of ${campsEsc(r.sku)}: ${on ? 'on' : 'paused'}. ${campsEsc(why)}" title="${campsEsc(why)}"><i aria-hidden="true"></i></button>`
     + `<span class="camps-swl${on ? ' is-on' : ''}">${on ? 'On' : 'Paused'}</span></span>${campsOpenHtml(w)}`;
 }
-function cparRunHtml(r) {
-  const C = cparCp(r), G = cparAg(r), cw = campsWaitOf(C), href = '#camp?' + new URLSearchParams({ cp: C.key, ag: G.key }).toString(), known = !!campsPanelNow(C);
-  const bud = campsValueHtml('budget', C), bid = campsValueHtml('agbid', G);
-  return `<tr class="camps-row cpar-run" data-k="${campsEsc(r.key)}"><td class="sta-stick camps-name"><div class="camps-nm"><a class="camps-down" href="${campsEsc(href)}" title="Open this ad group on the Campaigns tab: its keywords and targets">${campsEsc(C.name)}</a>`
-    + `<small class="camps-sub">${campsEsc(G.name)}${known ? ` · <button type="button" class="sta-linkbtn camps-edit" data-campsedit="${campsEsc(C.key)}" aria-label="Edit ${campsEsc(C.name)}">Edit</button>` : ''}</small>`
-    + `<small class="cpar-sh${r.n > 1 ? '' : ' is-own'}" title="${r.n > 1 ? `The ad group showed ads for ${r.n} products in these days: its bid, and the campaign's budget, are for all of them` : 'In these days the ad group showed ads for this product alone'}">${r.n > 1 ? `Shared by ${staInt(r.n)} products` : 'Only this product shown'}</small>${cw ? campsOpenHtml(cw) : ''}</div></td>`
-    + cparFigs(r) + `<td data-l="Product ad">${cparAdHtml(r)}</td><td data-l="Budget and bid"><span class="cpar-v"><small>Budget</small>${bud || '<span class="sta-dash">—</span>'}</span><span class="cpar-v"><small>Bid</small>${bid || '<span class="sta-dash">—</span>'}</span></td></tr>`;
-}
-function cparTableHtml(X) {
-  const rows = cparRows(X), pg = pkPage(rows.length, CAMPS.pg, ADS_ROWS), q = staLow(CAMPS.q), out = [], n = 2 + CPAR_FIGS.length + 1;
-  CAMPS.pg = pg.page;
-  const th = (k, l, cls, extra) => { const on = CAMPS.sort.k === k; return `<th class="${cls} camps-sort${on ? ' on' : ''}" data-pkcol="${l}" aria-sort="${on ? (CAMPS.sort.d > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="camps-sortbtn" data-campssort="${k}">${l}${on ? (CAMPS.sort.d > 0 ? ' ▲' : ' ▼') : ''}</button>${extra || ''}</th>`; };
-  const W = atgWords(campsBrands()), head = '<thead><tr>' + th('name', 'Parent, child, campaign', 'sta-stick camps-name') + CPAR_FIGS.map(([k, l]) => th(k, l, 'num', k === 'acos' ? `<br><small class="camps-rng">good: ${W.one ? W.range : 'up to its target'}</small>` : '')).join('')
-    + '<th data-pkcol="Product ad" title="This product\'s own ad in the ad group">Product ad</th><th data-pkcol="Budget and bid" title="The campaign\'s daily budget and the ad group\'s default bid: for every product in them">Budget and bid</th></tr></thead>';
-  rows.slice(pg.from, pg.to).forEach(P => {
-    const inside = !!q && cparHit(P, q) === 'kid', on = CPAR.open.has(P.key) !== inside;      // (found by something in it: open, until it is closed)
-    out.push(cparParHtml(P, on));
-    if (!on) return;
-    let kids = [...P.kids.values()];
-    if (inside) kids = kids.filter(K => cparKidHit(K, q));
-    if (CPAR.show === 'none') kids = kids.filter(K => !K.runs.length); else if (CPAR.show === 'waiting') kids = kids.filter(K => K.runs.some(cparWaits));
-    const ads = cparSort(kids.filter(K => K.runs.length), cparKidName).concat(kids.filter(K => !K.runs.length)), show = CPAR.more.get(P.key) || CPAR_KIDS;
-    ads.slice(0, show).forEach(K => {
-      const kon = CPAR.kid.has(K.key);
-      out.push(cparKidHtml(K, kon));
-      if (kon) K.runs.forEach(r => out.push(cparRunHtml(r)));
-    });
-    if (ads.length > show) out.push(`<tr class="cpar-more"><td colspan="${n}"><button type="button" class="ghost sm" data-cparmore="${campsEsc(P.key)}">Show ${staInt(Math.min(CPAR_KIDS, ads.length - show))} more of ${staInt(ads.length)} children</button></td></tr>`);
-  });
-  const f = rows.reduce((t, P) => campsAdd(t, P.f), campsZero()), some = !!CAMPS.q || CPAR.show !== 'all';
-  const empty = `<tr><td colspan="${n}">${pkEmpty(CAMPS.q ? `Nothing here matches "${CAMPS.q}".` : CPAR.show !== 'all' ? `No parent here is under "${(CPAR_SHOWS.find(x => x[0] === CPAR.show) || [])[1]}".` : 'No advertised product in these days.',
-    CAMPS.q ? '<button type="button" class="sta-btn sm" data-campsclear="1">Clear the search</button>' : CPAR.show !== 'all' ? '<button type="button" class="sta-btn sm" data-cparshow="all">Show all parents</button>' : '')}</td></tr>`;
-  const foot = `<tfoot><tr class="camps-total"><td class="sta-stick camps-name"><b>${some ? 'Total of the parents found' : 'Total'}</b> <small class="camps-sub">${some ? staInt(rows.length) + ' of ' + staInt(X.par.size) : cparPlural(rows.length, 'parent')}</small></td>${CPAR_FIGS.map(([k, l]) => `<td data-l="${l}" class="num">${campsFigTxt(k, f)}</td>`).join('')}<td></td><td></td></tr></tfoot>`;
-  return { html: head + '<tbody>' + (out.join('') || empty) + '</tbody>' + foot, n: Math.min(pg.to, rows.length) - pg.from, all: rows.length };
-}
 function cparChipsHtml(X) {
   const q = staLow(CAMPS.q), rows = [...X.par.values()].filter(P => cparHit(P, q));
   return `<span class="camps-chips" role="group" aria-label="Which parents show">${CPAR_SHOWS.map(([k, t, dot]) => `<button type="button" class="sta-chip camps-chip${CPAR.show === k ? ' on' : ''}${dot ? ' a-' + dot : ''}" data-a="${dot}" data-cparshow="${k}" aria-pressed="${CPAR.show === k}">${t}<span>${staInt(k === 'all' ? rows.length : rows.filter(P => cparShows(P, k)).length)}</span></button>`).join('')}</span>`;
 }
-// What this tab reads besides the reports: names, titles and pictures. Read once, not waited for: the table is drawn with ASINs and SKUs first.
+// What this tab reads besides the reports: names, titles and pictures. Read once, not waited for: the page is drawn with ASINs and SKUs first.
 function cparLoad() {
   if (CPAR.load) return;
   const draw = () => { CPAR.read = true; if (cparOn() && !$('paneCamp').classList.contains('hide')) renderCamps(); };
@@ -239,25 +183,15 @@ function cparLoad() {
 function renderParents() {
   const X = cparIndex();
   cparLoad();
-  ['campsCrumbs', 'campsSets'].forEach(id => { $(id).innerHTML = ''; });
+  ['campsCrumbs', 'campsSets', 'campsSum', 'campsChips', 'campsCols', 'campsTable', 'campsFoot'].forEach(id => { if ($(id)) $(id).innerHTML = ''; });
   campsSelBar(null);
   const miss = cparWin() === '30' ? [] : campsBrands().filter(b => !((CPAR.w[cparWin()].d || {})[b] || {}).rows);
   $('campsMsg').innerHTML = (miss.length ? `<span class="sta-dash">${campsEsc(miss.map(staBrandName).join(' and '))}: these days are not read yet, so the figures are zero</span>` : '')
     + `<span>${cparWin() === '30' ? '30 days to yesterday, with the sales of 30 days after each click' : `The last ${cparWin()} days, with the sales of 7 days after each click`}: each product's own spend and sales</span>`
     + (staTitlesIn() ? '' : `<span class="sta-dash">${CPAR.read ? 'Listing Health could not be read: titles, and children with no ad, are missing' : 'Names and children are being read…'}</span>`);
   $('campsTitle').textContent = 'Parents';
-  $('campsSub').textContent = 'Open a parent for its children, and a child for the campaigns it runs in';
-  $('campsSum').innerHTML = campsSumHtml({ parent: { kind: 'all', f: X.all }, rows: [...X.par.values()] });
-  $('campsChips').innerHTML = cparChipsHtml(X);
-  const T = cparTableHtml(X);
-  $('campsTable').innerHTML = T.html;
-  $('campsFoot').innerHTML = `<span>${pkShowing(T.n, T.all, T.all === 1 ? 'parent' : 'parents')}</span>` + pkPager(T.all, CAMPS.pg, 'parents', ADS_ROWS);
-  adsKit(() => {
-    let had = null;
-    try { had = localStorage.getItem('sellora.cols.camp-par'); } catch (e) { had = null; }
-    if (campsNewLook() && had == null && !pkColsOf('camp-par').length) pkColsSet('camp-par', CPAR_HIDE.slice());
-    pkTableKit('campsTable', { page: 'camp-par', picker: 'campsCols' });
-  });
+  $('campsSub').textContent = '';
+  cparStageDraw(X);
   adsKit(() => pkHashSet('camp', campsQuery()));
 }
 
@@ -276,20 +210,13 @@ function cparAdFlip(key, btn) {
   const r = cparRun(key);
   return r && (r.st === 'E' || r.st === 'a') && r.sku ? campsSendItems([cparAdItem(r)], btn) : Promise.resolve('');
 }
-// A press inside the table or on a chip. → was it this tab's?
+// A press on this tab's own things. → was it one of them?
 function cparClick(t) {
-  const x = t.closest('[data-cparx]'), more = t.closest('[data-cparmore]'), show = t.closest('[data-cparshow]'), ad = t.closest('[data-cparad]'), win = t.closest('[data-cparwin]');
+  const show = t.closest('[data-cparshow]'), ad = t.closest('[data-cparad]'), win = t.closest('[data-cparwin]');
   if (win) { if (!win.disabled && win.dataset.cparwin !== CPAR.win) cparPick(win.dataset.cparwin); return true; }
-  if (show) { CPAR.show = show.dataset.cparshow; CAMPS.pg = 0; renderCamps(); campsFocus(`#campsChips [data-cparshow="${CPAR.show}"]`); return true; }
-  if (more) { const k = more.dataset.cparmore; CPAR.more.set(k, (CPAR.more.get(k) || CPAR_KIDS) + CPAR_KIDS); renderCamps(); return true; }
+  if (show) { CPAR.show = show.dataset.cparshow; CAMPS.pg = 0; renderCamps(); campsFocus(`#cparStage [data-cparshow="${CPAR.show}"]`); return true; }
   if (ad) { if (!ad.disabled) cparAdFlip(ad.dataset.cparad, ad); return true; }
-  const row = x || (t.closest('a, button, input, select, label, .camps-swbox, .camps-wait') ? null : t.closest('tr[data-cparrow]'));
-  if (!row) return false;
-  const what = x ? x.dataset.cparx : row.dataset.cparrow, k = row.dataset.k, S = what === 'par' ? CPAR.open : CPAR.kid;
-  if (S.has(k)) S.delete(k); else S.add(k);
-  renderCamps();
-  campsFocus(`[data-cparx="${what}"][data-k="${k}"]`);
-  return true;
+  return cparStageClick(t);
 }
 
 /* ---------- the Excel file: every parent, child and campaign that the search and the chip leave ---------- */
@@ -302,7 +229,7 @@ function cparXlSpec() {
     sources: [['ad reports', ST.at || ''], ['Amazon\'s record (adEntities)', (ST.ent || {}).at || '']], filters: [['Search', CAMPS.q], ['Shown', (CPAR_SHOWS.find(x => x[0] === CPAR.show) || [])[1]]],
     totals: [['Spend', X.all.sp, 'money'], ['Sales', X.all.s, 'money'], ['Orders', X.all.o, 'int']], note: 'Figures are each product\'s own, from the advertised-products report. A budget is its whole campaign\'s and a bid its whole ad group\'s.',
     sheets: [pkSheet('Parents', [['Brand', 'text', P => staBrandName(P.b)], ['Parent', 'text', cparName], ['Parent ASIN', 'text', P => P.asin], ['Children', 'int', P => P.kids.size], ['Children with an ad shown', 'int', P => [...P.kids.values()].filter(K => K.runs.length).length], ['Campaigns', 'int', P => P.cids.size]].concat(figs), pars),
-      pkSheet('Children and campaigns', [['Brand', 'text', x => staBrandName(x.P.b)], ['Parent', 'text', x => cparName(x.P)], ['Parent ASIN', 'text', x => x.P.asin], ['Child', 'text', x => cparKidName(x.K)], ['Child ASIN', 'text', x => x.K.asin], ['SKU', 'text', x => (x.r ? x.r.sku : [...x.K.skus][0]) || null],
+      pkSheet('Children and campaigns', [['Brand', 'text', x => staBrandName(x.P.b)], ['Parent', 'text', x => cparName(x.P)], ['Parent ASIN', 'text', x => x.P.asin], ['Child', 'text', x => cparKidName(x.K)], ['Colour', 'text', x => (cparOf(x.K).c || {}).t || null], ['Size', 'text', x => (cparOf(x.K).z || {}).t || null], ['Child ASIN', 'text', x => x.K.asin], ['SKU', 'text', x => (x.r ? x.r.sku : [...x.K.skus][0]) || null],
         ['Campaign', 'text', x => (x.r ? cparCp(x.r).name : 'No ad shown')], ['Ad group', 'text', x => (x.r ? cparAg(x.r).name : null)], ['This product\'s ad', 'text', x => (x.r ? ad[x.r.st] || null : null)], ['Products in the ad group', 'int', x => (x.r ? x.r.n : null)],
         ['Daily budget', 'money', x => (x.r ? now('budget', cparCp(x.r)) : null)], ['Default bid', 'money', x => (x.r ? now('agbid', cparAg(x.r)) : null)]].concat(figs), runs)] };
 }

@@ -155,6 +155,7 @@ function campsModel() {
 // The page's state as the address holds it (only what is not the default).
 function campsQuery(path) {
   if (cparOn()) return Object.fromEntries(Object.entries({ tab: 'par', brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CPAR.win !== '30' ? CPAR.win : '', q: CAMPS.q || '', show: CPAR.show !== 'all' ? CPAR.show : '',
+    p: CPAR.par, k: CPAR.par ? CPAR.kid : '', view: CPAR.view,
     sort: CAMPS.sort.k !== 'sp' || CAMPS.sort.d !== -1 ? CAMPS.sort.k + (CAMPS.sort.d > 0 ? '.up' : '') : '' }).filter(([, v]) => v));
   const P = path || CAMPS.path;
   const o = { brand: CAMPS.brand !== 'ALL' ? CAMPS.brand : '', win: CAMPS.win !== '30' ? CAMPS.win : '', pf: P.pf || '', cp: P.cp || '', ag: P.ag || '', tg: P.tg || '',
@@ -167,7 +168,7 @@ function campsFromHash(reset) {
   const h = adsKit(() => pkHashGet('camp')) || {};
   if (!reset && !Object.keys(h).length) return;
   CAMPS.tab = h.tab === 'par' ? 'par' : '';
-  if (cparOn()) Object.assign(CPAR, { show: CPAR_SHOWS.some(x => x[0] === h.show) ? h.show : 'all', win: CPAR_WINS.some(x => x[0] === h.win) ? h.win : '30' });
+  if (cparOn()) Object.assign(CPAR, { show: CPAR_SHOWS.some(x => x[0] === h.show) ? h.show : 'all', win: CPAR_WINS.some(x => x[0] === h.win) ? h.win : '30', par: h.p || '', kid: h.k || '', view: h.view === 'list' || h.view === 'map' ? h.view : '', all: false, up: false });
   CAMPS.brand = ['SP', 'CPC'].includes(h.brand) ? h.brand : 'ALL';
   if (!cparOn()) CAMPS.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
   CAMPS.q = h.q || '';
@@ -454,8 +455,8 @@ function campsTableHtml(L) {
 
 // The two tabs of the page, and what the search looks through.
 function campsTabsDraw() {
-  const el = $('campsTabs'), q = $('campsFilter'), say = cparOn() ? 'Search a product, ASIN, SKU or campaign' : 'Search this level by name';
-  if (el) el.innerHTML = [['', 'Campaigns', 'Portfolio, campaign, ad group, target'], ['par', 'Parents', 'Parent, child, the campaigns it runs in']].map(([k, t, s]) => `<button type="button" class="camps-tab${CAMPS.tab === k ? ' on' : ''}" role="tab" aria-selected="${CAMPS.tab === k}" data-campstab="${k}"><b>${t}</b><small>${s}</small></button>`).join('');
+  const el = $('campsTabs'), q = $('campsFilter'), say = cparOn() ? 'Parent, colour, size, ASIN, SKU or campaign' : 'Search this level by name';
+  if (el) el.innerHTML = [['', 'Campaigns', 'Portfolio, campaign, ad group, target'], ['par', 'Parents', 'Every colour and size, and its campaigns']].map(([k, t, s]) => `<button type="button" class="camps-tab${CAMPS.tab === k ? ' on' : ''}" role="tab" aria-selected="${CAMPS.tab === k}" data-campstab="${k}"><b>${t}</b><small>${s}</small></button>`).join('');
   if (q) { q.placeholder = say; if (q.setAttribute) q.setAttribute('aria-label', say); }
 }
 // Draw the page: loading, an error, empty, or the level.
@@ -464,6 +465,8 @@ function renderCamps() {
   campsWinDraw();
   campsTabsDraw();
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
+  $('paneCamp').classList.toggle('is-par', cparOn() && staHave());      // (the parents have a stage of their own in the table's place)
+  if (!cparOn() && $('cparStage')) $('cparStage').innerHTML = '';
   adsKit(() => adsAsOfPaint('campsAsOf', campsBrands(), CAMPS.brand));
   if (staHave()) atgPaint('campsTgt', campsBrands());
   const body = $('campsTable'), clear = () => { ['campsSum', 'campsCrumbs', 'campsFoot', 'campsSets', 'campsCols', 'campsChips'].forEach(id => { if ($(id)) $(id).innerHTML = ''; }); campsSelBar(null); };
@@ -574,6 +577,7 @@ adsKit(() => pkExportReg('camp', campsXlSpec));
     if (tab) {
       if (CAMPS.tab === tab.dataset.campstab) return;
       Object.assign(CAMPS, { tab: tab.dataset.campstab, q: '', pg: 0 });
+      Object.assign(CPAR, { all: false, up: false });
       $('campsFilter').value = '';
       campsPopClose();
       const h = new URLSearchParams(campsQuery()).toString();
