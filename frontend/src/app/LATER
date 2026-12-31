@@ -44,6 +44,8 @@ ads/campaigns-panel.js
 ads/campaigns-parents.js
 ads/campaigns-parents-map.js
 ads/campaigns.js
+ads/full-calc.js
+ads/full.js
 ads/budgets-calc.js
 ads/budgets.js
 ads/ads-charts.js

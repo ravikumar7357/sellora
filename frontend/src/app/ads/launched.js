@@ -67,8 +67,8 @@ function lndBlocksHtml(M, L) {
 function lndDraftsHtml(M, L) {
   if (!L.length) return '';
   return `<section class="lnd-sec"><h3 class="cb-h">Drafts <small>Everyone sees these</small></h3><div class="cb-ps lnd-ds">${L.map(x => {
-    const l = x.launch, s = lnfSum(l), name = cbName(M, x.brand, l.pk), del = LNDS.del === x.id;
-    return `<div class="cb-p lnd-d">${cbPic(M, x.brand, l.pk)}<span><b>${cbEsc(name)}</b><small>${LNF_GOALS[l.goal] || LNF_GOALS.best} · ${staBrandName(x.brand)}</small><small>${cbS(s.camps, 'campaign')}, ${lnfHolds(s)} · ${staMoney0(s.bud)} a day</small><small>${lndWho(x)}</small></span>`
+    const l = x.launch, s = lnfSum(l), hand = lnfHand(l), name = hand ? l.camps[0].n || 'No name yet' : cbName(M, x.brand, l.pk), del = LNDS.del === x.id;
+    return `<div class="cb-p lnd-d">${cbPic(M, x.brand, l.pk)}<span><b>${cbEsc(name)}</b><small>${LNF_GOALS[l.goal] || LNF_GOALS.best} · ${staBrandName(x.brand)}</small><small>${[cbS(s.camps, 'campaign'), lnfHolds(s)].filter(Boolean).join(', ')} · ${staMoney0(s.bud)} a day</small><small>${lndWho(x)}</small></span>`
       + `<span class="lnd-db"><button type="button" class="sta-btn sm" data-lnddraft="${cbEsc(x.id)}" aria-label="Open the draft of ${cbEsc(name)}">Open</button><button type="button" class="sta-linkbtn${del ? ' lnd-sure' : ''}" data-lnddel="${cbEsc(x.id)}" aria-label="${del ? 'Yes, delete' : 'Delete'} the draft of ${cbEsc(name)}">${del ? 'Yes, delete' : 'Delete'}</button></span></div>`;
   }).join('')}</div></section>`;
 }

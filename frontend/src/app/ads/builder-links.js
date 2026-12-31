@@ -76,6 +76,7 @@ function cblIn(now) {
   const x = L.d ? lndDraft(L.d) : null, b = x ? x.brand : L.key.split('|')[0];
   if (!x) L.d = '';                                                        // sent or deleted since: its product alone
   if (!b) return;
+  if (x && lnfHand(x.launch) && adBrands().includes(b)) { cbDraftOpen(x); return; }      // (set by hand: it is on the other way's page)
   if (!adBrands().includes(b)) { pkMsg(`This link is for ${staBrandName(b)}, which your account does not show.`, true); return; }
   // the build on screen keeps its days, whatever days the link counts
   if (B && cblSame(B, L) && (L.d || B.win === L.win || cblChanged(B))) Object.assign(CB, { win: B.win || L.win, done: L.from ? null : CB.done });
@@ -91,6 +92,7 @@ function cblOpen(L) {
   Object.assign(CB, { ask: null, note: '', done: null, tab: 'build', win: L.win });
   const x = L.d ? lndDraft(L.d) : null;
   if (x) { cbDraftOpen(x); return; }
+  CB.way = 'quick';
   const [b, pk] = [L.key.slice(0, L.key.indexOf('|')), L.key.slice(L.key.indexOf('|') + 1)];
   const B = CB.b = Object.assign(cbNew(L.key, L.goal), { sig: cblSig(L), lw: L.words.map(w => w.b + '|' + w.t), ls: L.sizes, fit: true });
   CB.goal = B.goal;

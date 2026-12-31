@@ -5128,7 +5128,7 @@ function staRlClashMap(states) {
     t.stop.forEach(k => hit(I.live.get(k), y => stopWhy(k, x, y)));
     t.live.forEach(k => hit(I.stop.get(k), y => stopWhy(k, x, y)));
     if (x.term) hit((I.term.get((x.brand || '') + '|' + staLow(x.term)) || []).filter(y => y !== x && staRlNegFight(x, y)), 'a negative and a new keyword for the same term');
-    staRlWords(x).forEach(k => { const w = (I.word.get(k) || []).filter(y => x.kind === 'launch' || y.kind === 'launch'); if (w.length) hit(w, lnfClash(k)); });
+    staRlWords(x).forEach(k => { const w = lnfFree(x) ? [] : (I.word.get(k) || []).filter(y => (x.kind === 'launch' || y.kind === 'launch') && !lnfFree(y)); if (w.length) hit(w, lnfClash(k)); });
     if (mine.length) out.set(x, mine);
   });
   return out;
