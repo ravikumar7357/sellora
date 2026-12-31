@@ -413,7 +413,7 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     await theme('light');
     await size(390, 844, true);
     await sleep(400);
-    if (!(await box('.fu-cats')).h) await press('[data-fupart="tgt"]');
+    if (!(await box('.fu-cats'))) await press('[data-fupart="tgt"]');
     ok('on a phone: nothing sideways, nothing on top of another', await sideways() <= 1 && !(await clash()).length, [await sideways(), await clash()]);
     await ev(`document.querySelector('.fu-cats').scrollIntoView({ block: 'start' })`);
     await shot('full-phone-cats');

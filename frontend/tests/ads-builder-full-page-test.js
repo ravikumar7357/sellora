@@ -461,7 +461,7 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('Categories: nothing is asked by itself', /data-fucask/.test(kh()) && !/id="fuPg"/.test(kh()) && CT.json('ASKS.length') === 0);
   await kt('fucask'); await settle(20);
   CT.run('renderBuilder()');
-  ok('asked: Amazon\'s suggestions, with what stands above each', JSON.stringify(CT.json('ASKS')) === JSON.stringify([['ads:cats', { brand: 'SP', asins: ['B0NAPKIN01', 'B0NAPKIN03'] }]]) && /Amazon suggests 2 categories for these products/.test(kb()) && /Table Linens &gt; Cloth Napkins · 20,000 products/.test(kh()), [CT.json('ASKS'), kb().slice(0, 1500)]);
+  ok('asked: Amazon\'s suggestions, with what stands above each', JSON.stringify(CT.json('ASKS')) === JSON.stringify([['ads:cats', { brand: 'SP', asins: ['B0NAPKIN01', 'B0NAPKIN03'] }]]) && /Amazon suggests 2 categories for these products/.test(kb()) && /Home &amp; Kitchen &gt; Table Linens · 20,000 products/.test(kh()), [CT.json('ASKS'), kb().slice(0, 1500)]);
   await kt('fucadd', '1063302');
   await kt('fucadd', '1063302');
   same('added once, at what such targets cost or the default bid', CT.json('fuG(CB.f).cats'), [{ id: '1063302', t: 'Cloth Napkins', path: 'Home & Kitchen > Table Linens > Cloth Napkins', pr: '', p: 0, r: 0, bid: CT.json(`fuBuild().cost.product || 0`) }]);
