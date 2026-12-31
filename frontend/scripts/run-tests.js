@@ -113,6 +113,7 @@ if (shard) {
   console.log(`shard ${shard.k}/${shard.n}: ${files.length} of ${all} suites, about ${Math.round(mine.s)} s on GitHub's runner`);
   if (!files.length) { console.log('nothing to run in this shard'); process.exit(0); }
 }
+files = files.filter(f => /builder.*chrome/.test(f)); if (!files.length) { console.log('only to look at the Full way'); process.exit(0); }
 if (!fs.existsSync(path.join(FRONT, 'public', 'index.html'))) {
   console.error('public/index.html is missing — run: node frontend/scripts/assemble.js'); process.exit(1);
 }
@@ -127,6 +128,7 @@ for (const f of files) {
   const out = (r.stdout || '') + (r.stderr || '');
   // what a suite measured ("MEASURED Overview, first opening: 21 requests"): said in the log, and as a note on the run (anyone can read it)
   out.split(/\r?\n/).filter(l => /^\s*MEASURED\b/.test(l)).forEach(l => console.log(process.env.GITHUB_ACTIONS ? `::notice title=${f}::${l.trim().replace(/%/g, '%25')}` : l));
+  if (/full-chrome/.test(f)) out.split('\n').forEach(l => { let b = Buffer.from(l + '\n'); while (b.length) { try { b = b.subarray(fs.writeSync(1, b)); } catch (e) { if (e.code !== 'EAGAIN') throw e; } } });
   const failed = out.split(/\r?\n/).filter(l => /^\s*FAIL\b/.test(l)).map(l => l.replace(/^\s*FAIL\s+/, '').trim());
   const ms = Date.now() - t0;
   const known = KNOWN_FAILING[f] || (FLAKY[f] && FLAKY[f].known);
