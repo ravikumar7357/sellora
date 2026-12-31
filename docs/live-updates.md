@@ -92,6 +92,7 @@ data: {"at":"2026-12-07T10:00:25.000Z"}
 | Today, and the Campaign builder while its figures load (`ads/night-list.js`) | `cache:adTodayList`, `cache:adReadyWords` (made every night; asked once a visit, not redrawn live) |
 | PPC History's results of changes (`ads/results.js`) | `cache:adCampDays` |
 | A whole campaign in the bulk file: its portfolio and end date (`ads/search-terms.js`, read with its other figures) | `cache:adPortfolios`, or `cache:side_adPortfolios` after a run by hand |
+| The Parents tab of Campaigns (`ads/campaigns-parents.js`), its 7, 14 and 60 days once they were read | `cache:agD7`, `cache:agD14`, `cache:agD60` |
 | Amazon's Ad IDs for the bulk file, on Today and Inventory Guard (`ads/ad-ids.js`) | `cache:adIds` (read once a visit, not redrawn live) |
 | PPC History's changes made at Amazon (`ads/amz-changes.js`) | `cache:adChanges` |
 | PPC vs organic (`ads/ppc-organic.js`) | `cache:adsAsin`, `cache:adsAsinDay`, `cache:dailyAsin`, `cache:sessions`, `cache:weekly` |

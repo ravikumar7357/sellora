@@ -14,7 +14,8 @@
  * A pass a day, at the first tick at or after 17:00 India time (dec's pass, Apps Script's and ours, starts at 15:00), or after
  * --reset: 12 jobs (6 caches × 2 brands), 18 reports, at most WIN_ASKS new ones a tick, and the tick ends at Amazon's first
  * "slow down" (old Sellora uses the same keys). As dec: 3 tries a job (-r2, -r3), given up after 6 hours; a brand that fails
- * keeps its last good copy (stale), its error in err. State WINDOWS_STATE, lease job:windows. No mail. */
+ * keeps its last good copy (stale), its error in err. State WINDOWS_STATE, lease job:windows. No mail.
+ * THE SAME PASS for other windows (30 Dec 2026): a WinSpec names the job, its state, its hour, its caches and their fold (ad-products.ts). */
 import type { JobResult } from '../../../core/jobs/runner.ts';
 import { formatDate } from '../../../core/gas/utilities.ts';
 import type { Brand } from '../../../core/amazon/types.ts';
@@ -30,34 +31,40 @@ export const WIN_START_HOUR = 17;        // script time zone (India): two hours 
 export const WIN_ASKS = 6;               // new reports asked for in one tick
 export const WIN_PART = 30;              // days in one report (Amazon allows 31)
 // The six caches: which report, how many days.
-export const WIN_JOBS: Record<string, { rep: 'st' | 'tgt' | 'plc'; days: number }> = {
+export type WinJobs = Record<string, { rep: 'st' | 'tgt' | 'plc' | 'ag'; days: number }>;
+export const WIN_JOBS: WinJobs = {
   stD14: { rep: 'st', days: 14 }, stD60: { rep: 'st', days: 60 },
   tgtD14: { rep: 'tgt', days: 14 }, tgtD60: { rep: 'tgt', days: 60 },
   plcD14: { rep: 'plc', days: 14 }, plcD60: { rep: 'plc', days: 60 },
 };
 
+/** One kind of pass: this file's own, or another job's (ad-products.ts). fold: the rows of a window's reports, together → { rows, names, … }. */
+export interface WinSpec { job: string; key: string; hour: number; jobs: WinJobs; fold: (rep: string, rows: J[]) => J }
+export const WIN: WinSpec = { job: WIN_JOB, key: WIN_KEY, hour: WIN_START_HOUR, jobs: WIN_JOBS,
+  fold: (rep, rows) => (rep === 'st' ? decFoldSt_(rows, true) : rep === 'plc' ? decFoldPlc_(rows) : decFoldTgt_(rows)) };
+
 const open_ = (j: J) => j.st === 'new' || j.st === 'asked';
 
 /** One 10-minute tick. Nothing to do unless a pass is due or running. */
-export async function winTick(d: TimerDeps): Promise<JobResult> {
+export async function winTick(d: TimerDeps, w: WinSpec = WIN): Promise<JobResult> {
   const t0 = d.now();
   const left = () => DEC_BUDGET_MS - (d.now() - t0);
-  let st: J = await winState_(d);
+  let st: J = await winState_(d, w);
   const today = todayLocal(d);
-  if (st.reset || (st.day !== today && hourLocal(d) >= WIN_START_HOUR)) {
-    st = winPlan_(d, st, today);
-    await winSave_(d, st);
-    d.log.info({ side: d.nm.side }, 'winTick: fresh pass, ' + st.jobs.length + ' window(s) to build.');
+  if (st.reset || (st.day !== today && hourLocal(d) >= w.hour)) {
+    st = winPlan_(d, st, today, w.jobs);
+    await winSave_(d, st, w);
+    d.log.info({ side: d.nm.side }, w.job + ': fresh pass, ' + st.jobs.length + ' window(s) to build.');
   }
   if (!st.day || st.phase === 'done') {
-    return { rows: 0, details: { day: st.day || '', phase: st.phase || 'idle', note: 'windows: nothing to do (' + (st.phase || 'idle') + ').' } };
+    return { rows: 0, details: { day: st.day || '', phase: st.phase || 'idle', note: w.job + ': nothing to do (' + (st.phase || 'idle') + ').' } };
   }
   const wrote: string[] = [];
   let asks = 0;
   if (st.startedMs && d.now() - st.startedMs > DEC_PASS_MAX_H * 3600000) {
     for (const j of st.jobs.filter(open_)) {
       j.t = DEC_TRIES;
-      await winRetry_(d, st, j, 'not ready after ' + DEC_PASS_MAX_H + ' h — this brand keeps its last good copy');
+      await winRetry_(d, w, st, j, 'not ready after ' + DEC_PASS_MAX_H + ' h — this brand keeps its last good copy');
     }
   }
   try {
@@ -68,11 +75,11 @@ export async function winTick(d: TimerDeps): Promise<JobResult> {
         if (j.st === 'new') {
           for (const p of j.parts) {
             if (p.id || asks >= WIN_ASKS) continue;
-            p.id = await decAskRep_(d, st, { b: brand, rep: WIN_JOBS[j.k]!.rep, kind: j.k, s: p.s, e: p.e, t: j.t || 0, name: 'win-' + j.k + '-' + j.b });
+            p.id = await decAskRep_(d, st, { b: brand, rep: w.jobs[j.k]!.rep, kind: j.k, s: p.s, e: p.e, t: j.t || 0, name: 'win-' + j.k + '-' + j.b });
             asks++;
-            await winSave_(d, st);
+            await winSave_(d, st, w);
           }
-          if (j.parts.every((p: J) => p.id)) { j.st = 'asked'; j.t = (j.t || 0) + 1; await winSave_(d, st); }
+          if (j.parts.every((p: J) => p.id)) { j.st = 'asked'; j.t = (j.t || 0) + 1; await winSave_(d, st, w); }
           continue;                         // Amazon needs a few minutes; collected on a later tick
         }
         let ready = true, failed = '';
@@ -80,21 +87,21 @@ export async function winTick(d: TimerDeps): Promise<JobResult> {
           const s = await ppcStatus_(d, brand, p.id);
           if (/FAIL|CANCEL/i.test(s.status || '')) { p.id = ''; failed = s.error || s.status; } else if (!s.ready) ready = false;
         }
-        if (failed) { await winRetry_(d, st, j, 'Amazon could not build it: ' + failed); continue; }   // only the failed part is asked again
+        if (failed) { await winRetry_(d, w, st, j, 'Amazon could not build it: ' + failed); continue; }   // only the failed part is asked again
         if (!ready) continue;
         if (left() < 60000) break;
         const rows: J[] = [];
         for (const p of j.parts) for (const x of await adsWideRows_(d, brand, p.id)) rows.push(x);
-        await winStore_(d, st, j, rows);
+        await winStore_(d, w, st, j, rows);
         wrote.push(j.k);
         j.st = 'done';
         st.doneN = (st.doneN || 0) + 1;
-        await winSave_(d, st);
+        await winSave_(d, st, w);
       } catch (e) {
         const m = msgOf(e);
         if (/429|quota|throttl|too many/i.test(m)) { decErr_(d, st, decJobName_(j) + ': Amazon asked us to slow down — next tick'); break; }
         if (j.st === 'new') j.t = (j.t || 0) + 1;
-        await winRetry_(d, st, j, m.slice(0, 200));
+        await winRetry_(d, w, st, j, m.slice(0, 200));
       }
     }
   } finally {
@@ -102,20 +109,20 @@ export async function winTick(d: TimerDeps): Promise<JobResult> {
       st.phase = 'done';
       st.endedAt = nowStamp_(d);
     }
-    await winSave_(d, st);
+    await winSave_(d, st, w);
   }
   return { rows: wrote.length, details: { day: st.day, phase: st.phase, left: st.jobs.filter(open_).length, wrote: [...new Set(wrote)] }, ...decGaveUp_(st) };
 }
 
-/** Today's twelve jobs, each window cut into parts of at most 30 days (Pacific dates, up to yesterday); the 14 days first.
+/** Today's jobs (twelve, for this file's own), each window cut into parts of at most 30 days (Pacific dates, up to yesterday); the 14 days first.
  *  A window's newest part comes first, so a renamed campaign shows its latest name. */
-export function winPlan_(d: TimerDeps, old: J, todayLocalDay: string): J {
+export function winPlan_(d: TimerDeps, old: J, todayLocalDay: string, all: WinJobs = WIN_JOBS): J {
   const today = formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd');
   const back = (n: number) => formatDate(new Date(Date.parse(today + 'T12:00:00Z') - n * 86400000), 'UTC', 'yyyy-MM-dd');
   const jobs: J[] = [];
-  const names = Object.keys(WIN_JOBS).sort((a, z) => WIN_JOBS[a]!.days - WIN_JOBS[z]!.days);
+  const names = Object.keys(all).sort((a, z) => all[a]!.days - all[z]!.days);
   for (const k of names) {
-    const n = WIN_JOBS[k]!.days;
+    const n = all[k]!.days;
     for (const b of DEC_BRANDS) {
       const parts: J[] = [];
       for (let to = 1; to <= n; to += WIN_PART) parts.push({ s: back(Math.min(to + WIN_PART - 1, n)), e: back(to), id: '' });
@@ -127,9 +134,8 @@ export function winPlan_(d: TimerDeps, old: J, todayLocalDay: string): J {
 }
 
 /** Fold the parts' rows, together, into the window's cache, replacing this brand only. */
-async function winStore_(d: TimerDeps, st: J, j: J, rows: J[]): Promise<void> {
-  const rep = WIN_JOBS[j.k]!.rep;
-  const pack: J = rep === 'st' ? decFoldSt_(rows, true) : rep === 'plc' ? decFoldPlc_(rows) : decFoldTgt_(rows);
+async function winStore_(d: TimerDeps, w: WinSpec, st: J, j: J, rows: J[]): Promise<void> {
+  const pack: J = w.fold(w.jobs[j.k]!.rep, rows);
   pack.from = j.s;
   pack.to = j.e;
   const c: J = (await cacheRead_(d, j.k)) || {};
@@ -142,11 +148,11 @@ async function winStore_(d: TimerDeps, st: J, j: J, rows: J[]): Promise<void> {
   c.from = j.s;
   c.to = j.e;
   c.cols = st.noOpt ? 'without ' + st.noOpt : 'all';
-  await cacheWrite_(d, WIN_JOB, j.k, c);
+  await cacheWrite_(d, w.job, j.k, c);
 }
 
 /** Another try on the next tick, or (after the third) given up: the brand keeps its last copy, marked stale, with the reason. */
-async function winRetry_(d: TimerDeps, st: J, j: J, msg: string): Promise<void> {
+async function winRetry_(d: TimerDeps, w: WinSpec, st: J, j: J, msg: string): Promise<void> {
   decErr_(d, st, decJobName_(j) + ': ' + msg);
   if ((j.t || 0) < DEC_TRIES) { j.st = 'new'; return; }
   j.st = 'gave';
@@ -157,26 +163,26 @@ async function winRetry_(d: TimerDeps, st: J, j: J, msg: string): Promise<void> 
       c.err = c.err || {};
       c.err[j.b] = String(msg).slice(0, 200);
       if (c.d[j.b]) c.d[j.b].stale = true;
-      await cacheWrite_(d, WIN_JOB, j.k, c);
+      await cacheWrite_(d, w.job, j.k, c);
     }
   } catch { /* the state still says it */ }
 }
 
-export const winState_ = (d: TimerDeps) => stateGet(d, WIN_KEY);
-const winSave_ = (d: TimerDeps, st: J): Promise<void> => stateSave(d, WIN_KEY, st);
+export const winState_ = (d: TimerDeps, w: WinSpec = WIN) => stateGet(d, w.key);
+const winSave_ = (d: TimerDeps, st: J, w: WinSpec): Promise<void> => stateSave(d, w.key, st);
 
 /** --reset: a fresh pass on the next tick, whatever the hour. */
-export async function winReset(d: TimerDeps): Promise<J> {
-  const st = await winState_(d); st.reset = true; await winSave_(d, st);
-  return winState_(d);
+export async function winReset(d: TimerDeps, w: WinSpec = WIN): Promise<J> {
+  const st = await winState_(d, w); st.reset = true; await winSave_(d, st, w);
+  return winState_(d, w);
 }
 
 /** The state in one line (adsjobs status). */
-export function winSummary(st: J): string {
-  const jobs: J[] = st.jobs || [], gave = jobs.filter(j => j.st === 'gave'), long = jobs.find(j => WIN_JOBS[j.k]?.days === 60), short = jobs.find(j => WIN_JOBS[j.k]?.days === 14);
+export function winSummary(st: J, all: WinJobs = WIN_JOBS): string {
+  const jobs: J[] = st.jobs || [], gave = jobs.filter(j => j.st === 'gave'), spans = [7, 14, 60].map(n => [n, jobs.find(j => all[j.k]?.days === n)] as const);
   return 'pass of ' + (st.day || '—') + ': ' + (st.phase || 'not started') + (st.reset ? ' (fresh pass asked for)' : '') + ' · ' + (st.doneN || 0)
     + ' window(s) in' + (jobs.length ? ' of ' + jobs.length : '')
-    + (short ? ' · 14 days ' + short.s + ' – ' + short.e : '') + (long ? ' · 60 days ' + long.s + ' – ' + long.e : '')
+    + spans.map(([n, j]) => (j ? ' · ' + n + ' days ' + j.s + ' – ' + j.e : '')).join('')
     + (st.endedAt ? ' · ended ' + st.endedAt : '')
     + (gave.length ? ' · GAVE UP ' + gave.map(decJobName_).join(', ') : '')
     + (st.noOpt ? ' · without the optional columns (' + st.noOpt + ')' : '')

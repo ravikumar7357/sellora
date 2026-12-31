@@ -1,7 +1,7 @@
 /* OUR OWN TEST: Advertising › Campaigns, THE PARENTS TAB (30 Dec 2026; src/app/ads/campaigns-parents.js), without a browser, over the real files in the stub page and the made-up account of
  * tests/sellora-campaigns-test.js. Nothing real is reached.
  *   node tests/sellora-campaigns-parents-test.js
- * Covers: the tab in the address and back; the days said are the 30 to yesterday, whatever the other tab has; each parent = the sum of its children, each child = the sum of its campaigns, all of them =
+ * Covers: the tab in the address and back; the 30 days to yesterday, and 7, 14 and 60 days shut until the backend has read them, then with their own figures; each parent = the sum of its children, each child = the sum of its campaigns, all of them =
  * the report; a parent from Amazon's answer, Listing Health and the report, in that order; a child with no ad shown is listed and counted; "Shared by n products"; the chips and the search; 10 children at a
  * time; the switch of this product's own ad, a daily budget and a default bid as review items; a pause made here is not put in the bulk file; the Excel file. In a real browser: sellora-campaigns-chrome-test.js. */
 'use strict';
@@ -14,7 +14,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), 'got ' + JSON.stringify(got) + ', want ' + JSON.stringify(want));
 const settle = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise(r => setImmediate(r)); };
 const cents = v => Math.round(v * 100) / 100, btn = () => ({ dataset: {}, style: {}, innerHTML: 'x', textContent: 'x', disabled: false });
-const NAMES = ['CPAR', 'cparIndex', 'cparRows', 'cparHit', 'cparShows', 'cparName', 'cparRunHtml', 'cparAdHtml', 'cparAdFlip', 'cparAdItem', 'cparRun', 'cparClick', 'cparXlSpec', 'campsField', 'campsSendItems', 'campsValueHtml', 'campsGet', 'campsPanelNow',
+const NAMES = ['CPAR', 'cparWin', 'cparPick', 'cparIndex', 'cparRows', 'cparHit', 'cparShows', 'cparName', 'cparRunHtml', 'cparAdHtml', 'cparAdFlip', 'cparAdItem', 'cparRun', 'cparClick', 'cparXlSpec', 'campsField', 'campsSendItems', 'campsValueHtml', 'campsGet', 'campsPanelNow',
   'staBulkRow', 'staRlPage'];
 // Two parents of Ridhi and one of Cotton Print Club. B0RUNNER02 and B0NAPKIN01 are advertised together in ad group a2; B0RUNNER03 has no ad in the report.
 const R = (ag, cid, a, sku, sp, s, o, c, i, st) => ({ ag, cid, a, sku, sp, s, o, c, i, st });
@@ -24,7 +24,7 @@ const HEALTH = { SP: { rows: ['B0RUNNER01', 'B0RUNNER02', 'B0RUNNER03', 'B0RUNNR
 const PARENT = { B0RUNNER01: 'B0RUNNRPAR', B0RUNNER02: 'B0RUNNRPAR', B0RUNNER03: 'B0RUNNRPAR', B0RUNNRPAR: 'B0RUNNRPAR' };
 const TITLES = { B0RUNNRPAR: 'Hand block table runner', B0RUNNER01: 'Runner, 14 x 72 in', B0RUNNER02: 'Runner, 14 x 108 in', B0RUNNER03: 'Runner, 14 x 90 in' };
 async function open(o = {}) {
-  const S = page({ names: NAMES, hash: o.hash || '#camp?tab=par', ctx: Object.assign({ HEALTH, H_LOADED: true, PX_IMG: {}, PX_AMZP: {}, loadHealthCache: async () => {}, loadParentNames: async () => {}, pxImages: async () => {}, pxNameOf: () => '', pxSize: () => '',
+  const S = page({ names: NAMES, caches: o.caches, hash: o.hash || '#camp?tab=par', ctx: Object.assign({ HEALTH, H_LOADED: true, PX_IMG: {}, PX_AMZP: {}, loadHealthCache: async () => {}, loadParentNames: async () => {}, pxImages: async () => {}, pxNameOf: () => '', pxSize: () => '',
     pxParentOf: a => PARENT[a] || null, wTitle: a => TITLES[a] || '', imThumb: u => u }, o.ctx || {}), more: read('ad-ids.js') });
   const at = S.C.ST.at;
   S.C.ST.ag = { SP: { rows: o.rows || ROWS, groups: {}, parent: { B0NAPKIN01: 'B0NAPKNPAR' }, names: {}, stAt: at }, CPC: S.C.ST.ag.CPC };
@@ -41,7 +41,8 @@ const live = S => S.C.ST_RL.items.filter(x => ['review', 'approved', 'exported']
     const S = await open(), C = S.C, X = C.cparIndex();
     eq('#camp?tab=par opens the Parents tab: one row for each parent, the highest spend first', names(S), ['par Hand block table runner', 'par B0NAPKNPAR', 'par B0PILLOW01']);
     eq('…and stays in the address', C.campsQuery().tab, 'par');
-    ok('the days are the 30 to yesterday, the one window this tab has', /the 30 days to yesterday only/.test(S.$('campsWin').innerHTML) && (S.$('campsWin').innerHTML.match(/data-campswin/g) || []).length === 1, S.$('campsWin').innerHTML);
+    ok('30 days is on; 7, 14 and 60 are shut, "not read yet", while the backend\'s job is off', /segbtn on" data-cparwin="30"/.test(S.$('campsWin').innerHTML) && (S.$('campsWin').innerHTML.match(/disabled[^>]*>\d+ days<small>not read yet/g) || []).length === 3, S.$('campsWin').innerHTML);
+    eq('…found with one read: the 7 days', S.reads.filter(r => /^agD/.test(r)), ['agD7']);
     const pars = [...X.par.values()], add = (l, k) => cents(l.reduce((t, x) => t + x.f[k], 0));
     ok('each parent = the sum of its children, each child = the sum of its campaigns, all of them = the report', ['sp', 's', 'o', 'c', 'i'].every(k => pars.every(P => cents(P.f[k]) === add([...P.kids.values()], k) && [...P.kids.values()].every(K => cents(K.f[k]) === add(K.runs, k)))
       && cents(X.all[k]) === cents(ROWS.concat(C.ST.ag.CPC.rows).reduce((t, r) => t + r[k], 0)) && add(pars, k) === cents(X.all[k])));
@@ -84,6 +85,25 @@ const live = S => S.C.ST_RL.items.filter(x => ['review', 'approved', 'exported']
     const S = await open(), C = S.C;
     const x = C.cparAdItem(C.cparRun('SP:B0NAPKIN01|a2|NAP-01') || (C.cparIndex(), C.cparRun('SP:B0NAPKIN01|a2|NAP-01')));
     ok('a pause of one product\'s ad made here has no Ad ID, and says why', x.stock.act === 'pause-ad' && !x.stock.adId && /know its stock/.test(x.stock.noId), x.stock);
+  }
+
+  console.log('== 7, 14 and 60 days ==');
+  {
+    const W = (from, rows) => ({ v: 1, at: '2026-12-17 19:20', d: { SP: { from, to: '2026-12-16', names: {}, rows } }, err: {} }), bare = (r, f) => Object.assign({}, r, { st: undefined }, f);
+    const caches = { agD7: W('2026-12-10', [bare(ROWS[0], { sp: 30, s: 90, o: 4, c: 60, i: 900 }), bare(ROWS[2], { sp: 6, s: 0, o: 0, c: 12, i: 300 })]), agD14: W('2026-12-03', [bare(ROWS[0], { sp: 55, s: 200, o: 8, c: 120, i: 1900 })]) };
+    const S = await open({ caches }), C = S.C, P = () => C.cparIndex().par.get('SP:B0RUNNRPAR'), win = k => C.cparClick({ closest: s => (s === '[data-cparwin]' ? { disabled: false, dataset: { cparwin: k } } : null) });
+    ok('once they are read none is shut, and the tab still opens on 30 days', !/ disabled/.test(S.$('campsWin').innerHTML) && C.cparWin() === '30' && cents(P().f.sp) === 277.5, S.$('campsWin').innerHTML);
+    win('7'); await settle();
+    eq('7 days: its own figures, in the address too', [C.cparWin(), C.campsQuery().win, P().f.sp, P().f.s, P().f.o], ['7', '7', 36, 90, 4]);
+    eq('…a product ad of the 30 days that was not shown in them stays, with zeros, and each ad keeps its on or paused', [...P().kids.values()].flatMap(K => K.runs.map(r => [K.asin, r.cid, r.st, r.f.sp])), [['B0RUNNER01', 'c1', 'E', 30], ['B0RUNNER01', 'c3', 'c', 0], ['B0RUNNER02', 'c2', 'a', 6]]);
+    ok('…it says that the sales are of 7 days after each click, and that Cotton Print Club\'s are not read', /sales of 7 days after each click/.test(S.$('campsMsg').innerHTML) && /not read yet, so the figures are zero/.test(S.$('campsMsg').innerHTML), S.$('campsMsg').innerHTML);
+    await C.cparAdFlip('SP:B0RUNNER02|a2|RUN-02', btn());
+    const x = live(S)[0];
+    eq('…and a change made in them carries their figures', [x.ev.win, x.ev.sp, /last 7 days$/.test(x.why)], ['7d', 6, true]);
+    win('60'); await settle();
+    eq('a window that is not there after all: back on 30 days, its button shut', [C.cparWin(), C.CPAR.win, /data-cparwin="60"[^>]* disabled/.test(S.$('campsWin').innerHTML)], ['30', '30', true]);
+    const T = await open({ caches, hash: '#camp?tab=par&win=14' });
+    eq('a link with win=14 opens on them', [T.C.cparWin(), T.C.cparIndex().par.get('SP:B0RUNNRPAR').f.sp], ['14', 55]);
   }
 
   console.log('== the search, many children, the Excel file ==');

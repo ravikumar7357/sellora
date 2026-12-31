@@ -21,6 +21,8 @@ const { canRun, start, sleep, SP30, CPC30, sum, CACHE } = require('./sellora-cam
 // Two runners under one parent; the second is advertised in the napkins' ad group too, paused there.
 CACHE.adGroup.d.SP.parent = { B0RUNNER01: 'B0RUNNRPAR', B0RUNNER02: 'B0RUNNRPAR' };
 CACHE.adGroup.d.SP.rows.push({ ag: 'a2', cid: 'c2', a: 'B0RUNNER02', sku: 'RUN-02', s: 40, sp: 12, c: 30, o: 1, i: 700, st: 'a' });
+// The 7 days are there, the 14 and 60 are not.
+CACHE.agD7 = { v: 1, at: CACHE.adGroup.at, err: {}, d: { SP: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [{ ag: 'a1', cid: 'c1', a: 'B0RUNNER01', sku: 'RUN-01', i: 900, c: 60, sp: 30, o: 4, s: 90 }] }, CPC: { from: '2026-12-08', to: '2026-12-14', names: {}, rows: [] } } };
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 400) : '')); } };
@@ -287,11 +289,15 @@ let H = null;
   await drawn('pf');
   await click('#campsTabs [data-campstab="par"]');
   await until(`document.querySelectorAll('#campsTable tr.cpar-par').length === 3`, 15000, 'the parents');
-  ok('a click on Parents: three parents, the tab in the address, one window of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-campswin]').length`) === 1, await ev('location.hash'));
+  ok('a click on Parents: three parents, the tab in the address, its own four windows of days', /[?&]tab=par/.test(await ev('location.hash')) && await ev(`document.querySelectorAll('[data-cparwin]').length`) === 4, await ev('location.hash'));
   await click('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] .cpar-x');
   await until(`document.querySelectorAll('#campsTable tr.cpar-kid').length === 2`, 8000, 'its two children');
   await click('#campsTable tr.cpar-kid[data-k="SP:B0RUNNER02"] .cpar-x');
   await until(`!!document.querySelector('#campsTable tr.cpar-run')`, 8000, 'the campaigns of the child');
+  await click('[data-cparwin="7"]');
+  await until(`document.querySelector('#campsTable tr.cpar-par[data-k="SP:B0RUNNRPAR"] td[data-l="Spend"]').textContent.trim() === '$30'`, 8000, 'the 7 days');
+  ok('7 days: their own figures, the parent and the child still open', await ev(`document.querySelectorAll('#campsTable tr.cpar-run').length`) === 1 && /win=7/.test(await ev('location.hash')), await ev('location.hash'));
+  await click('[data-cparwin="30"]'); await sleep(200);
   const run = () => ev(`document.querySelector('#campsTable tr.cpar-run').textContent.replace(/\\s+/g, ' ')`);
   ok('its two children, and under one its campaign, shared by two products', /SP - Napkins - Auto.*Shared by 2 products/.test(await run()), await run());
   const fits = () => ev(`(() => { const b = document.getElementById('campsBody'); return [b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - document.documentElement.clientWidth]; })()`);
