@@ -79,6 +79,9 @@ let H = null;
       if (!/Lower bid anyway/.test(t)) ok('All Targets has "Lower bid anyway"', false, t); }],
     ['N-Gram Analysis: over its table', '#ngActBar', 'Use the buttons in the table for now.', async () => { await open('ngram', 15000); await wait(`!!document.querySelector('#ngActBar .pk-apply')`, 'the patterns'); }],
     ['…its bar of ticked patterns', '#ngSelBar', 'Use Add to the review list for now.', async () => { await tick('#paneNgram input[data-ngsel]'); await on('ngSelBar'); }, { dark: true }],
+    ['Campaigns: its bar of ticked campaigns', '#campsSelBar', 'Use Send to review for now.', async () => {
+      await open('camp', 15000); await wait(`!!document.querySelector('#campsTable input[data-campstick]:not(:disabled)')`, 'the campaigns');
+      await tick('#campsTable input[data-campstick]'); await on('campsSelBar'); }, { dark: true }],
     ['Placement: each row with a change', '#panePlc .sta-tcard', 'Use Send to review for now.', async () => { await open('plc', 15000); await wait(`!!document.querySelector('#panePlc .plx-acts .pk-apply, #panePlc .plx-acts .plx-apply')`, 'the rows'); }, { own: true, many: true, whyIn: '#plxActBar' }],
     ['…its bar of ticked rows', '#plxSelBar', 'Use Send to review for now.', async () => { await tick('#panePlc input[data-tick]'); await on('plxSelBar'); }, { dark: true }],
     ['Dayparting: the proposal', '.dp-propcard > .sta-more', 'Use Send to review for now.', async () => {

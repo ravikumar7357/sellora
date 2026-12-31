@@ -9084,6 +9084,32 @@
   .camps-sp.is-list{--c:var(--brand)} .camps-sp.is-small{--c:var(--rev)} .camps-sp.is-diff{--c:var(--faint)}
   .camps-note{color:var(--act-ink);font-weight:600}
   .camps-ro{font-size:12px;font-weight:700;padding:1px 8px;border-radius:var(--r-pill);background:var(--brand-bg);color:var(--brand-ink)}
+  /* The campaign level's edits (30 Dec 2026, ads/campaigns-edit.js): the chips over the campaigns, a campaign's switch, its tick, and the bar of the ticked ones. */
+  .camps-chiphost{flex:1 1 auto;min-width:0}
+  .camps-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .camps-swbox{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  button.camps-sw{all:unset;box-sizing:border-box;position:relative;flex:none;width:36px;height:20px;border-radius:var(--r-pill);background:var(--faint);cursor:pointer}
+  button.camps-sw>i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--card);box-shadow:var(--sh-1);transition:left .15s}
+  button.camps-sw.is-on{background:var(--accent)}
+  button.camps-sw.is-on>i{left:18px}
+  button.camps-sw:focus-visible{box-shadow:var(--ring)}
+  button.camps-sw:disabled{opacity:.55;cursor:not-allowed}
+  @media (prefers-reduced-motion:reduce){ button.camps-sw>i{transition:none} }
+  .camps-swl{font-size:12px;font-weight:600;color:var(--muted)}
+  .camps-swl.is-on{color:var(--accent-ink)}
+  .camps-wait{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--act-ink);white-space:nowrap}
+  .sta-scope table.xl.camps-tbl td.sta-stick.camps-name.camps-ticked{padding-left:44px}
+  /* (the tick's label is the whole left edge of the row, so a press a little beside the box still ticks it and never opens the row) */
+  .camps-tick{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;width:44px;cursor:pointer}
+  .camps-tick input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--brand)}
+  .camps-tick input:disabled{cursor:not-allowed}
+  th .camps-tick.camps-tickall{position:static;display:inline-flex;width:24px;height:24px;vertical-align:middle;margin:-4px 8px -4px -2px}
+  table.camps-tbl tbody tr.is-sel td{background:color-mix(in srgb,var(--brand) 7%,var(--card))}
+  .sta-selbar.camps-selbar{flex-wrap:wrap}
+  .camps-selbar .camps-selact{background:color-mix(in srgb,var(--card) 14%,transparent)}
+  .camps-selbar .camps-selact .segbtn{padding:6px 12px;font-size:12.5px;color:var(--card);background:transparent;box-shadow:none}
+  .camps-selbar .camps-selact .segbtn.on{background:var(--card);color:var(--ink)}
+  .camps-selbar .camps-selact .segbtn:disabled{opacity:.5;cursor:not-allowed}
   .camps-skel{height:14px;margin:12px 0;border-radius:6px;background:var(--hover);animation:camps-pulse 1.2s ease-in-out infinite}
   @keyframes camps-pulse{50%{opacity:.45}}
   @media (prefers-reduced-motion:reduce){ .camps-skel{animation:none} }
