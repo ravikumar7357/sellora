@@ -748,6 +748,17 @@ had one hidden view ("By target").
 - **Address**: `#cbuild?tab=build&goal=new|own|rivals&p=&d=` (d: a draft) and `tab=launched`.
 - **Tests**: `tests/ads-builder-goals-test.js` (its made-up account is also `ads-builder-drafts-test.js`'s), and the real clicks in `tests/sellora-ads-builder-chrome-test.js`.
 
+**The Campaign builder's Full way (from 31 Dec 2026):** everything set by hand, as in Amazon's own form, beside the four goals. It comes in parts.
+
+- **Part 1, the file** (`src/app/ads/launch-file.js`): a launch with `v: 2` holds campaigns with their own state, dates, portfolio, bidding and placements, each with several ad groups,
+  and an ad group its keywords (three match types) or products (alone or expanded), an automatic campaign's four groups, and its negatives. `lnfForm` reads a launch of the four goals and
+  one set by hand as one form, so one function writes the rows (`lnfRows`; each kind in `LNF_ROWS`); the four goals write the very rows they wrote. `lnfFaults` lists all that Amazon
+  would refuse, each with its place. A launch set by hand is held in the review list only by a name that is taken (`lnfHold`): what runs beside what is the person's choice there.
+- **The test file of every kind** (`lnfTestAll`, its button under Launched: `lndTestHtml`): two paused campaigns with one row of each kind, from what the page knows (the brand's best-selling
+  advertised size, a word that sold for it, four other ASINs). Whoever may download sees it until Amazon has taken it once. **Not proven with a real upload yet**; two kinds are the least
+  sure: a negative product for a whole manual campaign, and the four automatic groups with bids of their own. A kind Amazon refuses is corrected in `LNF_ROWS`.
+- Tests: `tests/ads-builder-full-test.js`.
+
 **The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by
 `builder.js`.
 

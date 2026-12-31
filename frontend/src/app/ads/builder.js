@@ -14,7 +14,7 @@
  * start paused unless the person says otherwise.
  * BOTH STAY OFF until the three checks are green (builder-calc.js cbChecks): 30 days of stock for every size, every size for sale and in
  * search (listing-rules.js lrShopOf, the one rule), no word with another exact keyword running in the brand or in another launch. A
- * launch approved later is checked again when its file is made (cbHold). Who may download: lnfMay.
+ * launch approved later is checked again when its file is made (cbHold; one set by hand: lnfHold). Who may download: lnfMay.
  *
  * WHERE THE FIGURES COME FROM: Search Term Analysis's own model and load (staModel, staLoadSure; nothing new is read for the Words tab):
  * its search terms of the days picked, Amazon's record of keywords and campaigns (adEntities), its seasons and brand names, its target
@@ -695,7 +695,7 @@ function cbCampsHtml(M, X) {
 function cbFootHtml(X) {
   const may = lnfMay(), ok = X.ok && !CB.busy, say = X.checks.filter(c => c.ok !== true);
   // the kinds of campaign Amazon has taken from a test file already
-  const took = new Set(ST_RL.items.filter(x => x && x.kind === 'launch' && (x.launch || {}).test && x.status === 'done').flatMap(x => x.launch.camps.map(lnfType))), tried = X.camps.every(c => took.has(c.type));
+  const took = new Set(ST_RL.items.filter(x => x && x.kind === 'launch' && (x.launch || {}).test && x.status === 'done').flatMap(x => lnfKinds(x.launch))), tried = X.camps.every(c => took.has(c.type));
   return `<div class="cb-foot"><div class="cb-checks">${X.checks.map(c => `<span class="cb-check is-${c.ok ? 'ok' : c.ok === false ? 'no' : 'ask'}" title="${cbEsc(c.why)}"><i>${cbIc(c.ok ? 'ok' : c.ok === false ? 'no' : 'ask')}</i>${c.t}</span>`).join('')}</div>`
     + `<div class="cb-btns">${may && !tried ? `<button type="button" class="sta-linkbtn" data-cbdo="test"${ok ? '' : ' disabled'} title="One paused campaign of each kind here, with one size and one word or page: upload it first, to see that Amazon takes the file">Small test file</button>` : ''}`
     + `<button type="button" class="ghost" data-cbdraft="1"${CB.busy ? ' disabled' : ''} title="Kept for the whole team, under Launched">${CB.busy === 'draft' ? STA_SAVING : 'Save draft'}</button>`
@@ -788,6 +788,20 @@ function cbDraftOpen(x) {
   cblBorn(B);
   Object.assign(CB, { goal: CB.b.goal, tab: 'build', done: null, ask: null, note: '' });
 }
+// One step of an item in the review list; what went wrong is thrown.
+async function cbStepOf(it, from, patch, extra) { const bad = await staRlMove(it, from, patch, extra); if (bad) throw new Error(bad); }
+/** A launch as a file, at once: approved by this person, kept as downloaded with its rows, and saved on this device. R: lnfRows; listed: it waits in the review list already
+ *  (else it is new there). The person was asked for before (ppchNeedPerson). */
+async function cbFileOf(it, R, listed) {
+  const me = String(ME.email || ''), now = Date.now(), ok = { status: 'approved', approvedBy: me, approvedAt: now }, batch = 'f' + now.toString(36);
+  if (listed) await cbStepOf(it, ['review'], ok); else {
+    Object.assign(it, ok);
+    it.trail.push(ppchEvent('approved'));
+    await staRlSave(it, true);
+  }
+  await cbStepOf(it, ['approved'], Object.assign({ status: 'exported', exportedAt: now, exportedBy: me, batch, batchAt: now, batchBy: me }, staBulkKeep(R)));
+  await staBulkFiles(R.rows.map(row => ({ x: it, row })), it.launch.test ? 'test' : 'launch');
+}
 // what: 'review' (it waits there), 'file' (approved by this person, downloaded at once and kept as downloaded), 'test' (the same, the small one).
 // A build that is a draft becomes that item (its steps go on); a test file leaves the draft as it is.
 async function cbDo(what) {
@@ -800,22 +814,14 @@ async function cbDo(what) {
   renderBuilder();
   try {
     await ppchNeedPerson();
-    const me = String(ME.email || ''), now = Date.now(), n = `${cbS(L.camps.length, 'campaign')}${L.test ? '' : ', ' + lnfHolds(lnfSum(L))}`, fresh = cbItem(X, M, L), draft = what !== 'test' && X.B.id ? lndDraft(X.B.id) : null, it = draft || fresh;
+    const now = Date.now(), n = `${cbS(L.camps.length, 'campaign')}${L.test ? '' : ', ' + lnfHolds(lnfSum(L))}`, fresh = cbItem(X, M, L), draft = what !== 'test' && X.B.id ? lndDraft(X.B.id) : null, it = draft || fresh;
     const old = draft ? JSON.parse(JSON.stringify(draft)) : null, was = { b: CB.b, sel: CB.sel };      // (as they are now, for the Undo)
-    const go = async (from, patch, extra) => { const bad = await staRlMove(it, from, patch, extra); if (bad) throw new Error(bad); }, ok = { status: 'approved', approvedBy: me, approvedAt: now };
-    if (draft) await go(['draft'], cbPatch(fresh, { status: 'review', at: now, by: fresh.by, byEmail: fresh.byEmail, draft: null }), { act: 'added' });
+    if (draft) await cbStepOf(it, ['draft'], cbPatch(fresh, { status: 'review', at: now, by: fresh.by, byEmail: fresh.byEmail, draft: null }), { act: 'added' });
     if (what === 'review') {
       if (!draft) await staRlSave(it, true);
       CB.done = { review: true, brand: X.brand, t: `Sent to the review list: ${n}.`, undo: staAdded([it], cbUndoOf(was, old)) };
     } else {
-      if (draft) await go(['review'], ok); else {
-        Object.assign(it, ok);
-        it.trail.push(ppchEvent('approved'));
-        await staRlSave(it, true);
-      }
-      const batch = 'f' + now.toString(36);
-      await go(['approved'], Object.assign({ status: 'exported', exportedAt: now, exportedBy: me, batch, batchAt: now, batchBy: me }, staBulkKeep(R)));
-      await staBulkFiles(R.rows.map(row => ({ x: it, row })), L.test ? 'test' : 'launch');
+      await cbFileOf(it, R, !!draft);
       CB.done = { brand: X.brand, test: !!L.test, n: L.camps.length, paused: L.state === 'paused', t: `The ${L.test ? 'test ' : ''}file is on this device: ${n}.` };
     }
     if (what !== 'test') { CB.b = null; CB.sel = new Set(); }

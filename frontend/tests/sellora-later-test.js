@@ -59,10 +59,8 @@ const REACH_OK = {
   'ads/search-terms.js staApiCall': ['igApiCall'],
   // a campaign's budget, its bidding, an ad group's bid and state: such a change is only made on the Campaigns page. Behind "typeof CMK !== 'undefined'": without it a kind is named as one not known
   'ads/search-terms.js staMoreKind': ['CMK'],
-  'ads/search-terms.js staBulkRow': ['lnfRows', 'lnfMay', 'LNF_NO', 'igBulkRow'],
-  // cbHold (a launch item's bulk rows, reached from staBulkRow): the Campaign builder's own figures, on its page
-  'ads/builder.js cbPer': ['ADSX'],
-  'ads/builder.js cbPace': ['ADSX'],
+  // (a launch that waited is looked at again by lnfHold, a later name itself: the Campaign builder's own figures, on its page, are reached through it)
+  'ads/search-terms.js staBulkRow': ['lnfRows', 'lnfMay', 'LNF_NO', 'lnfHold', 'igBulkRow'],
 };
 /* The Advertising pages' loaders (every function named ensure… in src/app/ads/) run only once the code is in: showTab calls
  * them after adsCodeWait, and adsPageTurn calls Today's and the Campaign builder's only after adsCodeWaits said no. The test

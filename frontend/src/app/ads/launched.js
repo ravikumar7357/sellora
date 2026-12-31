@@ -2,6 +2,8 @@
  * The third tab of ads/builder.js: the drafts the whole team shares, the words that can be blocked in the old campaigns now, and every campaign
  * made here with where it stands, 25 a page. The maths: ads/launched-calc.js.
  *
+ * And, for whoever may download, until Amazon has taken it once: the test file of every kind of row the builder's Full way writes (lndTestHtml; its rows: launch-file.js lnfTestAll).
+ *
  * Everything is in the shared review list (ST_RL, adsActions): a draft is a launch with the status 'draft' (on no other list of Sellora), a negative
  * suggested here becomes an ordinary "Add negative" change there (kind 'neg', lid: the launch it came from), approved and downloaded like
  * every other. Nothing goes to Amazon from here.
@@ -82,6 +84,40 @@ async function lndDelete(id) {
   renderBuilder();
 }
 
+/* ---------- the test file of every kind of row ---------- */
+// What it is made of, from what the page has read: the brand's best-selling size with a running ad, a word that sold for its product, four other products' ASINs. null: something is missing.
+function lndTestOf(M, b) {
+  const by = f => { const m = new Map(); ((ST.ag[b] || {}).rows || []).forEach(x => { if (f(x)) { const k = x.a + '|' + (x.sku || ''); m.set(k, (m.get(k) || 0) + (Number(x.o) || 0)); } }); return [...m].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).map(x => x[0].split('|')); };
+  const own = by(x => x.st === 'E' && x.sku && staIsAsin(x.a)), me = own.find(x => cbUnits(b, x[1]) > 0) || own[0];
+  if (!me) return null;
+  const pk = ((ST.ag[b] || {}).parent || {})[me[0]] || me[0], w = M.words.find(x => x.brand === b && x.fams.has(pk) && !['own', 'win'].includes(x.box) && !x.sister) || M.words.find(x => x.brand === b && x.fams.has(pk));
+  return lnfTestAll({ pk, prod: cbName(M, b, pk), sku: me[1], asin: me[0], word: (w || {}).t, asins: [...new Set(by(x => staIsAsin(x.a) && x.a !== me[0]).map(x => x[0]))].slice(0, 4), taken: M.names[b] });
+}
+async function lndTestFile(b) {
+  if (CB.busy || !lnfMay()) return;
+  const L = lndTestOf(cbModel(), b), R = L ? lnfRows(L) : { skip: 'it needs a size with a running ad, a word that sold for it, and four other products.' };
+  if (R.skip) { pkMsg('Not made: ' + R.skip, true); return; }
+  CB.busy = 'all|' + b;
+  renderBuilder();
+  try {
+    await ppchNeedPerson();
+    await cbFileOf(lnfItem(b, L, 'A small test: does Amazon take every kind of row of the Full way?', { c: 0, sp: 0, o: 0, s: 0, win: '30d' }), R, false);
+    pkMsg('The test file is on this device.');
+  } catch (e) { pkMsg(`Not downloaded: ${saveErrWhy(e)}`, true); }
+  CB.busy = '';
+  staRlBadge();
+  renderBuilder();
+}
+// (one upload is enough: a bulk file is the same for both brands)
+function lndTestHtml() {
+  const had = lnfTested(ST_RL.items);
+  if (!lnfMay() || (had && had.status === 'done')) return '';
+  const say = had ? `<p class="cb-dim">Downloaded ${staDay(had.exportedAt || had.at)}. Upload it in ${staBrandName(had.brand)}'s Ads console: Campaign manager, Bulk operations, Upload. Keep Amazon's report on it: it names each row Amazon refused.</p>`
+    : '<p class="cb-dim">The builder is getting a second way, Full, where you set everything by hand as at Amazon. This file has one row of every kind that Full will write. Upload it once to see that Amazon takes them. It makes two paused campaigns, so nothing runs and nothing is spent.</p>';
+  return `<section class="lnd-sec lnd-try"><h3 class="cb-h">Test file for Full</h3>${say}<div class="lnd-tb">${had ? '<button type="button" class="ghost" data-cbrl="1">Open the review list</button>'
+    : cbBrands().map(b => `<button type="button" class="ghost" data-lndtest="${b}"${CB.busy ? ' disabled' : ''}>${CB.busy === 'all|' + b ? 'Making the file…' : `Test file for ${staBrandName(b)}`}</button>`).join('')}</div></section>`;
+}
+
 /* ---------- the campaigns ---------- */
 function lndList() {
   return lndCamps({ items: ST_RL.items.filter(x => x && cbBrands().includes(x.brand)), ent: staEnt, pack: b => (RSLS.d || {})[b] || null, tg: b => staTgtsOf(b, '30y') });
@@ -103,7 +139,7 @@ function lndDraw(M) {
   const table = R.length ? `<div class="sta-wrap cb-wrap"><table id="cbTable" class="xl lnd-t"><thead><tr><th>Campaign</th><th>Goal</th><th>Where it stands</th><th class="num">Spend</th><th class="num">Orders</th><th class="num">ACoS</th><th>Next step</th></tr></thead><tbody>${R.slice(pg.from, pg.to).map(r => lndRowHtml(M, r)).join('')}</tbody></table></div>`
       + (F.length ? `<p class="cb-rule">${days ? 'Spend, orders and ACoS since each campaign began' : 'Spend, orders and ACoS of the last 30 days'}${to ? `, to ${staShortDay(to)}` : ''}. The last 7 days still gain orders.</p>` : '')
     : pkEmpty('No campaign was launched from here yet.', '<button type="button" class="sta-btn sm" data-cbtab="build">Build one</button>');
-  $('cbBody').innerHTML = `<div class="lnd">${lndDraftsHtml(M, D)}${lndBlocksHtml(M, W)}<section class="lnd-sec"><h3 class="cb-h">Launched</h3>${table}</section></div>`;
+  $('cbBody').innerHTML = `<div class="lnd">${lndDraftsHtml(M, D)}${lndBlocksHtml(M, W)}${lndTestHtml()}<section class="lnd-sec"><h3 class="cb-h">Launched</h3>${table}</section></div>`;
   adsPager('cbTable', R.length, 'campaigns', renderBuilder);
 }
 
@@ -117,6 +153,7 @@ async function lndClick(at, again) {
     await lndBlock(b ? all.filter(w => w.id === b.dataset.lndblock) : all, b ? b.dataset.lndblock : 'all');
     return true;
   }
+  if ((b = at('[data-lndtest]'))) { if (!b.disabled) await lndTestFile(b.dataset.lndtest); return true; }
   if ((b = at('[data-lnddraft]'))) { const x = lndDraft(b.dataset.lnddraft); if (x) cbDraftOpen(x); renderBuilder(); cbUpTop(); return true; }
   if ((b = at('[data-lnddel]'))) {
     const id = b.dataset.lnddel;

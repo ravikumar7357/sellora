@@ -4807,7 +4807,7 @@ function staRlInView(x) {
   const q = staLow(ST_RL.q);
   if (!q) return true;
   const s = x.stock || {}, d = x.dest || {};
-  const l = ((x.launch || {}).camps || []).flatMap(c => [c.n].concat(c.asins || [], c.skus || [], (c.words || []).map(w => w.t), (c.pages || []).map(p => p.a)));
+  const l = x.launch ? lnfFind(x.launch) : [];
   return [x.term, x.target, x.kw, x.cn, x.agn, x.cid, x.ag, s.asin, s.sku, d.cn, d.agn, x.plc && x.plc.name, x.what].concat(l).some(v => v != null && staLow(v).includes(q));
 }
 // The approved items the bulk file and Apply take: the ticked approved rows of the view on screen, else every approved item
@@ -5392,8 +5392,8 @@ const staPlcStrat = x => { const s = ST_RL.items.filter(y => y && y.kind === 'st
 const staRowsOf = b => (!b || b.skip ? [] : b.rows || [b.row]);
 function staBulkRow(x) {
   if (x.kind === 'stock') return typeof igBulkRow === 'function' ? igBulkRow(x) : { skip: 'Inventory Guard is not loaded.' };   // Inventory Guard's rows (ads/inv-guard.js)
-  if (x.kind === 'launch') {   // the Campaign builder's (ads/launch-file.js); one still waiting is checked again (ads/builder.js cbHold)
-    const no = !lnfMay() ? LNF_NO : ['review', 'approved'].includes(x.status) ? cbHold(x) : '';
+  if (x.kind === 'launch') {   // the Campaign builder's (ads/launch-file.js); one still waiting is checked again (lnfHold)
+    const no = !lnfMay() ? LNF_NO : ['review', 'approved'].includes(x.status) ? lnfHold(x) : '';
     return no ? { skip: no } : lnfRows(x.launch);
   }
   if (x.kind === 'daypart') return { skip: 'A dayparting rule changes bids by the hour: a bulk file cannot carry it. Apply it from Dayparting.' };
