@@ -21,7 +21,7 @@
 // the last save; on: the form is on screen (not a question, nor what was sent); gsure: "Remove this ad group" was pressed once; list: the pasted list that is open (its text); px: a new product target is "expanded"; nw: whose negatives are on screen, the campaign's 'c' or the ad group's 'g'; nmt: the
 // match type a new negative gets; press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen, or 'next': next waits, { brand, camps, note, go: what it is, in words }.
 // ct: product targeting is on Categories; cats: the categories Amazon suggests { key (fuCatKey), busy, err, l: [{ id, t, path, n }] or null (not asked) }.
-// amz: Amazon's suggested bids { key: what they were asked for (fuAmzKey), busy, err, m: Map 'exact|word' → [low, middle, high] or null (none), was: the bids before "Use them all" }.
+// amz: Amazon's suggested bids { key: what they were asked for (fuAmzKey), busy, err, m: Map 'exact|word' → [low, middle, high] or null (none), was: the bids before "Use them all", wasG: of which ad group }.
 // cop: "Copy a campaign" is open, cq: its search; note: what was copied and what not { t, s }; csure: "Remove this campaign" was pressed once.
 const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, px: false, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, cop: false, cq: '', note: null, csure: false, next: null, amz: null, ct: false, cats: null, t: 0 };
 const FU_LS = 'cbFull';
@@ -297,7 +297,7 @@ function fuAmzHtml(X) {
   const lo = got.length ? Math.min(...got.map(x => am.m.get(id(x))[1])) : 0, hi = got.length ? Math.max(...got.map(x => am.m.get(id(x))[1])) : 0, one = X.c.auto ? 'group' : 'keyword';
   return `<div class="fu-ask" role="status">${open.length || (am && am.err) ? `<button type="button" class="ghost" data-fuamz="ask"${busy || !X.g.prods.length ? ' disabled' : ''}>${busy ? 'Asking Amazon…' : got.length || none ? `Ask for the ${open.length} new` : "Amazon's suggested bids"}</button>` : ''}`
     + `<span>${am && am.err ? `<b class="cb-over">${cbEsc(am.err)}</b>` : got.length ? `Amazon suggests ${lo === hi ? staMoney(lo) : `${staMoney(lo)} to ${staMoney(hi)}`} for ${fuS(got.length, one)}.${none ? ` It has no bid for ${none}.` : ''}` : none && !open.length ? `Amazon has no suggested bid for ${none === 1 ? 'it' : 'any of them'}.` : !X.g.prods.length ? 'Add a product first: Amazon answers for the products of the ad group.' : 'What Amazon would bid for these products. Your bids stay as they are.'}</span>`
-    + `${got.length && !all ? `<button type="button" class="sta-linkbtn" data-fuamz="use">Use ${got.length === 1 ? 'it' : 'them all'}</button>` : ''}${am && am.was ? '<button type="button" class="sta-linkbtn" data-fuamz="back">Put my bids back</button>' : ''}</div>`;
+    + `${got.length && !all ? `<button type="button" class="sta-linkbtn" data-fuamz="use">Use ${got.length === 1 ? 'it' : 'them all'}</button>` : ''}${am && am.was && am.wasG === X.g ? '<button type="button" class="sta-linkbtn" data-fuamz="back">Put my bids back</button>' : ''}</div>`;
 }
 // The bid that stands for one of them now, and another put in its place.
 const fuAmzNow = (X, x) => { const g = X.g; return X.c.auto ? (g.auto.find(a => a.k === x.k) || {}).bid : ((g.kw.find(k => k.t === x.t) || { b: {} }).b)[x.k]; };
@@ -597,7 +597,7 @@ async function fuClick(at, again) {
   else if ((b = at('[data-fuamz]'))) {
     const X = fuBuild(), am = fuAmz(X), k = b.dataset.fuamz, l = fuAskList(X.c, X.g);
     if (k === 'ask') { if (!b.disabled) await fuAskBids(); return true; }
-    if (am && k === 'use') { am.was = l.map(x => [x, fuAmzNow(X, x)]); l.forEach(x => { const v = am.m.get(`${x.k}|${x.t}`); if (v) fuAmzSet(X, x, v[1]); }); fuTouch(); } else if (am && am.was) { am.was.forEach(([x, v]) => { if (v != null) fuAmzSet(X, x, v); }); am.was = null; fuTouch(); }
+    if (am && k === 'use') { am.wasG = X.g; am.was = l.map(x => [x, fuAmzNow(X, x)]); l.forEach(x => { const v = am.m.get(`${x.k}|${x.t}`); if (v) fuAmzSet(X, x, v[1]); }); fuTouch(); } else if (am && am.was && am.wasG === X.g) { am.was.forEach(([x, v]) => { if (v != null) fuAmzSet(X, x, v); }); am.was = null; fuTouch(); }
     again(k === 'use' ? '[data-fuamz="back"]' : '[data-fuamz]');
   }
   else if ((b = at('[data-fuamz1]'))) { if (FU.ed) { FU.ed.v = Number(b.dataset.fuamz1).toFixed(2); fuEdShow(); } }

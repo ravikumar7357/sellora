@@ -434,6 +434,7 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   same('…pressed there: that bid alone', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.4 }]);
   await zt('fuamz', 'use');
   same('Use them all: those Amazon has a bid for', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.9 }]);
+  ok('another ad group has nothing to put back', Z.json(`(F => { const c = fuC(F); c.groups.push(Object.assign(JSON.parse(JSON.stringify(c.groups[0])), { n: 'Two' })); F.gi = 1; const h = fuAmzHtml(fuBuild()); c.groups.pop(); F.gi = 0; return !/data-fuamz="back"/.test(h) && /data-fuamz="back"/.test(fuAmzHtml(fuBuild())); })(CB.f)`));
   await zt('fuamz', 'back');
   same('…and back', Z.json('fuG(CB.f).kw.map(k => k.b)'), [{ phrase: 0.7, exact: 0.8 }, { phrase: 0, exact: 0.8 }, { broad: 0.4 }]);
   Z.run(`fuAddKw(fuG(CB.f), ['new one'], ['exact'], () => 0.5); renderBuilder();`);
