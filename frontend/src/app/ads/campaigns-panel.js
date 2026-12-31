@@ -30,8 +30,14 @@ function campsOpenHtml(x) {
 
 /* ---------- the values ---------- */
 const CAMPS_BID = { min: 0.02, max: 1000 }, CAMPS_BUD = { min: 1, max: 10000 };
-// A row by its key: the Campaigns tab's own, else the Parents tab's (a campaign that only the advertised-products report has: ads/campaigns-parents.js).
-const campsGet = (kind, key) => (CAMPS.ix && CAMPS.ix[kind].get(key)) || (CPAR.ix && CPAR.ix[kind] && CPAR.ix[kind].get(key)) || null;
+// A row by its key: of the tab on screen first, so that its figures are of the days on screen; else the other tab's (a campaign that only one of the two reports has).
+const campsGet = (kind, key) => { const own = CAMPS.ix && CAMPS.ix[kind].get(key), par = CPAR.ix && CPAR.ix[kind] && CPAR.ix[kind].get(key); return (cparOn() ? par || own : own || par) || null; };
+// The days a row's figures are of: { from, to, ev: how the review list names them }.
+function campsDays(r) {
+  if (cparOn() && CPAR.ix && r && CPAR.ix[r.kind] && CPAR.ix[r.kind].get(r.key) === r) { const D = cparDays(); return { from: D.from || '', to: D.to || '', ev: cparWin() + 'd' }; }
+  const W = (CAMPS.ix || {}).win || {}, w = campsWin();
+  return { from: W.from || '', to: W.to || '', ev: w === '30' ? 'settled' : staCal(w) ? w : staWinN(w) + 'd' };
+}
 // The campaign and ad group behind a row, for a review item.
 function campsWho(r) {
   const c = r.kind === 'cp' ? r : campsGet('cp', r.cp), g = r.kind === 'ag' ? r : r.kind === 'tg' ? campsGet('ag', r.ag) : null;
@@ -39,12 +45,12 @@ function campsWho(r) {
 }
 // The figures on screen as a change's reason ("Set on Campaigns: $127 spend, $500 sales, ACoS 25.5% · 14 Oct – 12 Nov"), and as the list's own line.
 function campsWhy(r, verb) {
-  const f = r.f, R = campsRates(f), W = (CAMPS.ix || {}).win || {};
+  const f = r.f, R = campsRates(f), W = campsDays(r);
   return `${verb} on Campaigns: ${staMoney0(f.sp)} spend, ${staMoney0(f.s)} sales${R.acos == null ? '' : ', ACoS ' + staPct(R.acos)}${W.from ? ' · ' + staRange(W.from, W.to) : ''}`;
 }
 function campsEv(r) {
-  const f = r.f, w = campsWin();
-  return { c: Math.round(f.c || 0), sp: staR2(f.sp || 0), o: Math.round(f.o || 0), s: staR2(f.s || 0), win: w === '30' ? 'settled' : staCal(w) ? w : staWinN(w) + 'd' };
+  const f = r.f;
+  return { c: Math.round(f.c || 0), sp: staR2(f.sp || 0), o: Math.round(f.o || 0), s: staR2(f.s || 0), win: campsDays(r).ev };
 }
 // A keyword's or target's review item, in the shape Search Term Analysis gives it (so both pages know it is in the list).
 function campsTgItem(r, kind, more) {
@@ -218,6 +224,11 @@ function campsPanelFoot() {
   return `<p class="camps-pnl" role="status" aria-live="polite">${bad.length ? `<span class="sta-bad">${campsEsc(bad[0])}</span>` : n ? `<b>${n} change${n === 1 ? '' : 's'}:</b> ${xs.map(x => campsEsc(campsItemTxt(x))).join(' · ')}` : 'Nothing changed yet.'}</p>`
     + `<div class="camps-pnb"><button type="button" data-campspn="review"${dis}>Send ${n || ''} to review</button><button type="button" class="ghost" data-campspn="bulk"${dis}>Add to bulk file</button>${adsKit(() => pkLockSet()) || ''}</div>`;
 }
+// When Amazon was last asked for these values: they can have been changed there since.
+function campsPanelRead(r) {
+  const at = String(((((ST.ent || {}).d || {})[r.b]) || {}).at || (ST.ent || {}).at || '');
+  return at ? `<p class="camps-pnread">Budget, bidding and on or paused as Amazon had them ${campsEsc(pkWhen(staReadMs(at)))}</p>` : '';
+}
 function campsPanelAct(r, N) {
   const V = CAMPS_PN.v, val = k => (V[k] != null ? V[k] : N[k]), wait = k => campsPanelWait(r, k), off = k => (wait(k) ? ' disabled' : '');
   const line = (t, body, k, tip) => `<div class="camps-pnr"><span class="camps-pnt"><b>${t}</b>${tip ? `<small>${tip}</small>` : ''}</span><span class="camps-pnv">${body}${k ? campsOpenHtml(wait(k)) : ''}</span></div>`;
@@ -228,11 +239,13 @@ function campsPanelAct(r, N) {
     + line('Bidding', known ? seg('strat', [['LEGACY_FOR_SALES', 'Down only', 'Amazon lowers a bid when a sale is less likely'], ['AUTO_FOR_SALES', 'Up and down', 'Amazon raises or lowers a bid by how likely a sale is'], ['MANUAL', 'Fixed', 'Amazon uses your bids as they are']])
       : `<span class="sta-dash" title="Not one of the three kinds that can be set here">${campsEsc(N.strat || '—')}</span>`, 'strat', 'how Amazon may move the bids')
     + CAMPS_PN_PLC.map(k => line(CAMPS_PN_PLC_T[k], `<label class="camps-pni"><span aria-hidden="true">+</span><input type="number" inputmode="numeric" step="1" min="0" max="900" value="${val(k)}" data-campspnin="${k}" aria-label="Extra bid on ${CAMPS_PN_PLC_T[k].toLowerCase()} in percent"${off(k)}><span aria-hidden="true">%</span></label>`, k, `extra bid, now ${N[k]}%`)).join('')
+    + campsPanelRead(r)
     + `<div id="campsPnFoot" class="camps-pnf">${campsPanelFoot()}</div>`;
 }
 function campsPanelWhere(r) {
-  const IX = CAMPS.ix, ags = [...r.kids].map(k => campsGet('ag', k)).filter(Boolean).sort((a, z) => z.f.sp - a.f.sp), href = g => '#camp?' + new URLSearchParams(Object.assign(IX.hasPf && r.pf ? { pf: r.pf } : {}, { cp: r.key }, g ? { ag: g.key } : {})).toString();
-  return `<ul class="camps-pnag">${ags.slice(0, 8).map(g => `<li><a href="${campsEsc(href(g))}" data-campspn="go">${campsEsc(g.name)}</a> <small>${staMoney0(g.f.sp)} spend · ${staInt(g.kids.size)} target${g.kids.size === 1 ? '' : 's'}</small></li>`).join('')}</ul>`
+  const IX = CAMPS.ix, ags = [...r.kids].map(k => campsGet('ag', k)).filter(Boolean).sort((a, z) => z.f.sp - a.f.sp), pf = ((IX && IX.cp.get(r.key)) || r).pf, tgts = g => ((IX && IX.ag.get(g.key)) || g).kids.size,
+    href = g => '#camp?' + new URLSearchParams(Object.assign(IX && IX.hasPf && pf ? { pf } : {}, { cp: r.key }, g ? { ag: g.key } : {})).toString();
+  return `<ul class="camps-pnag">${ags.slice(0, 8).map(g => `<li><a href="${campsEsc(href(g))}" data-campspn="go">${campsEsc(g.name)}</a> <small>${staMoney0(g.f.sp)} spend${tgts(g) ? ` · ${staInt(tgts(g))} target${tgts(g) === 1 ? '' : 's'}` : ''}</small></li>`).join('')}</ul>`
     + `<p><a class="sta-linkbtn" href="${campsEsc(href())}" data-campspn="go">Open its ad groups${ags.length > 8 ? `, all ${staInt(ags.length)}` : ''}: default bids, and each on or paused</a></p>`;
 }
 function campsPanelOpen(key) {
@@ -240,8 +253,8 @@ function campsPanelOpen(key) {
   if (!N || typeof pkDrawerOpen !== 'function') return false;
   campsPopClose();
   Object.assign(CAMPS_PN, { key, v: {}, bad: {} });
-  const R = campsRates(r.f), W = (CAMPS.ix || {}).win || {};
-  pkDrawerOpen({ key: 'camp:' + key, title: r.name, sub: `${campsEsc(staBrandName(r.b))} · ${staMoney0(r.f.sp)} spend · ${staMoney0(r.f.s)} sales${R.acos == null ? '' : ' · ACoS ' + staPct(R.acos)}${W.from ? ' · ' + campsEsc(staRange(W.from, W.to)) : ''}`,
+  const R = campsRates(r.f), W = campsDays(r);
+  pkDrawerOpen({ key: 'camp:' + key, title: r.name, sub: `${campsEsc(staBrandName(r.b))} · whole campaign: ${staMoney0(r.f.sp)} spend · ${staMoney0(r.f.s)} sales${R.acos == null ? '' : ' · ACoS ' + staPct(R.acos)}${W.from ? ' · ' + campsEsc(staRange(W.from, W.to)) : ''}`,
     act: campsPanelAct(r, N), where: campsPanelWhere(r), history: pkHistoryHtml(x => x.brand === r.b && String(x.cid) === String(r.id), 'No change by Sellora in this campaign yet.'),
     titles: { act: 'Change this campaign', where: 'Its ad groups', history: 'Changes made from Sellora' } });
   return true;
