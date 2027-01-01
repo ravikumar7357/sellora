@@ -780,6 +780,13 @@ had one hidden view ("By target").
   those that are missing and makes a file with only them, for the campaign and ad group as they are at Amazon (`lndMissFile`; a step `missing-rows` in the launch's history). For 14 days
   (`LND.TOOK`), as people change a campaign later on; a test file's always. Product ads are known to be missing only while `adIds` is read. A campaign that is not there while the others of
   its file are was refused, and has a file of its own.
+- **Part 7, what Amazon would bid** (`fuAskBids`, `fuAmzHtml`): a press asks Amazon, through new Sellora's backend (`?route=ads:bids`, `ask-amazon.ts`), for the products and the bidding of the ad group on
+  screen. Its middle figure stands under each bid, the range in the open bid; nothing changes until "Use" is pressed, and then the person's own bids can be put back. Another product or another bidding
+  and the answer is gone. **Not proven with a real answer of Amazon's yet.**
+- **Categories to target** (`fuCatsHtml`, `fuAskCats`; an ad group's `cats`): under Product targeting, "Categories" asks Amazon which ones suit the products of the ad group (`?route=ads:cats`): the file needs
+  Amazon's number of a category, which nobody knows by heart. One added can be narrowed by a price (under or over) and by stars, as the bulk file's `category="…" price<… rating>…` (`lnfCat`). A brand or a
+  price from–to is not offered: how the file writes it is not known for sure. Amazon's record names a category where the file has its number, so "what Amazon took" finds it by its name, and a copy of a
+  campaign leaves its categories behind and says so.
 - Tests: `tests/ads-builder-full-test.js` (the file), `ads-builder-full-page-test.js` (the form), `sellora-ads-builder-full-chrome-test.js` (in a real browser).
 
 **The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by

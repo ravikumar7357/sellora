@@ -84,8 +84,8 @@ export class AdsApi implements AdsLogin {
     return body.access_token;
   }
 
-  /** AdsApi.gs adsCall_(path, method, payload, profileId, accept), for one brand. */
-  async adsCall_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown, profileId?: string | number, accept?: string): Promise<T> {
+  /** AdsApi.gs adsCall_(path, method, payload, profileId, accept), for one brand. type: what is sent, where Amazon names it otherwise than what it answers (none: accept says both). */
+  async adsCall_<T = unknown>(brand: Brand, path: string, method = 'get', payload?: unknown, profileId?: string | number, accept?: string, type?: string): Promise<T> {
     guardAmazonWrite('Ads API', this.cfg.AMAZON_WRITES === '1', method, path, this.log);
     const headers: Record<string, string> = {
       Authorization: 'Bearer ' + await this.adsToken_(brand),
@@ -95,7 +95,7 @@ export class AdsApi implements AdsLogin {
     if (accept) headers.Accept = accept;
     const resp = await this.calls.watch({ api: 'Ads API', brand, method, path, payload }, () => urlFetch(this.adsHost_(brand) + path, {
       method, muteHttpExceptions: true, headers,
-      ...(payload ? { contentType: accept || 'application/json', payload: JSON.stringify(payload) } : {}),
+      ...(payload ? { contentType: type || accept || 'application/json', payload: JSON.stringify(payload) } : {}),
     }, this.doFetch));
     const text = resp.getContentText();
     if (resp.getResponseCode() >= 300) throw new Error('Ads API ' + resp.getResponseCode() + ' on ' + path + ' :: ' + text);

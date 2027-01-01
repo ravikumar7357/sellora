@@ -5,7 +5,7 @@
  *   { v: 1, brand, id, up (the draft it is, as in cbNew), camps: [campaign], ci, gi (the campaign and ad group on screen), mt: [the match types a new keyword gets], from: 'now' | 'def'
  *     (its bid: what you pay a click now, or the ad group's default), at (ms, last changed) }
  *   a campaign  { n (its name; '' until typed: Sellora names it after its product), state, start, end ('YYYY-MM-DD' or ''), pf, bud, auto, strat, plc: { top, rest, page }, neg, negA, groups }
- *   an ad group { n, bid (default), prods: [{ sku, asin }], pt: it targets products, not keywords (Amazon: one or the other), kw: [{ t, b: { broad?, phrase?, exact? } }], pages: [{ a, x: expanded, bid }], auto: [{ k, on, bid }],
+ *   an ad group { n, bid (default), prods: [{ sku, asin }], pt: it targets products, not keywords (Amazon: one or the other), kw: [{ t, b: { broad?, phrase?, exact? } }], pages: [{ a, x: expanded, bid }], cats: [{ id, t, path, pr, p, r, bid }] (categories: launch-file.js), auto: [{ k, on, bid }],
  *     neg, negA }. What the other choice holds waits in it, and is not in the file.
  *   kw's b holds the match types that are on, each with its bid; 0 is "the ad group's default bid". The rest is as launch-file.js has it.
  * fuLaunch makes the launch of it (v: 2), from which the file is written.
@@ -21,7 +21,7 @@ const FUC = {
 };
 const FU_MT = ['broad', 'phrase', 'exact'];
 const fuAuto = () => LNF_AUTO.map(([k]) => ({ k, on: true, bid: 0 }));
-const fuGroup = (n, bid) => ({ n, bid, prods: [], pt: false, kw: [], pages: [], auto: fuAuto(), neg: [], negA: [] });
+const fuGroup = (n, bid) => ({ n, bid, prods: [], pt: false, kw: [], pages: [], cats: [], auto: fuAuto(), neg: [], negA: [] });
 const fuCamp = (bid, bud) => ({ n: '', state: 'paused', start: '', end: '', pf: '', bud, auto: false, strat: LNF.STRATEGY, plc: { top: 0, rest: 0, page: 0 }, neg: [], negA: [], groups: [fuGroup('Ad group 1', bid)] });
 const fuNew = (brand, bid, bud) => ({ v: 1, brand, id: '', up: 0, camps: [fuCamp(bid, bud)], ci: 0, gi: 0, mt: ['phrase', 'exact'], from: 'now', at: 0 });
 // The campaign and the ad group on screen.
@@ -29,7 +29,7 @@ const fuC = F => F.camps[Math.min(F.ci || 0, F.camps.length - 1)], fuG = F => { 
 const fuText = t => lnfText(t).toLowerCase();
 const fuLong = t => t.split(' ').length > STA.KW.words || t.length > STA.KW.chars;
 // Has anything been put into it? (An untouched form is not worth keeping or asking about.)
-const fuHeld = F => !!F && (F.camps.length > 1 || F.camps.some(c => lnfTyped(c.n) || c.groups.length > 1 || c.neg.length || c.negA.length || c.groups.some(g => g.prods.length || g.kw.length || g.pages.length || g.neg.length || g.negA.length)));
+const fuHeld = F => !!F && (F.camps.length > 1 || F.camps.some(c => lnfTyped(c.n) || c.groups.length > 1 || c.neg.length || c.negA.length || c.groups.some(g => g.prods.length || g.kw.length || g.pages.length || g.cats.length || g.neg.length || g.negA.length)));
 
 /* ---------- keywords ---------- */
 // Lines, commas and semicolons part them. → { list: [text, once each], long: [text] }.
@@ -80,7 +80,9 @@ function fuAddRows(g, rows, mt, bidOf) {
 }
 // The keywords of an ad group, one for each match type; its products. (None of the kind it does not target.)
 const fuOnes = g => (g.pt ? [] : g.kw).flatMap(k => FU_MT.filter(m => k.b[m] != null).map(m => ({ t: k.t, mt: m, bid: k.b[m] || g.bid })));
-const fuPages = g => (g.pt ? g.pages : []);
+const fuPages = g => (g.pt ? g.pages : []), fuCats = g => (g.pt ? g.cats : []);
+// How many products and categories an ad group targets.
+const fuTgN = g => fuPages(g).length + fuCats(g).length, fuCatN = n => (n === 1 ? '1 category' : `${staInt(n)} categories`);
 /** Products to target into an ad group, alone (x: false) or with those like them. One that is there so already stays as it is. → { add, had }. */
 function fuAddPages(g, list, x, bidOf) {
   const n = { add: 0, had: 0 };
@@ -147,9 +149,9 @@ function fuFree(name, used, keep) {
 function fuCampsOf(L, o) {
   return lnfForms(L).map(f => Object.assign(fuCamp(0, f.bud), { n: fuFree(f.n, o.used, !o.copy), state: !o.copy && f.state === 'enabled' ? 'enabled' : 'paused', end: o.copy ? '' : f.end || '', pf: f.pf || '', auto: !!f.auto, strat: LNF_STRAT[f.strat] ? f.strat : LNF.STRATEGY,
     plc: Object.assign({ top: 0, rest: 0, page: 0 }, f.plc), neg: (f.neg || []).map(x => ({ t: x.t, mt: x.mt })), negA: (f.negA || []).slice(), groups: f.groups.map(g => {
-      const G = Object.assign(fuGroup(g.n, g.bid), { prods: (g.skus || []).map((sku, i) => ({ sku, asin: (g.asins || [])[i] || '' })), neg: (g.neg || []).map(x => ({ t: x.t, mt: x.mt })), negA: (g.negA || []).slice(), pages: (g.pages || []).map(p => ({ a: p.a, x: !!p.x, bid: p.bid || 0 })) });
+      const G = Object.assign(fuGroup(g.n, g.bid), { prods: (g.skus || []).map((sku, i) => ({ sku, asin: (g.asins || [])[i] || '' })), neg: (g.neg || []).map(x => ({ t: x.t, mt: x.mt })), negA: (g.negA || []).slice(), pages: (g.pages || []).map(p => ({ a: p.a, x: !!p.x, bid: p.bid || 0 })), cats: (g.cats || []).map(x => Object.assign({}, x)) });
       (g.words || []).forEach(w => fuAddKw(G, [fuText(w.t)], [w.mt], () => w.bid || 0));
-      G.pt = !G.kw.length && G.pages.length > 0;
+      G.pt = !G.kw.length && G.pages.length + G.cats.length > 0;
       if ((g.auto || []).length) G.auto = fuAuto().map(a => { const y = g.auto.find(z => z.k === a.k); return y ? { k: a.k, on: !!y.on, bid: y.bid || 0 } : a; });
       return G;
     }) }));
@@ -200,14 +202,14 @@ function fuShort(names) {
 function fuLaunch(F, o) {
   const camps = F.camps.map((c, i) => ({ n: lnfTyped(c.n) || o.name(c, i), state: c.state, start: c.start || '', end: c.end || '', pf: c.pf || '', bud: c.bud, auto: !!c.auto, strat: c.strat, plc: Object.assign({}, c.plc),
     neg: c.neg.map(x => Object.assign({}, x)), negA: c.negA.slice(), words: [], skus: [],
-    groups: c.groups.map(g => ({ n: lnfTyped(g.n), bid: g.bid, skus: g.prods.map(p => p.sku), asins: g.prods.map(p => p.asin), words: c.auto ? [] : fuOnes(g), pages: c.auto ? [] : fuPages(g).map(p => ({ a: p.a, x: !!p.x, bid: p.bid || g.bid })),
+    groups: c.groups.map(g => ({ n: lnfTyped(g.n), bid: g.bid, skus: g.prods.map(p => p.sku), asins: g.prods.map(p => p.asin), words: c.auto ? [] : fuOnes(g), pages: c.auto ? [] : fuPages(g).map(p => ({ a: p.a, x: !!p.x, bid: p.bid || g.bid })), cats: c.auto ? [] : fuCats(g).map(x => ({ id: x.id, t: x.t, path: x.path, pr: x.pr, p: x.pr ? x.p : 0, r: x.r, bid: x.bid || g.bid })),
       auto: c.auto ? g.auto.map(a => ({ k: a.k, on: a.on, bid: a.bid || g.bid })) : [], neg: g.neg.map(x => Object.assign({}, x)), negA: g.negA.slice() })) }));
   return { v: 2, goal: 'full', pk: o.pk || '', prod: lnfText(o.prod) || o.pk || '', state: camps.some(c => c.state === 'enabled') ? 'enabled' : 'paused', start: '', tgt: 0, camps };
 }
 
 /* ---------- money ---------- */
 // The bids of a campaign that are on.
-const fuBids = c => c.groups.flatMap(g => (c.auto ? g.auto.filter(a => a.on).map(a => a.bid || g.bid) : fuOnes(g).map(x => x.bid).concat(fuPages(g).map(p => p.bid || g.bid)))).filter(b => b > 0);
+const fuBids = c => c.groups.flatMap(g => (c.auto ? g.auto.filter(a => a.on).map(a => a.bid || g.bid) : fuOnes(g).map(x => x.bid).concat(fuPages(g).concat(fuCats(g)).map(p => p.bid || g.bid)))).filter(b => b > 0);
 // The most a click can cost at a placement, for a bid.
 const fuMost = (c, bid, k) => staR2(bid * (1 + (Number(c.plc[k]) || 0) / 100) * (c.strat === 'AUTO_FOR_SALES' ? 2 : 1));
 /** { top: the highest bid (0 when none is on), most: the most a click can cost, at: the placement that is so, avg, clicks: how many clicks a day's budget buys at the average bid }. */
@@ -233,7 +235,7 @@ function fuMoneyAll(F) {
  */
 function fuPoints(F, o) {
   let at = null;
-  const out = [], put = (tone, k, t, s, part, take, lab) => out.push({ tone, k, t, s: s || '', part: part || '', out: take || '', lab: lab || '', c: at }), PART = { n: 'set', bud: 'set', end: 'set', pf: 'set', strat: 'bid', plc: 'bid', groups: 'ag', bid: 'ag', skus: 'ag', target: 'tgt', words: 'tgt', pages: 'tgt', auto: 'tgt', neg: 'neg', negA: 'neg' };
+  const out = [], put = (tone, k, t, s, part, take, lab) => out.push({ tone, k, t, s: s || '', part: part || '', out: take || '', lab: lab || '', c: at }), PART = { n: 'set', bud: 'set', end: 'set', pf: 'set', strat: 'bid', plc: 'bid', groups: 'ag', bid: 'ag', skus: 'ag', target: 'tgt', words: 'tgt', pages: 'tgt', cats: 'tgt', auto: 'tgt', neg: 'neg', negA: 'neg' };
   const S = n => (n === 1 ? '' : 's'), few = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
   o.faults.forEach((f, i) => { at = f.c == null ? null : f.c; put(f.todo ? 'todo' : 'bad', `f${i}`, f.t, o.many && f.g != null ? `In ${o.many[f.c] ? `"${o.many[f.c]}"` : 'the campaign without a name'}` : '', f.g != null && f.f === 'n' ? 'ag' : PART[f.f] || 'set', f.dup ? `name|${f.c}` : '', f.dup ? 'Use a free name' : ''); });
   at = null;
@@ -318,6 +320,7 @@ function fuUnpack(d) {
   const neg = v => l(v).filter(x => x.t && STA.NEG[x.mt]).map(x => ({ t: s(x.t), mt: x.mt })), asins = v => l(v).map(x => s(x).toUpperCase()).filter(staIsAsin);
   const group = g => ({ n: s(g.n), bid: n(g.bid), prods: l(g.prods).filter(p => p.sku).map(p => ({ sku: s(p.sku), asin: s(p.asin) })), pt: !!g.pt,
     kw: l(g.kw).filter(k => k.t).map(k => ({ t: s(k.t), b: Object.fromEntries(FU_MT.filter(m => k.b && k.b[m] != null).map(m => [m, n(k.b[m])])) })), pages: l(g.pages).filter(p => staIsAsin(p.a)).map(p => ({ a: s(p.a).toUpperCase(), x: !!p.x, bid: n(p.bid) })),
+    cats: l(g.cats).filter(x => /^\d+$/.test(s(x.id))).map(x => ({ id: s(x.id), t: s(x.t), path: s(x.path), pr: ['<', '>'].includes(x.pr) ? x.pr : '', p: n(x.p), r: [1, 2, 3, 4].includes(x.r) ? x.r : 0, bid: n(x.bid) })),
     auto: LNF_AUTO.map(([k]) => { const a = l(g.auto).find(x => x.k === k) || { on: true, bid: 0 }; return { k, on: a.on !== false, bid: n(a.bid) }; }), neg: neg(g.neg), negA: asins(g.negA) });
   const camps = d.camps.filter(c => c && l(c.groups).length).map(c => ({ n: s(c.n), state: c.state === 'enabled' ? 'enabled' : 'paused', start: day(c.start), end: day(c.end), pf: /^\d+$/.test(s(c.pf)) ? s(c.pf) : '', bud: n(c.bud), auto: !!c.auto, strat: LNF_STRAT[c.strat] ? c.strat : LNF.STRATEGY,
     plc: Object.fromEntries(LNF_PLC.map(([k]) => [k, Math.min(LNF.PLC_MAX, Math.round(n((c.plc || {})[k])))])), neg: neg(c.neg), negA: asins(c.negA), groups: l(c.groups).map(group) }));

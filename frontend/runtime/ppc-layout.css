@@ -1743,6 +1743,12 @@ html.sx-on body.sx-ads button.fu-sq.on{border:1.5px solid var(--brand);backgroun
 html.sx-on body.sx-ads button.fu-sq.on.is-def{font-weight:500}
 html.sx-on body.sx-ads button.fu-sq.on.is-run{border-color:color-mix(in srgb,var(--act) 55%,var(--card));background:color-mix(in srgb,var(--act) 12%,var(--card));color:var(--act-ink)}
 html.sx-on body.sx-ads .fu-sq small{display:block;font-size:11px;font-weight:600}
+html.sx-on body.sx-ads .fu-sq small.fu-am{font-weight:500;color:var(--muted)}
+html.sx-on body.sx-ads .fu-ask{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:14px 0 0;padding:10px 12px;border-radius:var(--r-row);background:var(--soft);font-size:13px}
+html.sx-on body.sx-ads .fu-ask>span{flex:1 1 240px;min-width:0}
+html.sx-on body.sx-ads .fu-ask>button{flex:none;margin:0}
+html.sx-on body.sx-ads .fu-ed dd .sta-linkbtn{margin:0;padding:0;font-size:13px;font-weight:700}
+html.sx-on body.sx-ads .fu-ed dd small{font-weight:400;color:var(--muted)}
 html.sx-on body.sx-ads button.fu-sq:focus-visible{outline:none;box-shadow:var(--ring)}
 html.sx-on body.sx-ads button.fu-more{margin:12px 0 0}
 html.sx-on body.sx-ads .fu-none{margin-top:14px}
@@ -1761,6 +1767,14 @@ html.sx-on body.sx-ads .fu-tn a:hover{text-decoration:underline;text-underline-o
 html.sx-on body.sx-ads :is(.fu-tn small,.fu-payn){color:var(--muted)}
 html.sx-on body.sx-ads .fu-tgs .seg{flex:none}
 html.sx-on body.sx-ads .fu-tgs .fu-sqc{position:relative;flex:none;width:92px}
+html.sx-on body.sx-ads .fu-tk{margin:0 0 14px}
+html.sx-on body.sx-ads .fu-ask.is-cat{margin-top:0}
+html.sx-on body.sx-ads .fu-cats{max-height:300px;margin:12px 0 0;overflow:auto}
+html.sx-on body.sx-ads .fu-cats li>button{margin:0 4px 0 0}
+html.sx-on body.sx-ads .fu-cfrom{margin-top:12px}
+html.sx-on body.sx-ads .fu-ref{display:flex;align-items:center;flex:none;gap:8px}
+html.sx-on body.sx-ads .fu-ref select{width:auto;height:36px;min-height:36px;margin:0}
+html.sx-on body.sx-ads .fu-ref .cb-inb{width:92px}
 html.sx-on body.sx-ads button.fu-sw{flex:none;position:relative;width:40px;height:24px;min-height:0;margin:0;padding:0;border:0;border-radius:var(--r-pill);background:color-mix(in srgb,var(--muted) 55%,var(--card));box-shadow:none;cursor:pointer}
 html.sx-on body.sx-ads button.fu-sw>i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--card);transition:left .12s}
 html.sx-on body.sx-ads button.fu-sw[aria-checked="true"]{background:var(--accent)}
@@ -1889,6 +1903,7 @@ html.sx-on body.sx-ads .fu-bar{display:none}
   html.sx-on body.sx-ads #cbAgain{order:4}
   html.sx-on body.sx-ads :is(#cbToFull,#cbCopy){order:3;flex:1 1 auto;height:44px;min-height:44px;margin:0}
   html.sx-on body.sx-ads :is(#cbToFull,#cbCopy):not(.hide)~#cbAgain{flex:1 1 auto}
+  html.sx-on body.sx-ads .fu-ask>button{min-height:44px}
   html.sx-on body.sx-ads #fuCq{height:44px;min-height:44px;font-size:16px}
   html.sx-on body.sx-ads :is(.fu-cps button,.fu-side>.sta-linkbtn,.lnd-next button.lnd-copy){min-height:44px}
   html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-bar{padding:0 0 12px}
@@ -1948,6 +1963,11 @@ html.sx-on body.sx-ads .fu-bar{display:none}
   html.sx-on body.sx-ads .fu-tgs>li>.seg .segbtn{flex:1 1 0;justify-content:center;min-height:40px;text-align:center}
   html.sx-on body.sx-ads .fu-tgs>li>.cb-x{position:absolute;top:6px;right:-6px}
   html.sx-on body.sx-ads .fu-tgs .fu-sqc{position:static}
+  html.sx-on body.sx-ads .fu-tgs>.fu-ct .fu-ref{flex:1 0 100%;flex-wrap:wrap}
+  html.sx-on body.sx-ads .fu-ref select{flex:1 1 40%;height:46px}
+  html.sx-on body.sx-ads .fu-tgs>.fu-ct .fu-sqc{width:100%}
+  html.sx-on body.sx-ads .fu-ct button.fu-sq::before{content:"Bid ";font-weight:400}
+  html.sx-on body.sx-ads .fu-ref .cb-inb{height:46px}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-tn{flex:1 1 0}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-payn{order:4;flex:1 0 100%;box-sizing:border-box;margin:-6px 0 0;padding-left:52px}
   html.sx-on body.sx-ads .fu-tgs.is-auto .fu-payn:empty{display:none}

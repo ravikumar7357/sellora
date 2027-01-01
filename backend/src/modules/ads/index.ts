@@ -23,6 +23,7 @@ import { aiPlan_ } from './plan.ts';
 import { adsJobs } from './timers/jobs.ts';
 import { daypartGet, daypartPut } from './daypart.ts';
 import { daypartOrders } from './daypart-orders.ts';
+import { adsBids, adsCats } from './ask-amazon.ts';
 
 const route = (key: string, replaces: string, run: (d: AdsDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'ads', replaces,
@@ -56,6 +57,9 @@ export const routes: RouteHandler[] = [
   /* 17 Dec 2026, NEW route: when customers buy, by Pacific weekday × hour, from the orders in new Sellora's Supabase
    * (daypart-orders.ts) — Dayparting's data until Amazon Marketing Stream brings ad spend by hour. Read only. */
   { key: 'daypart:orders', module: 'ads', replaces: 'NEW — no Apps Script function', handle: c => daypartOrders(c.services.orders, c.query.brand, c.query.days, Date.now, c.services.scriptCache) },
+  /* 31 Dec 2026, NEW route: Amazon's suggested bids and categories for an ad group that is being set up in the Campaign builder (ask-amazon.ts). Questions to Amazon, for a signed-in person. */
+  route('POST ads:cats', 'NEW — no Apps Script function', (d, c) => adsCats(d, c.body as Record<string, unknown>, c.who)),
+  route('POST ads:bids', 'NEW — no Apps Script function', (d, c) => adsBids(d, c.body as Record<string, unknown>, c.who)),
 ];
 
 export const MODULE = { name: 'ads', owner: 'Vishesh', routes, jobs: adsJobs };

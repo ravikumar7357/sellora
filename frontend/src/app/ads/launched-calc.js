@@ -39,7 +39,7 @@ function lndFileRows(x, c) {
 }
 /**
  * What Amazon has of one campaign of a launch (the i-th): { n: [[kind, rows in the file, rows at Amazon (null: not known)]], all, miss: [{ t: in words, row: what adds it to the campaign }], ask: rows that
- * are not known }; null: the campaign is not there, or its file is not known.
+ * are not known, cat: how many of those are categories }; null: the campaign is not there, or its file is not known.
  * o: { cid: its ID there, R: the brand's record as it was read (adEntities), ads: its product ads { whole: is it all of them, l: [{ cid, ag, sku }] } }.
  */
 function lndTook(x, i, o) {
@@ -49,8 +49,10 @@ function lndTook(x, i, o) {
   const G = new Map(Object.entries(R.ag || {}).filter(g => String(g[1][0]) === cid).map(([id, g]) => [lnfLow(g[1]), id])), at = new Map(rows.filter(r => r.Entity === 'Ad Group').map(r => [r['Ad Group ID'], G.get(lnfLow(r['Ad Group Name'])) || '']));
   const kw = of(R.kw, k => `${k[1]}|${low(k[3])}|${staLow(k[4])}`), tg = of(R.tg, t => `${t[1]}|${staLow(t[3])}`), mt = m => (/PHRASE/i.test(m) ? 'p' : /EXACT/i.test(m) ? 'x' : 'a');
   const neg = of(R.neg, n => `${n[0] === 'cp' ? '' : n[3]}|${mt(n[5])}|${mt(n[5]) === 'a' ? staLow(n[4]) : low(n[4])}`), ads = new Set(o.ads.l.filter(a => String(a.cid) === cid).map(a => `${a.ag}|${a.sku}`)), plc = LNF_PLC.map(p => p[1]);
+  // (Amazon's record names a category where the file has its number: a category is there when one of these names, narrowed alike, is; not known when the ad group has others)
+  const cats = new Map((c.groups || []).flatMap(g => (g.cats || []).map(y => [lnfCat(y), y]))), plain = s => staLow(s).replace(/(\.\d*?)0+(?=\D|$)/g, '$1').replace(/\.(?=\D|$)/g, ''), catAt = (ag, y) => { const l = (R.tg || []).filter(t => String(t[1]) === ag && /^category=/i.test(String(t[3]))).map(t => plain(t[3])); return l.includes(plain(lnfCat(y))) || l.includes(plain(lnfCat(Object.assign({}, y, { id: y.t })))) || (l.length ? null : false); };
   const n = new Map(LND_ROWS.map(([k]) => [k, [0, 0, 0]])), miss = [];
-  let ask = 0;
+  let ask = 0, cat = 0;
   rows.forEach(r => {
     const e = r.Entity, k = /Negative/.test(e) ? 'Neg' : e, ag = r['Ad Group ID'] ? at.get(r['Ad Group ID']) : null, gone = ag === '', w = r['Keyword Text'] || '', x1 = r['Product Targeting Expression'] || '', auto = LNF_AUTO.find(a => a[1] === x1), N = n.get(k);
     let ok = true, t = '', more = {};
@@ -60,6 +62,7 @@ function lndTook(x, i, o) {
     else if (e === 'Product Ad') { ok = !gone && (ads.has(`${ag}|${r.SKU}`) || (o.ads.whole ? false : null)); t = r.SKU; }
     else if (e === 'Keyword') { ok = !gone && kw.has(`${ag}|${low(w)}|${r['Match Type']}`); t = `${w} (${r['Match Type']})`; }
     else if (k === 'Neg') { const m = w ? mt(r['Match Type']) : 'a'; ok = !gone && neg.has(`${ag || ''}|${m}|${w ? low(w) : staLow(x1)}`); t = `not ${w || x1.replace(/^asin="|"$/g, '')} (${m === 'p' ? 'negative phrase' : m === 'x' ? 'negative exact' : 'negative product'}${ag == null ? ', whole campaign' : ''})`; }
+    else if (cats.has(x1)) { ok = !gone && catAt(ag, cats.get(x1)); t = `${lnfCatTxt(cats.get(x1))} (category)`; }
     else if (e === 'Product Targeting') {
       const y = gone ? null : tg.get(`${ag}|${staLow(x1)}`), def = y && num(((R.ag || {})[ag] || [])[2]);
       ok = !!y && (!auto || (cbOn(y[5]) === (r.State !== 'paused') && !(num(y[4]) === def && Math.abs(num(r.Bid) - def) >= 0.005)));
@@ -67,9 +70,9 @@ function lndTook(x, i, o) {
       if (y && !ok) more = { 'Operation': 'Update', 'Product Targeting ID': String(y[0]) };
     }
     N[0]++;
-    if (ok) N[1]++; else if (ok === null) { N[2]++; ask++; } else miss.push({ t, row: Object.assign({}, r, { 'Campaign ID': cid }, r['Ad Group ID'] ? { 'Ad Group ID': ag || r['Ad Group ID'] } : {}, more) });
+    if (ok) N[1]++; else if (ok === null) { N[2]++; ask++; if (cats.has(x1)) cat++; } else miss.push({ t, row: Object.assign({}, r, { 'Campaign ID': cid }, r['Ad Group ID'] ? { 'Ad Group ID': ag || r['Ad Group ID'] } : {}, more) });
   });
-  return { n: LND_ROWS.filter(([k]) => n.get(k)[0]).map(([k, t]) => { const y = n.get(k); return [t, y[0], y[2] ? null : y[1]]; }), all: rows.length, miss, ask };
+  return { n: LND_ROWS.filter(([k]) => n.get(k)[0]).map(([k, t]) => { const y = n.get(k); return [t, y[0], y[2] ? null : y[1]]; }), all: rows.length, miss, ask, cat };
 }
 // The day a campaign was made (ms): Amazon's own, else when it was seen there or downloaded.
 const lndMade = (x, rec) => Number(rec && rec[8]) || x.doneAt || x.exportedAt || 0;
