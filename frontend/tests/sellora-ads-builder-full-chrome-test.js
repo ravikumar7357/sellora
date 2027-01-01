@@ -1,0 +1,180 @@
+/* OUR OWN TEST: Advertising › Campaign builder, the Full way (from 31 Dec 2026), in a real browser: a campaign set by hand, with real clicks and keys
+ * What it checks: products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
+ * again; nothing beside or under something else at 1760, 1440, 1280 and 900 px; on a phone one part at a time, the line at the bottom, the bid from below, big buttons; readable in light and dark.
+ * With headless Chrome, over tests/sellora-ads-builder-links-harness.js: made-up figures, nothing real reached or saved. The sums: tests/ads-builder-full-page-test.js.
+ * Without Chrome: SKIP, exit 0 — except in CI (CI=true), where it is required.
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | phone */
+'use strict';
+const { run, ok, eq, sleep, J } = require('./sellora-ads-builder-links-harness.js');
+
+run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll, builder, sideways, still, pale, part }) => {
+  const key = async (k, code, vk, text) => { await H.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk, text }); await H.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); await sleep(120); };
+  const enter = () => key('Enter', 'Enter', 13, '\r'), tab = () => key('Tab', 'Tab', 9), type = async t => { await H.send('Input.insertText', { text: t }); await sleep(60); };
+  // into a field: a click, all of it picked, then typed
+  const into = async (sel, t) => { await press(sel); await ev(`(e => { if (e.select) e.select(); })(document.activeElement)`); await type(t); };
+  const F = () => Hm('(F => F && ({ camps: F.camps, id: F.id, mt: F.mt }))(CB.f)'), kw = async () => (await F()).camps[0].groups[0].kw, at = () => ev(`(a => a.id || Object.keys(a.dataset || {}).map(k => k + '=' + a.dataset[k]).join() || a.tagName)(document.activeElement)`);
+  const box = sel => ev(`(e => { if (!e) return null; const b = e.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; })(document.querySelector(${J(sel)}))`);
+  const items = () => ev(`[...window.__FB.STORE].filter(([p, v]) => p.startsWith('adsActions/') && v.launch && v.launch.goal === 'full').map(([p, v]) => ({ status: v.status, n: v.launch.camps[0].n, bud: v.launch.camps[0].bud, why: v.why, rows: (v.bulkRows || []).map(r => r.Entity) }))`);
+  // what lies over something else, or sticks out of its part: buttons, fields and words of the form
+  const clash = () => ev(`(() => { const out = [], all = [...document.querySelectorAll('#cbBody .fu-part :is(button,input,select,textarea), #cbBody .fu-check :is(button,li,dl > div)')].filter(e => { const b = e.getBoundingClientRect(); return b.width && b.height && !e.closest('.fu-ed'); });
+    const B = all.map(e => [e, e.getBoundingClientRect(), e.closest('.fu-part, .fu-check').getBoundingClientRect()]), nm = e => (e.getAttribute('aria-label') || e.dataset.fu || e.textContent || e.className).trim().slice(0, 40);
+    B.forEach(([e, b, p], i) => { if (b.left < p.left - 1 || b.right > p.right + 1) out.push(nm(e) + ' sticks out');
+      for (let j = i + 1; j < B.length; j++) { const [f, c] = B[j]; if (e.contains(f) || f.contains(e)) continue; if (Math.min(b.right, c.right) - Math.max(b.left, c.left) > 2 && Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top) > 2) out.push(nm(e) + ' on ' + nm(f)); } });
+    return out.slice(0, 8); })()`);
+  const full = async () => { await builder(); await press('#cbTabs [data-cbtab="build"]'); await press('[data-cbway="full"]'); await press('[data-fubrand="SP"]'); await readAll(); await until(`!!document.querySelector('#cbBody .fu')`, 8000, 'the form'); };
+
+  await part('form', 'A campaign set by hand, on a computer', async () => {
+    await full();
+    eq('the parts of the form', await ev(`[...document.querySelectorAll('.fu-part .cb-h')].map(h => h.textContent.trim().replace(/\\s+/g, ' '))`), ['1Settings Ridhi', '2Ad group and products', '3Keyword targeting', '4Campaign bidding strategy']);
+    let m = await box('.fu-main'), c = await box('.fu-check');
+    ok('the checks stand beside the form, from its top', c.l >= m.r && Math.abs(c.t - m.t) <= 2 && c.w >= 280, { m, c });
+    ok('the boxes of the words are gone', !(await box('#cbBoxes')).h);
+    await until(`window.__H('staTitlesIn()')`, 20000, 'the titles');
+    await Hm('renderBuilder(); 1');
+    await press('#fuQ');
+    await type('natural 20');
+    await until(`document.querySelectorAll('#fuHits .fu-fam').length === 1`, 4000, 'the search');
+    ok('the search finds the product by the size\'s words', /1 of 3 sizes/.test(await txt('#fuHits')), await txt('#fuHits'));
+    await press('[data-fuaddf="B0NAPPARNT"]');
+    await into('#fuQ', '');
+    await key('Backspace', 'Backspace', 8);
+    await sleep(300);
+    await press('[data-fuaddf="B0NAPPARNT"]');
+    eq('one size, then the rest of the product', (await F()).camps[0].groups[0].prods.map(p => p.sku).sort(), ['NAP-NAT-20', 'NAP-SGE-20', 'NAP-WHT-20']);
+    // the keywords, by the keyboard
+    await press('#fuKw');
+    await type('cloth napkins, linen napkins');
+    await enter();
+    eq('typed, Enter: both are in, the field is empty and ready for the next', [(await kw()).map(k => [k.t, Object.keys(k.b)]), await at(), await ev(`document.querySelector('#fuKw').value`)], [[['cloth napkins', ['phrase', 'exact']], ['linen napkins', ['phrase', 'exact']]], 'fuKw', '']);
+    await type('napkins');
+    await enter();
+    await type('hand block print napkins for a wedding table');
+    await enter();
+    eq('…and on', (await kw()).length, 4);
+    ok('a bid of what is paid now', (await kw())[0].b.exact > 0.5 && (await kw())[0].b.exact < 0.7, await kw());
+    ok('the one that runs already is amber', await ev(`document.querySelector('[data-fusq="2|exact"]').classList.contains('is-run')`));
+    // Tab from field to field: the page is drawn anew in between, and nothing is lost
+    await into('[data-fu="n"]', 'Napkins by hand');
+    await tab();
+    const t1 = await at();
+    await into('[data-fu="bud"]', '31');
+    await tab();
+    const t2 = await at();
+    eq('Tab goes on to the next field, and what was typed is there', [t1, t2, (await F()).camps[0].n, (await F()).camps[0].bud], [t1 === 'fu=pf' ? 'fu=pf' : 'fu=start', 'fuauto=1', 'Napkins by hand', 31]);
+    // a date by hand: its field is not drawn anew under it
+    const D = new Date(Date.now() + 40 * 864e5).toISOString().slice(0, 10);
+    await press('[data-fu="end"]');
+    await ev(`window.__end = document.querySelector('[data-fu="end"]'); window.__end.focus(); window.__end.value = ${J(D)}; window.__end.dispatchEvent(new Event('change', { bubbles: true }))`);
+    await sleep(200);
+    ok('a date: taken over, and the field stays while it is typed', (await F()).camps[0].end === D && await ev(`window.__end.isConnected && document.activeElement === window.__end`));
+    // a press right after typing: once is enough
+    await into('[data-fu="plc-top"]', '25');
+    await press('[data-fustrat="AUTO_FOR_SALES"]');
+    eq('typed, then a press on another control: both count', [(await F()).camps[0].plc.top, (await F()).camps[0].strat], [25, 'AUTO_FOR_SALES']);
+    await press('[data-fustrat="LEGACY_FOR_SALES"]');
+    await into('[data-fu="gbid"]', '0.55');
+    await press('[data-cbdraft]');
+    await until(`[...window.__FB.STORE].some(([p, v]) => p.startsWith('adsActions/') && v.status === 'draft' && v.launch && v.launch.goal === 'full')`, 8000, 'the draft').catch(() => {});
+    ok('…also "Save draft": the draft holds the last figure', (await items()).length === 1 && await ev(`[...window.__FB.STORE].find(([p, v]) => v.launch && v.launch.goal === 'full')[1].draft.f.camps[0].groups[0].bid`) === 0.55, await items());
+    // the bid of a square
+    await press('[data-fusq="0|exact"]');
+    let e = await box('.fu-ed');
+    ok('a bid opens at its square, whole on the screen, over the rows', e && e.l >= 0 && e.r <= 1440 && await ev(`(b => { const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!el && !!el.closest('.fu-ed'); })(document.querySelector('.fu-ed').getBoundingClientRect())`), e);
+    eq('…its figure is picked, ready to type over', [await at(), await ev(`String(getSelection())`)], ['fuEd', (await kw())[0].b.exact.toFixed(2)]);
+    await still();
+    await shot('full-bid-1440');
+    ok('…readable in light', !(await pale('.fu-ed')).length, await pale('.fu-ed'));
+    await type('0.81');
+    ok('…the most it can cost follows', (await txt('#fuEdMost')) === '$1.01', await txt('#fuEdMost'));
+    await enter();
+    eq('…Enter: it is the bid, the focus is back on its square', [(await kw())[0].b.exact, await at(), !!(await box('.fu-ed'))], [0.81, 'fusq=0|exact', false]);
+    await press('[data-fusq="1|phrase"]');
+    await press('[data-fued="out"]');
+    ok('…taken out: an empty square', (await kw())[1].b.phrase === undefined);
+    await press('[data-fuon="1|broad"]');
+    ok('…another one switched on', (await kw())[1].b.broad > 0);
+    // the look, at four widths
+    for (const w of [1760, 1440, 1280, 900]) {
+      await size(w, 900);
+      await sleep(400);
+      await still();
+      const x = await clash();
+      ok(`${w} px: nothing on something else, nothing sideways`, !x.length && await sideways() <= 1, [x, await sideways()]);
+      await ev('scrollTo(0, 0)');
+      await shot('full-' + w);
+    }
+    m = await box('.fu-main'); c = await box('.fu-check');
+    ok('900 px: the checks stand under the form', c.t >= m.b && Math.abs(c.w - m.w) <= 2, { m, c });
+    await size(1440, 900);
+    await sleep(400);
+    ok('readable in light', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await theme('dark');
+    ok('…and dark', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await shot('full-dark-1440');
+    await theme('light');
+    await ev('scrollTo(0, document.documentElement.scrollHeight)');
+    await sleep(300);
+    c = await box('.fu-check');
+    ok('at the end of the page the buttons are on screen', c.b <= 902 && (await box('[data-cbdo="file"]')).b <= 900, c);
+    await press('[data-furows]');
+    ok('every row of the file can be read', (await ev(`document.querySelectorAll('.fu-rowsec tbody tr').length`)) === Number(((await txt('.fu-rowsec h3')).match(/\d+/) || [])[0]), await txt('.fu-rowsec h3'));
+    await shot('full-rows-1440');
+    // opened again
+    await into('[data-fu="gn"]', 'Core words');
+    await tab();
+    await sleep(700);
+    await H.send('Page.reload'); await signedIn();
+    await until(`!!document.querySelector('#cbBody .fu')`, 30000, 'the form again');
+    ok('the page opened again: the form as it was typed, with when', (await F()).camps[0].groups[0].n === 'Core words' && (await F()).camps[0].bud === 31 && !!(await F()).id && /This is what you typed on/.test(await txt('.fu-from')), await F());
+    // the file
+    await Hm(`stockSnap('SP').then(() => cpLoadBasics()).then(() => { CP.stockAt = { SP: new Date(), CPC: new Date() }; return 1; })`);
+    await readAll();
+    await ev(`(() => { window.__files = []; const real = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__files.push(this.download); else real.call(this); }; })()`);
+    await press('[data-cbdo="file"]');
+    await until(`window.__files.length > 0 && !!document.querySelector('.cb-done')`, 20000, 'the file').catch(() => {});
+    const it = await items();
+    ok('Download bulk file: one file, the draft is the launch now, its rows as they were read', (await ev('window.__files')).length === 1 && it.length === 1 && it[0].status === 'exported' && it[0].bud === 31 && it[0].rows.filter(r => r === 'Keyword').length === 8 && it[0].rows.filter(r => r === 'Product Ad').length === 3 && it[0].rows.includes('Bidding Adjustment'), [await ev('window.__files'), it]);
+    await shot('full-done-1440');
+  });
+
+  await part('phone', 'On a phone', async () => {
+    await size(390, 844, true);
+    await full();
+    const open = () => ev(`[...document.querySelectorAll('.fu-part')].map(p => p.classList.contains('is-open') ? 1 : 0).join('')`);
+    eq('one part is open, the others say what is in them', [await open(), /No keyword yet/.test(await txt('[data-fusec="tgt"]')), /no product yet/.test(await txt('[data-fusec="ag"]'))], ['1000', true, true]);
+    ok('the line at the bottom: what it costs, and the way to the checks', (b => b && b.b <= 846 && b.b >= 800)(await box('.fu-bar')) && /a day/.test(await txt('.fu-bar')), await box('.fu-bar'));
+    await shot('full-phone-settings');
+    await press('[data-fupart="ag"]');
+    await until(`!!document.querySelector('[data-fuaddf="B0NAPPARNT"]')`, 20000, 'the products');
+    await press('[data-fuaddf="B0NAPPARNT"]');
+    await shot('full-phone-products');
+    ok('…small targets are big enough for a thumb', await ev(`[...document.querySelectorAll('.fu-part.is-open :is(button,input,select)')].filter(b => b.offsetParent && !b.closest('.seg') && b.getBoundingClientRect().height < 43).map(b => (b.getAttribute('aria-label') || b.textContent || b.id).slice(0, 30)).join()`) === '', await ev(`[...document.querySelectorAll('.fu-part.is-open :is(button,input,select)')].filter(b => b.offsetParent && !b.closest('.seg') && b.getBoundingClientRect().height < 43).map(b => [(b.getAttribute('aria-label') || b.textContent || b.id).slice(0, 30), Math.round(b.getBoundingClientRect().height)])`));
+    await press('[data-fupart="tgt"]');
+    eq('another part opens, the first closes', await open(), '0010');
+    await press('#fuKw');
+    await type('cloth napkins, napkins, hand block print napkins for a wedding table');
+    await enter();
+    await sleep(300);
+    const x = await clash();
+    ok('three squares under each word, nothing on something else, nothing sideways', !x.length && await sideways() <= 1 && await ev(`(r => { const q = [...r.querySelectorAll('.fu-sq')].map(b => b.getBoundingClientRect()); return q.length === 3 && q.every(b => Math.abs(b.top - q[0].top) < 2 && b.width > 90 && b.height >= 44); })(document.querySelector('.fu-kw tbody tr'))`), [x, await sideways()]);
+    await shot('full-phone-words');
+    await press('[data-fusq="1|exact"]');
+    await still();
+    const e = await box('.fu-ed'), hit = await ev(`(b => { const el = document.elementFromPoint(b.left + b.width / 2, b.bottom - 30); return !!el && !!el.closest('.fu-ed'); })(document.querySelector('.fu-ed').getBoundingClientRect())`);
+    ok('a bid opens from below, over everything', e.l === 0 && e.r === 390 && Math.abs(e.b - 844) <= 1 && hit, [e, hit]);
+    await shot('full-phone-bid');
+    await press('[data-fustep="10"]');
+    await press('.fu-ed [data-fued="ok"]');
+    ok('…10% more, Done', (await kw())[1].b.exact === 0.77, await kw());
+    await press('[data-fugo]');
+    await sleep(300);
+    ok('"Check and launch" leads to the checks', (await box('.fu-check')).t < 300, await box('.fu-check'));
+    await shot('full-phone-check');
+    ok('readable in light', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await theme('dark');
+    ok('…and dark', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await shot('full-phone-dark');
+    await theme('light');
+    await size(1440, 900);
+  });
+});

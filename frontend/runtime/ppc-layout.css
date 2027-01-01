@@ -1644,6 +1644,222 @@ html.sx-on body.sx-ads .lnd-next button+.cb-why{margin-top:4px}
   html.sx-on body.sx-ads .cb-btns .sta-linkbtn{order:3;flex:1 0 100%;min-height:44px}
   html.sx-on body.sx-ads .cb-done{padding:16px 12px}
 }
+/* FULL (31 Dec 2026: src/app/ads/full.js): a campaign set by hand. Its parts are cards of their own, one under the other; beside them the checks and the buttons, which stay on screen
+ * (--fu-h, their height, is set by the page: a taller one scrolls until its end is seen, then stays). On a phone one part is open at a time, and a bid opens from below. */
+html.sx-on body.sx-ads #cbWay .segbtn.on{background:var(--ink);color:var(--card)}
+html.sx-on body.sx-ads #cbWay.hide{display:none}
+html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-card.card{border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-card::before{display:none}
+html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-bar{padding:0 0 16px}
+html.sx-on body.sx-ads #paneCbuild.cb-isfull .fu-from{margin:0 0 16px}
+html.sx-on body.sx-ads .fu{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,350px);align-items:start;gap:20px}
+html.sx-on body.sx-ads .fu-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
+html.sx-on body.sx-ads :is(.fu-part,.fu-check){box-sizing:border-box;min-width:0;margin:0;padding:18px var(--cb-p);border:var(--sx-edge) solid var(--card-line);border-radius:var(--r-card);background:var(--card);color:var(--ink);box-shadow:var(--sh-1)}
+html.sx-on body.sx-ads .fu-h{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:0 0 14px}
+html.sx-on body.sx-ads .fu-h .cb-h{margin:0;font-size:16px}
+html.sx-on body.sx-ads .fu-h .cb-h>i{flex:none;width:24px;height:24px;border-radius:7px;font-size:13px}
+html.sx-on body.sx-ads .fu-h .cb-h small{margin-left:6px;font-size:13px;font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads .fu-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 14px}
+html.sx-on body.sx-ads .fu-row+:is(.fu-row,.fu-ph,p){margin-top:14px}
+html.sx-on body.sx-ads .fu-row :is(input,select){width:100%}
+html.sx-on body.sx-ads :is(.fu-part,.fu-add) select{box-sizing:border-box;height:36px;min-height:36px;margin:0}
+html.sx-on body.sx-ads .fu-row>.cb-in{flex:0 1 140px;grid-template-columns:minmax(0,1fr);min-width:0}
+html.sx-on body.sx-ads .fu-row>.cb-in:has(>input[type=date]){flex-basis:156px}
+html.sx-on body.sx-ads .fu-row>.cb-in:has(>.seg){flex:0 0 auto}
+html.sx-on body.sx-ads .fu-row>.cb-in.fu-wide{flex:1 1 380px}
+html.sx-on body.sx-ads .fu-row>.cb-in.fu-mid{flex:1 1 220px;max-width:420px}
+html.sx-on body.sx-ads .fu-row>.cb-in.fu-pf{flex:0 1 180px}
+html.sx-on body.sx-ads .fu-row>.fu-by{flex:0 1 180px;margin:0;line-height:18px}
+html.sx-on body.sx-ads .fu-ph{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:13px}
+html.sx-on body.sx-ads .fu-ph>b{font-weight:600}
+html.sx-on body.sx-ads .fu-links{display:flex;gap:16px;margin-left:auto}
+html.sx-on body.sx-ads :is(.fu-links,.fu-check) .sta-linkbtn{flex:none;margin:0;padding:4px 0;font-size:13px;font-weight:600}
+/* the products picked, and the ones to pick from */
+html.sx-on body.sx-ads :is(.fu-chips,.fu-fams,.fu-szs,.fu-pts){margin:0;padding:0;list-style:none}
+html.sx-on body.sx-ads .fu-chips{display:flex;flex-wrap:wrap;gap:8px}
+html.sx-on body.sx-ads .fu-chip{display:flex;align-items:center;gap:10px;box-sizing:border-box;max-width:260px;padding:6px 4px 6px 8px;border:1px solid var(--card-line);border-radius:var(--r-row);font-size:13px}
+html.sx-on body.sx-ads .fu-chip.is-low{border-color:color-mix(in srgb,var(--act) 45%,var(--card))}
+html.sx-on body.sx-ads .fu-chip>span:not(.px-pic){flex:1 1 auto;min-width:0;overflow:hidden}
+html.sx-on body.sx-ads .fu-chip :is(b,small){display:block;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+html.sx-on body.sx-ads .fu-chip small{font-size:12px;font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads .fu-chip small.cb-over{color:var(--act-ink)}
+html.sx-on body.sx-ads .fu-chips button.ghost{margin:0}
+html.sx-on body.sx-ads #fuFind,html.sx-on body.sx-ads .fu-list{margin-top:12px;padding:12px;border-radius:var(--r-row);background:var(--soft)}
+html.sx-on body.sx-ads #fuQ{box-sizing:border-box;width:100%;height:36px;min-height:36px;margin:0}
+html.sx-on body.sx-ads .fu-fams{margin-top:8px}
+html.sx-on body.sx-ads .fu-fam+.fu-fam{border-top:1px solid var(--cb-line)}
+html.sx-on body.sx-ads .fu-f1{display:flex;align-items:center;gap:10px;padding:8px 0}
+html.sx-on body.sx-ads .fu-f1 button.cb-openb{text-align:left}
+html.sx-on body.sx-ads .fu-f1 .cb-openb b{font-size:13.5px;font-weight:600}
+html.sx-on body.sx-ads :is(.fu-f1,.fu-szs li)>button{flex:none;margin:0}
+html.sx-on body.sx-ads .fu-szs{margin:0 0 8px 46px;border-left:2px solid var(--cb-line)}
+html.sx-on body.sx-ads .fu-szs li{display:flex;align-items:center;gap:10px;padding:6px 0 6px 12px;font-size:13px}
+html.sx-on body.sx-ads .fu-szs li>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .fu-szs :is(b,small){display:block}
+html.sx-on body.sx-ads .fu-szs b{font-weight:500}
+html.sx-on body.sx-ads .fu-szs small{color:var(--muted)}
+html.sx-on body.sx-ads #fuHits>.cb-dim{margin-top:8px}
+html.sx-on body.sx-ads .fu-list textarea{box-sizing:border-box;width:100%;min-height:92px;margin:0;font:inherit;font-size:14px}
+html.sx-on body.sx-ads .fu-list button{margin:10px 0 0}
+html.sx-on body.sx-ads .fu-say{margin:10px 0 0;font-size:13px;color:var(--ink)}
+html.sx-on body.sx-ads .fu-say.is-bad{color:var(--act-ink)}
+/* the keywords: a word a row, a square for each match type with its bid in it */
+html.sx-on body.sx-ads .fu-add{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+html.sx-on body.sx-ads .fu-add>.fu-wide{flex:1 1 calc(100% - 110px);min-width:0}
+html.sx-on body.sx-ads .fu-add>.fu-wide input{width:100%}
+html.sx-on body.sx-ads .fu-add>button{flex:none;height:36px;min-height:36px;margin:0 0 0 -4px}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw{margin-top:14px}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw :is(td,th):first-child{padding-left:0}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw td.fu-w{width:28%;white-space:normal;overflow-wrap:anywhere}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw td.fu-w b{font-weight:600}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw td.fu-f{color:var(--muted);white-space:normal}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw .fu-cpc small{color:var(--muted)}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw small.fu-pay{display:none;font-size:inherit;color:inherit}
+html.sx-on body.sx-ads .fu-pay>i{font-style:normal}
+html.sx-on body.sx-ads #paneCbuild table.fu-kw .fu-sqc{position:relative;width:96px;padding-left:4px;padding-right:4px;text-align:center}
+html.sx-on body.sx-ads button.fu-sq{display:block;box-sizing:border-box;width:100%;min-width:84px;min-height:40px;margin:0;padding:4px 6px;border:1.5px dashed var(--card-line);border-radius:var(--r-ctl);background:transparent;color:var(--muted);font:inherit;font-size:13px;line-height:16px;box-shadow:none;cursor:pointer}
+html.sx-on body.sx-ads button.fu-sq:hover{border-color:var(--brand);background:var(--hover);color:var(--ink)}
+html.sx-on body.sx-ads button.fu-sq.on{border:1.5px solid var(--brand);background:var(--brand-bg);color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads button.fu-sq.on.is-def{font-weight:500}
+html.sx-on body.sx-ads button.fu-sq.on.is-run{border-color:color-mix(in srgb,var(--act) 55%,var(--card));background:color-mix(in srgb,var(--act) 12%,var(--card));color:var(--act-ink)}
+html.sx-on body.sx-ads .fu-sq small{display:block;font-size:11px;font-weight:600}
+html.sx-on body.sx-ads button.fu-sq:focus-visible{outline:none;box-shadow:var(--ring)}
+html.sx-on body.sx-ads button.fu-more{margin:12px 0 0}
+html.sx-on body.sx-ads .fu-none{margin-top:14px}
+html.sx-on body.sx-ads .fu-auto+p{margin-top:8px}
+/* the bid of a square, open */
+html.sx-on body.sx-ads .fu-dim{display:none}
+html.sx-on body.sx-ads .fu-ed{position:absolute;top:calc(100% - 4px);right:0;z-index:40;box-sizing:border-box;width:330px;padding:14px;border:var(--sx-edge) solid var(--card-line);border-radius:var(--r-card);background:var(--card);color:var(--ink);font-size:13px;text-align:left;white-space:normal;box-shadow:0 18px 40px -12px color-mix(in srgb,var(--shade) 40%,transparent)}
+html.sx-on body.sx-ads .fu-ed>:is(b,small){display:block;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .fu-ed>b{font-size:15px;font-weight:600}
+html.sx-on body.sx-ads .fu-ed>small{color:var(--muted)}
+html.sx-on body.sx-ads .fu-edb{display:flex;align-items:center;gap:6px;margin:12px 0}
+html.sx-on body.sx-ads .fu-edb .cb-inb{flex:1 1 92px;min-width:0}
+html.sx-on body.sx-ads .fu-edb .cb-inb input{font-size:15px;font-weight:600}
+html.sx-on body.sx-ads .fu-edb button{flex:none;height:36px;min-height:36px;margin:0;padding:0 9px;font-size:12.5px}
+html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dl{margin:0}
+html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dl>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+html.sx-on body.sx-ads .fu-ed dl>div{padding:7px 0;border-top:1px solid var(--cb-line)}
+html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dt{margin:0;font-weight:400;color:var(--muted)}
+html.sx-on body.sx-ads :is(.fu-ed,.fu-file) dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads .fu-eda{display:flex;gap:8px;margin-top:10px}
+html.sx-on body.sx-ads .fu-eda button{flex:1 1 0;margin:0}
+/* bidding */
+html.sx-on body.sx-ads .fu-strats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html.sx-on body.sx-ads .fu-plc{flex:1 1 200px;min-width:0}
+html.sx-on body.sx-ads .fu-pct{display:flex;align-items:center;gap:10px;font-weight:400}
+html.sx-on body.sx-ads .fu-pct .cb-inb{flex:none;width:92px}
+html.sx-on body.sx-ads .fu-pct b{color:var(--ink)}
+/* the checks and the buttons */
+html.sx-on body.sx-ads .fu-check{position:sticky;top:min(calc(var(--pk-top,0px) + 68px),calc(100vh - var(--fu-h,0px) - 16px));background:linear-gradient(var(--brand),var(--brand)) top/100% 3px no-repeat,var(--card);font-size:13px}
+html.sx-on body.sx-ads .fu-check>p{margin:10px 0 0}
+html.sx-on body.sx-ads .fu-sum{display:grid;grid-template-columns:1fr 1.4fr;gap:4px 12px;padding:12px 14px;border-radius:var(--r-row);background:var(--brand-bg)}
+html.sx-on body.sx-ads .fu-sum :is(small,b){display:block}
+html.sx-on body.sx-ads .fu-sum small{color:var(--muted)}
+html.sx-on body.sx-ads .fu-sum b{font-size:20px;font-weight:700;line-height:26px;font-variant-numeric:tabular-nums}
+html.sx-on body.sx-ads .fu-sum p{grid-column:1/-1;margin:0;color:var(--muted)}
+html.sx-on body.sx-ads .fu-pts{margin:6px 0 0}
+html.sx-on body.sx-ads .fu-pts li{display:flex;align-items:flex-start;gap:10px;padding:9px 0}
+html.sx-on body.sx-ads .fu-pts li+li{border-top:1px solid var(--cb-line)}
+html.sx-on body.sx-ads .fu-pt>i{flex:none;width:9px;height:9px;margin-top:5px;border-radius:50%;background:var(--accent)}
+html.sx-on body.sx-ads .fu-pt.is-warn>i{background:var(--act)}
+html.sx-on body.sx-ads .fu-pt.is-bad>i{background:var(--bad)}
+html.sx-on body.sx-ads .fu-pt.is-todo>i{box-sizing:border-box;border:2px solid var(--muted);background:none}
+html.sx-on body.sx-ads .fu-pt>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+html.sx-on body.sx-ads .fu-pt :is(b,small){display:block}
+html.sx-on body.sx-ads .fu-pt b{font-weight:600}
+html.sx-on body.sx-ads .fu-pt small{margin-top:1px;color:var(--muted)}
+html.sx-on body.sx-ads .fu-pt .sta-linkbtn{padding:0}
+html.sx-on body.sx-ads .fu-file{margin-top:8px;padding:10px 14px;border:1px solid var(--card-line);border-radius:var(--r-row)}
+html.sx-on body.sx-ads .fu-fh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+html.sx-on body.sx-ads .fu-fh b{font-weight:600}
+html.sx-on body.sx-ads .fu-file dl>div{padding:3px 0}
+html.sx-on body.sx-ads .fu-check>p.fu-yel{padding:10px 12px;border-radius:var(--r-row);background:color-mix(in srgb,var(--act) 10%,var(--card));color:var(--ink)}
+html.sx-on body.sx-ads .fu-btns.cb-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}
+html.sx-on body.sx-ads .fu-btns.cb-btns>button{width:100%;min-height:40px}
+html.sx-on body.sx-ads .fu-btns.cb-btns>:is(.cb-dl,.is-locked){grid-column:1/-1}
+html.sx-on body.sx-ads .fu-check .pk-locked{display:block;margin-top:8px}
+html.sx-on body.sx-ads .fu-rowsec .sta-wrap{max-height:420px;overflow:auto}
+html.sx-on body.sx-ads #paneCbuild .fu-rowsec table.xl td{height:36px}
+html.sx-on body.sx-ads #paneCbuild .fu-rowsec table.xl :is(td,th){padding-left:8px;padding-right:8px}
+html.sx-on body.sx-ads #paneCbuild .fu-rowsec table.xl td:nth-child(3){white-space:normal}
+html.sx-on body.sx-ads .fu-bar{display:none}
+/* (most screens: what a click costs stands with the orders, so that a word keeps its room) */
+@media (max-width:1680px){
+  html.sx-on body.sx-ads #paneCbuild table.fu-kw .fu-cpc{display:none}
+  html.sx-on body.sx-ads #paneCbuild table.fu-kw small.fu-pay{display:block}
+  html.sx-on body.sx-ads .fu-pay>i{display:none}
+  html.sx-on body.sx-ads #paneCbuild table.fu-kw .fu-sqc{width:88px}
+  html.sx-on body.sx-ads button.fu-sq{min-width:76px}
+}
+@media (max-width:1400px){html.sx-on body.sx-ads .fu{grid-template-columns:minmax(0,1fr) 300px;gap:16px}}
+@media (max-width:1240px){html.sx-on body.sx-ads .fu-strats{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){
+  html.sx-on body.sx-ads .fu{grid-template-columns:minmax(0,1fr)}
+  html.sx-on body.sx-ads .fu-check{position:static}
+  html.sx-on body.sx-ads .fu-strats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  html.sx-on body.sx-ads #cbWay{order:2;flex:1 0 100%;height:40px}
+  html.sx-on body.sx-ads #cbWay .segbtn{flex:1 1 0;justify-content:center;text-align:center}
+  html.sx-on body.sx-ads #cbAgain{order:3}
+  html.sx-on body.sx-ads #paneCbuild.cb-isfull .cb-bar{padding:0 0 12px}
+  html.sx-on body.sx-ads .fu,html.sx-on body.sx-ads .fu-main{gap:10px}
+  html.sx-on body.sx-ads .fu-check{margin-top:4px;scroll-margin-top:70px}
+  html.sx-on body.sx-ads :is(.fu-part,.fu-check){padding:14px 12px}
+  html.sx-on body.sx-ads .fu-part:not(.is-open){padding:0}
+  html.sx-on body.sx-ads .fu-part:not(.is-open)>.fu-h{margin:0}
+  html.sx-on body.sx-ads .fu-h .cb-h:has(>.fu-hb){flex:1 1 auto;min-width:0}
+  html.sx-on body.sx-ads button.fu-hb{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;margin:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;box-shadow:none}
+  html.sx-on body.sx-ads .fu-part:not(.is-open) button.fu-hb{min-height:64px;padding:10px 14px}
+  html.sx-on body.sx-ads button.fu-hb>i{display:grid;flex:none;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--ink);color:var(--card);font-size:13px;font-weight:700;font-style:normal}
+  html.sx-on body.sx-ads button.fu-hb>span{flex:1 1 auto;min-width:0;font-weight:600}
+  html.sx-on body.sx-ads .fu-h .fu-hb small{display:block;margin:2px 0 0;overflow-wrap:anywhere}
+  html.sx-on body.sx-ads .fu-h .fu-hb small.cb-over{color:var(--act-ink)}
+  html.sx-on body.sx-ads button.fu-hb::after{content:"";flex:none;width:8px;height:8px;border:solid var(--muted);border-width:2px 2px 0 0;transform:rotate(45deg)}
+  html.sx-on body.sx-ads .fu-part.is-open button.fu-hb::after{transform:rotate(135deg)}
+  html.sx-on body.sx-ads .fu-row>.cb-in,html.sx-on body.sx-ads .fu-row>.cb-in.fu-pf,html.sx-on body.sx-ads .fu-row>.cb-in:has(>input[type=date]){flex:1 1 calc(50% - 8px);max-width:none}
+  html.sx-on body.sx-ads .fu-row input[type=date]{padding:0 6px 0 10px}
+  html.sx-on body.sx-ads .fu-row>.cb-in:is(.fu-wide,.fu-mid),html.sx-on body.sx-ads .fu-row>.cb-in:has(>.seg){flex:1 0 100%;max-width:none}
+  html.sx-on body.sx-ads :is(.fu-row,.fu-add) .cb-in>.seg{display:flex;justify-self:stretch}
+  html.sx-on body.sx-ads :is(.fu-row,.fu-add) .cb-in>.seg .segbtn{flex:1 1 0;justify-content:center;text-align:center}
+  html.sx-on body.sx-ads .fu-row>.fu-by{flex:1 0 100%}
+  html.sx-on body.sx-ads :is(.fu-part,.fu-add) select,html.sx-on body.sx-ads #fuQ,html.sx-on body.sx-ads .fu-plc .cb-inb input{height:44px;min-height:44px;font-size:16px}
+  html.sx-on body.sx-ads .fu-list textarea{font-size:16px}
+  html.sx-on body.sx-ads .fu-links .sta-linkbtn{min-height:44px;padding:4px}
+  html.sx-on body.sx-ads .fu-chip{flex:1 0 100%;max-width:none}
+  html.sx-on body.sx-ads :is(.fu-f1,.fu-szs li)>button{min-height:44px;padding:0 14px}
+  html.sx-on body.sx-ads .fu-szs{margin-left:0}
+  html.sx-on body.sx-ads .fu-add>.cb-in{flex:1 0 100%}
+  html.sx-on body.sx-ads .fu-add>.fu-wide{flex:1 1 0}
+  html.sx-on body.sx-ads .fu-add>button{height:44px;min-height:44px}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw,html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw tbody{display:block}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:12px 0;border-top:1px solid var(--cb-line)}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw :is(tr,tr:hover)>td{display:block;width:auto;min-width:0;height:auto;padding:0;border:0;background:none;text-align:left}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw td.fu-w{grid-column:1/-1;grid-row:1;padding-right:44px}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw td.fu-f{grid-column:1/-1}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw small.fu-pay,html.sx-on body.sx-ads .fu-pay>i{display:inline}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw :is(tr,tr:hover)>td.fu-cpc{display:none}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw td.fu-sqc{position:static;margin-top:4px;text-align:center}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw td.fu-sqc::before{content:attr(data-l);display:block;margin-bottom:3px;font-size:12px;color:var(--muted)}
+  html.sx-on body.sx-ads #paneCbuild table.xl.fu-kw td.cb-xc{grid-column:3;grid-row:1;justify-self:end;margin:-10px -6px 0 0}
+  html.sx-on body.sx-ads button.fu-sq{min-width:0;min-height:46px}
+  html.sx-on body.sx-ads .fu-dim{display:block;position:fixed;inset:0;z-index:80;background:color-mix(in srgb,var(--shade) 45%,transparent)}
+  html.sx-on body.sx-ads .fu-ed{position:fixed;inset:auto 0 0 0;z-index:81;width:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:18px 18px 0 0}
+  html.sx-on body.sx-ads .fu-edb button{height:44px;min-height:44px;padding:0 11px}
+  html.sx-on body.sx-ads .fu-edb .cb-inb input{height:44px;min-height:44px;font-size:18px}
+  html.sx-on body.sx-ads .fu-ed dl>div{padding:10px 0;font-size:14px}
+  html.sx-on body.sx-ads .fu-eda button{min-height:48px}
+  html.sx-on body.sx-ads .fu-strats{grid-template-columns:minmax(0,1fr)}
+  html.sx-on body.sx-ads .fu-plc{flex:1 0 100%}
+  html.sx-on body.sx-ads .fu-check .sta-linkbtn{min-height:32px}
+  html.sx-on body.sx-ads .fu-btns.cb-btns>button{min-height:48px}
+  html.sx-on body.sx-ads .fu-bar{position:sticky;bottom:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px -12px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--card-line);background:var(--card)}
+  html.sx-on body.sx-ads .fu-bar :is(b,small){display:block}
+  html.sx-on body.sx-ads .fu-bar small{color:var(--muted)}
+  html.sx-on body.sx-ads .fu-bar button{flex:none;min-height:44px;margin:0}
+}
 /* PR 22 (src/app/ads/builder-links.js): the ways here from Search Term Analysis, Product Performance and Inventory Guard; what did not come along; the
  * question when a build is open already */
 html.sx-on body.sx-ads a.cbl-go{white-space:nowrap}

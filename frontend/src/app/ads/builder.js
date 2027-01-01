@@ -8,6 +8,9 @@
  * builder-calc.js (Best words) and builder-goals.js (New product, Own brand, Rivals). Launched: the drafts, what was launched and where it
  * stands, and the words that can be blocked in the old campaigns (ads/launched.js).
  *
+ * TWO WAYS TO BUILD (31 Dec 2026; CB.way): Quick is the goals, as above. Full is a campaign set by hand, with every choice of Amazon's own form (ads/full.js); the words here, the drafts, the review
+ * list and Launched are the same for both.
+ *
  * NOTHING GOES TO AMAZON FROM HERE. The launch is one item of the shared review list (ads/launch-file.js): "Save draft" keeps it for the whole
  * team, on no list but this page's (cbDraftSave); "Send to review" leaves it there
  * waiting; "Download bulk file" keeps it there as downloaded and gives the file, which a person uploads in the Ads console. New campaigns
@@ -67,6 +70,7 @@ const CB_ICON = {
 };
 const cbIc = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${CB_ICON[k]}</svg>`;
 const cbEsc = s => staEsc(s);
+const cbFullOn = () => CB.way === 'full';
 const cbGoalNow = () => (CB.b ? CB.b.goal : CB.goal);
 const cbS = (n, one, many) => `${staInt(n)} ${n === 1 ? one : many || one + 's'}`;
 
@@ -74,7 +78,7 @@ const cbS = (n, one, many) => `${staInt(n)} ${n === 1 ? one : many || one + 's'}
 // tab's own reads ('' not asked, 'busy', 'done'); done: what the last send or download left on the screen. link: what the address asks for, until it
 // is opened; ask: the same while a build on screen stands in its way; note: what did not come along to the Words tab (ads/builder-links.js).
 const CB_SORT = { k: 'o', d: -1 };
-const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', hold: false, busy: '', done: null, ready: false, link: null, ask: null, note: '' };
+const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', way: 'quick', f: null, hold: false, busy: '', done: null, ready: false, link: null, ask: null, note: '' };
 const cbBrands = () => (CB.brand === 'ALL' ? adBrands() : [CB.brand]);
 const cbOpen = () => !!$('paneCbuild') && !$('paneCbuild').classList.contains('hide');
 // A build: key brand|product; prod, tgt, sizes: null while Sellora's own choice stands; force / drop: words put in or taken out by hand; only: the words
@@ -126,7 +130,7 @@ function cbSta(win) {
   return S;
 }
 function cbModel() {
-  const win = cbWin(), bs = adBrands(), S = cbSta(win), mine = CB.b && CB.b.id && lndDraft(CB.b.id) ? CB.b.id : '', key = [mine, ST_RL.stamp].join('|');
+  const win = cbWin(), bs = adBrands(), S = cbSta(win), me = cbFullOn() ? CB.f : CB.b, mine = me && me.id && lndDraft(me.id) ? me.id : '', key = [mine, ST_RL.stamp].join('|');
   if (CB.m && CB.m.S === S && CB.mKey === key) return CB.m;
   const M = cbFacts(S, win, bs, mine);
   bs.forEach(b => { M.paged[b] = cbPageMap(staEnt(b), cbPkOf(b, S.agInfo[b])); });
@@ -213,8 +217,9 @@ function cbName(M, b, pk) {
 }
 
 /* ---------- opening the page ---------- */
-const cbQuery = () => ({ brand: CB.brand !== 'ALL' ? CB.brand : '', win: CB.win !== '30' ? CB.win : '', tab: CB.tab === 'words' ? '' : CB.tab, goal: CB.tab === 'build' && cbGoalNow() !== 'best' ? cbGoalNow() : '', d: CB.tab === 'build' && CB.b ? CB.b.id : '', box: CB.tab === 'words' && CB.box !== 'ready' ? CB.box : '',
-  p: CB.tab === 'build' ? (CB.b ? CB.b.key : '') : CB.tab === 'words' ? CB.pf : '', w: CB.tab === 'words' ? cblTicks() : CB.tab === 'build' && CB.b && CB.b.lw ? CB.b.lw.join('\n') : '', s: CB.tab === 'build' && CB.b && CB.b.ls ? CB.b.ls.join() : '', q: CB.tab === 'words' ? CB.q : '', in: CB.kind, min: CB.min, sort: CB.sort.k !== CB_SORT.k || CB.sort.d !== CB_SORT.d ? CB.sort.k + (CB.sort.d > 0 ? '.up' : '') : '' });
+const cbFullB = () => cbFullOn() && CB.tab === 'build';      // the Full way is on screen
+const cbQuery = () => ({ brand: CB.brand !== 'ALL' ? CB.brand : '', win: CB.win !== '30' ? CB.win : '', tab: CB.tab === 'words' ? '' : CB.tab, way: cbFullB() ? 'full' : '', goal: CB.tab === 'build' && !cbFullB() && cbGoalNow() !== 'best' ? cbGoalNow() : '', d: cbFullB() ? (CB.f ? CB.f.id : '') : CB.tab === 'build' && CB.b ? CB.b.id : '', box: CB.tab === 'words' && CB.box !== 'ready' ? CB.box : '',
+  p: CB.tab === 'build' ? (CB.b && !cbFullB() ? CB.b.key : '') : CB.tab === 'words' ? CB.pf : '', w: CB.tab === 'words' ? cblTicks() : CB.tab === 'build' && !cbFullB() && CB.b && CB.b.lw ? CB.b.lw.join('\n') : '', s: CB.tab === 'build' && !cbFullB() && CB.b && CB.b.ls ? CB.b.ls.join() : '', q: CB.tab === 'words' ? CB.q : '', in: CB.kind, min: CB.min, sort: CB.sort.k !== CB_SORT.k || CB.sort.d !== CB_SORT.d ? CB.sort.k + (CB.sort.d > 0 ? '.up' : '') : '' });
 function cbFromHash(reset) {
   const h = adsKit(() => pkHashGet('cbuild')) || {};
   if (reset || Object.keys(h).length) {
@@ -222,6 +227,7 @@ function cbFromHash(reset) {
     CB.win = STA_WINS.some(w => w.k === h.win) ? h.win : '30';
     CB.tab = ['build', 'launched'].includes(h.tab) ? h.tab : 'words';
     CB.goal = cbGoalOf(h.goal).k;
+    if (h.way === 'full' || h.p || h.goal || h.w || h.from) CB.way = h.way === 'full' ? 'full' : 'quick';
     CB.box = CB_BOXES.some(b => b[0] === h.box) ? h.box : 'ready';
     const p = /^(SP|CPC)\|[A-Z0-9:]+$/i.test(h.p || '') ? (/\|ag:/i.test(h.p) ? h.p : h.p.toUpperCase()) : '';
     CB.pf = CB.tab === 'words' ? p : '';
@@ -321,10 +327,15 @@ function renderBuilder() {
     .concat(bs.some(b => !M.run[b]) ? ['<span class="sta-bad">Amazon\'s list of keywords could not be read, so Win may miss words and nothing can be downloaded.</span>'] : []).join(' ');
   $('cbBoxes').innerHTML = cbBoxesHtml(cbBoxes(words), words.length);
   tabs(lndBlocks(M).filter(x => bs.includes(x.brand)).length);
+  $('cbBoxes').classList.toggle('hide', cbFullB());
+  $('cbWay').classList.toggle('hide', CB.tab !== 'build');
+  $('cbWay').innerHTML = [['quick', 'Quick', 'Pick a goal, and Sellora fills it in'], ['full', 'Full', 'Every choice of Amazon\'s form, by hand']].map(([k, t, s]) => `<button type="button" class="segbtn${CB.way === k ? ' on' : ''}" data-cbway="${k}" aria-pressed="${CB.way === k}" title="${s}">${t}</button>`).join('');
   $('cbTools').classList.toggle('hide', CB.tab !== 'words');
   $('cbMore').classList.toggle('hide', CB.tab !== 'words' || !CB.more);
-  $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.b || CB.done)));
   if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
+  $('paneCbuild').classList.toggle('cb-isfull', cbFullB() && FU.on);
+  $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.done || (cbFullOn() ? CB.f && fuHeld(CB.f) : CB.b))));
+  $('cbAgain').textContent = cbFullB() && FU.sure ? 'Yes, start again' : 'Start again';
   if (CB.b && !CB.link && !CB.b.own) CB.b.win = CB.win;   // the days the build on screen counts (own: its own, while the Words tab shows a link's words in others)
   if (!CB.link && !(CB.ask && CB.tab === 'build')) adsKit(() => pkHashSet('cbuild', cbQuery()));   // (a link still to be opened stays in the address)
 }
@@ -510,7 +521,7 @@ function cbStart(key, force, only, goal) {
     B.only = new Map(only.map(k => [k, (M.byKey.get(k) || { t: k.slice(k.indexOf('|') + 1) }).t]));
     B.lw = [...B.only].map(([k, t]) => k.slice(0, k.indexOf('|') + 1) + t);      // (in the address too: a reload keeps to them)
   }
-  Object.assign(CB, { goal: B.goal, done: null, tab: 'build', ask: null, note: '' });
+  Object.assign(CB, { goal: B.goal, done: null, tab: 'build', way: 'quick', ask: null, note: '' });
   renderBuilder();
   cbUpTop();
 }
@@ -550,22 +561,25 @@ function cbType(text) {
 const cbStockAge = b => { const d = (CP.stockAt || {})[b]; return d instanceof Date && !isNaN(d) ? Math.max(0, Math.floor((Date.now() - d) / 864e5)) : null; };
 // Units a day (ADSX.lines) from the weeks as they are now, not as they were when the page last asked.
 const cbPace = () => { try { ADSX.paceFresh(); } catch (e) { /* not there: days of stock not known */ } };
+// The SKU of an ASIN that holds the most stock ('' when none is known).
+const cbSkuOf = (M, b, a) => { const u = s => { const n = cbUnits(b, s); return n == null ? -1 : n; }; return [...(M.skus.get(b + '|' + a) || [])].sort((p, q) => u(q) - u(p))[0] || ''; };
+// One size: its name, its stock in units and days, whether shoppers can buy it. age: the days since the stock was read.
+function cbSizeOf(b, a, sku, age) {
+  const per = cbPer(a);
+  let m = null;
+  try { m = sku ? lmGet(sku, b) : null; } catch (e) { m = null; }
+  const u = sku ? cbUnits(b, sku) : null, shop = m ? lrShopOf({ st: m.as, iss: m.iss, qty: u, brand: b, sku }) : { k: 'unk', why: '' };
+  const va = (m && m.va) || {}, size = adsKit(() => pxSize(a)) || [va.color, va.size].map(v => { const x = Array.isArray(v) ? v[0] : v; return String((x && typeof x === 'object' ? x.value : x) || '').trim(); }).filter(Boolean).join(' · ');
+  return { asin: a, sku, name: size || sku || a, per, units: u, days: cbCover(u, per, age), shop: shop.k, shopWhy: shop.why };
+}
 // The sizes of a product: every ASIN of the family that Sellora knows, the best sellers first, each with the SKU that holds the most stock, its days
 // of stock and whether shoppers can buy it.
 function cbSizes(M, b, pk) {
   cbPace();
   cbListings(M);
-  const age = cbStockAge(b), adO = new Map(), units = s => cbUnits(b, s);
+  const age = cbStockAge(b), adO = new Map();
   ((ST.ag[b] || {}).rows || []).forEach(x => adO.set(x.a, (adO.get(x.a) || 0) + (x.o || 0)));
-  return cbFam(M, b, pk).map(a => {
-    const skus = M.skus.get(b + '|' + a) || [], sku = [...skus].sort((p, q) => (units(q) == null ? -1 : units(q)) - (units(p) == null ? -1 : units(p)))[0] || '';
-    const per = cbPer(a);
-    let m = null;
-    try { m = sku ? lmGet(sku, b) : null; } catch (e) { m = null; }
-    const u = sku ? units(sku) : null, shop = m ? lrShopOf({ st: m.as, iss: m.iss, qty: u, brand: b, sku }) : { k: 'unk', why: '' };
-    const va = (m && m.va) || {}, size = adsKit(() => pxSize(a)) || [va.color, va.size].map(v => { const x = Array.isArray(v) ? v[0] : v; return String((x && typeof x === 'object' ? x.value : x) || '').trim(); }).filter(Boolean).join(' · ');
-    return { asin: a, sku, name: size || sku || a, per, o: adO.get(a) || 0, units: u, days: cbCover(u, per, age), shop: shop.k, shopWhy: shop.why };
-  }).filter(x => x.sku).sort((p, q) => q.per - p.per || q.o - p.o || (q.per || q.o ? 0 : (q.units || 0) - (p.units || 0)) || (p.asin < q.asin ? -1 : 1));
+  return cbFam(M, b, pk).map(a => Object.assign(cbSizeOf(b, a, cbSkuOf(M, b, a), age), { o: adO.get(a) || 0 })).filter(x => x.sku).sort((p, q) => q.per - p.per || q.o - p.o || (q.per || q.o ? 0 : (q.units || 0) - (p.units || 0)) || (p.asin < q.asin ? -1 : 1));
 }
 // Has a new product sold nothing yet, its days of stock are not known; then a size needs this many units: Inventory Guard's "Ready to advertise". Only while the weekly
 // sales are read: without them "sold nothing" is not known either.
@@ -610,6 +624,7 @@ const cbStep = (n, t, html) => `<section class="cb-step"><h3 class="cb-h"><i>${n
 const cbGoalsHtml = goal => `<div class="cb-goals" role="radiogroup" aria-label="Goal">${CB_GOALS.map(g => `<button type="button" class="cb-goal${goal === g.k ? ' on' : ''}" role="radio" aria-checked="${goal === g.k}" data-cbgoal="${g.k}"><span class="adx-ic">${cbIc(g.ic)}</span><span><b>${g.t}</b><small>${g.s}</small></span></button>`).join('')}</div>`;
 const cbOptTxt = (M, p) => `${cbName(M, p.brand, p.pk)} · ${p.pk} · ${staBrandName(p.brand)}${p.note ? ` (${p.note}${p.sub === 'in stock' ? ' in stock' : ''})` : ''}`;
 function cbBuildDraw() {
+  if (cbFullOn()) { fuDraw(); return; }
   $('cbTablePg').innerHTML = '';
   cblFit();
   const M = cbModel();
@@ -776,6 +791,7 @@ async function cbDraftSave() {
 }
 // A draft goes on: as it was saved, in the days it was made with.
 function cbDraftOpen(x) {
+  if (lnfHand(x.launch)) { fuDraftOpen(x); return; }
   const d = x.draft || {}, key = /^(SP|CPC)\|/.test(d.key || '') ? d.key : x.brand + '|' + x.launch.pk;
   const B = CB.b = lndUnpack(x, cbNew(key, cbGoalOf(d.goal).k));
   if (d.win && staWinOn(d.win)) CB.win = d.win;
@@ -786,7 +802,7 @@ function cbDraftOpen(x) {
     if (!B.kept) B.kept = cbKept(old.keep);
   }
   cblBorn(B);
-  Object.assign(CB, { goal: CB.b.goal, tab: 'build', done: null, ask: null, note: '' });
+  Object.assign(CB, { goal: CB.b.goal, tab: 'build', way: 'quick', done: null, ask: null, note: '' });
 }
 // One step of an item in the review list; what went wrong is thrown.
 async function cbStepOf(it, from, patch, extra) { const bad = await staRlMove(it, from, patch, extra); if (bad) throw new Error(bad); }
@@ -804,27 +820,40 @@ async function cbFileOf(it, R, listed) {
 }
 // what: 'review' (it waits there), 'file' (approved by this person, downloaded at once and kept as downloaded), 'test' (the same, the small one).
 // A build that is a draft becomes that item (its steps go on); a test file leaves the draft as it is.
+// What it sends: { brand, L (the launch), id (the draft it is), fresh (its item), clear() (sent: off the screen), back() (its Undo: on the screen again; false: another one is there) }. Full's: fuJob.
+function cbJob(what) {
+  const M = cbModel(), X = cbBuild(M), was = { b: CB.b, sel: CB.sel };      // (as they are now, for the Undo)
+  if (!X || !X.ok) return null;
+  const L = cbLaunch(X, M, what === 'test');
+  return { brand: X.brand, L, id: X.B.id, fresh: cbItem(X, M, L), clear: () => { CB.b = null; CB.sel = new Set(); }, back: () => {
+    if (CB.b) return false;                               // (another build was begun meanwhile: that one stays)
+    const d = was.b.id ? lndDraft(was.b.id) : null;
+    if (d) was.b.up = d.up;                               // (it was changed by this Undo, not by somebody else)
+    Object.assign(CB, { b: was.b, sel: was.sel, way: 'quick' });
+    return true;
+  } };
+}
 async function cbDo(what) {
   if (CB.busy) return;
-  const M = cbModel(), X = cbBuild(M);
-  if (!X || !X.ok || (what !== 'review' && !lnfMay())) return;
-  const L = cbLaunch(X, M, what === 'test'), R = lnfRows(L);
+  const J = cbFullOn() ? fuJob() : cbJob(what);
+  if (!J || (what !== 'review' && !lnfMay())) return;
+  const L = J.L, R = lnfRows(L);
   if (R.skip) { pkMsg('Not made: ' + R.skip, true); return; }
   CB.busy = what;
   renderBuilder();
   try {
     await ppchNeedPerson();
-    const now = Date.now(), n = `${cbS(L.camps.length, 'campaign')}${L.test ? '' : ', ' + lnfHolds(lnfSum(L))}`, fresh = cbItem(X, M, L), draft = what !== 'test' && X.B.id ? lndDraft(X.B.id) : null, it = draft || fresh;
-    const old = draft ? JSON.parse(JSON.stringify(draft)) : null, was = { b: CB.b, sel: CB.sel };      // (as they are now, for the Undo)
+    const now = Date.now(), n = `${cbS(L.camps.length, 'campaign')}${L.test ? '' : ', ' + lnfHolds(lnfSum(L))}`, fresh = J.fresh, draft = what !== 'test' && J.id ? lndDraft(J.id) : null, it = draft || fresh;
+    const old = draft ? JSON.parse(JSON.stringify(draft)) : null;
     if (draft) await cbStepOf(it, ['draft'], cbPatch(fresh, { status: 'review', at: now, by: fresh.by, byEmail: fresh.byEmail, draft: null }), { act: 'added' });
     if (what === 'review') {
       if (!draft) await staRlSave(it, true);
-      CB.done = { review: true, brand: X.brand, t: `Sent to the review list: ${n}.`, undo: staAdded([it], cbUndoOf(was, old)) };
+      CB.done = { review: true, brand: J.brand, t: `Sent to the review list: ${n}.`, undo: staAdded([it], cbUndoOf(J, old)) };
     } else {
       await cbFileOf(it, R, !!draft);
-      CB.done = { brand: X.brand, test: !!L.test, n: L.camps.length, paused: L.state === 'paused', t: `The ${L.test ? 'test ' : ''}file is on this device: ${n}.` };
+      CB.done = { brand: J.brand, test: !!L.test, n: L.camps.length, paused: L.state === 'paused', t: `The ${L.test ? 'test ' : ''}file is on this device: ${n}.` };
     }
-    if (what !== 'test') { CB.b = null; CB.sel = new Set(); }
+    if (what !== 'test') J.clear();
     if (CB.link && CB.done.undo) staSayAdded(cbEsc(CB.done.t), CB.done.undo); else if (CB.link) pkMsg(CB.done.t);
   } catch (e) { pkMsg(`Not ${what === 'review' ? 'sent' : 'downloaded'}: ${saveErrWhy(e)}`, true); }
   CB.busy = '';
@@ -833,16 +862,13 @@ async function cbDo(what) {
   renderBuilder();
 }
 /* THE UNDO OF "SEND TO REVIEW" (26 Dec 2026): for 30 seconds, as on every page (search-terms.js staAdded). The launch leaves the review list, and the build is back
- * on screen as it was, to change and send again. One that was a draft is that draft again, with what it was saved with. was: the build and the ticked words as they
- * were; old: the draft, null for a build that was none. */
-function cbUndoOf(was, old) {
+ * on screen as it was, to change and send again. One that was a draft is that draft again, with what it was saved with. J: what was sent (cbJob, fuJob); old: the draft, null for a
+ * build that was none. */
+function cbUndoOf(J, old) {
   return { view: 'cbuild',
     move: old ? x => staRlMove(x, ['review'], Object.assign(Object.fromEntries(['cn', 'term', 'target', 'what', 'why', 'ev', 'launch', 'draft', 'at', 'by', 'byEmail'].filter(k => k in old).map(k => [k, old[k]])), { status: 'draft' }), { act: 'taken-back' }) : null,
     back: () => {
-      if (CB.b || (CB.done && !CB.done.review)) return;     // (another build was begun meanwhile: that one stays)
-      const d = was.b.id ? lndDraft(was.b.id) : null;
-      if (d) was.b.up = d.up;                               // (it was changed by this Undo, not by somebody else)
-      Object.assign(CB, { b: was.b, sel: was.sel, done: null, tab: 'build' });
+      if ((!CB.done || CB.done.review) && J.back()) Object.assign(CB, { done: null, tab: 'build' });
     } };
 }
 /** A launch that waits in the review list, looked at again when its file is made: '' or why it is held. (What was green when it was sent may not
@@ -879,7 +905,7 @@ function cbXlSpec() {
   if (X) sheets.push(pkSheet('Build', [['Campaign', 'text', r => r.c.n], ['Type', 'text', r => LNF_TYPES[r.c.type]], ['Word or page', 'text', r => (r.x.neg ? 'Blocked: ' : '') + (r.x.a || r.x.t)], ['Start bid', 'money', r => (r.x.neg ? null : r.x.bid)], ['Budget a day', 'money', r => r.c.bud],
     ['Orders', 'int', r => (r.x.w ? r.x.w.o : null)], ['Sales', 'money', r => (r.x.w ? r.x.w.s : null)], ['ACoS', 'pct', r => (r.x.w ? r1(r.x.w.acos) : null)]],
   X.camps.flatMap(c => (c.type === 'auto' ? [{ t: 'Amazon\'s own search', bid: c.bid }] : c.words.concat(c.pages)).concat(c.neg.map(n => ({ t: n.t, neg: true }))).map(x => ({ c, x })))));
-  sheets.push(...lndSheets(M));
+  sheets.push(...fuSheet(), ...lndSheets(M));
   const B = cbBoxes(words);
   return { page: 'Campaign builder', brand: CB.brand === 'ALL' ? 'Both brands' : staBrandName(CB.brand), from: W.from || '', to: W.to || '', winNote: M.win === '30' ? 'final figures' : '', sources: [['Search terms', ST.at || ''], ['Amazon\'s record (adEntities)', (ST.ent || {}).at || '']],
     filters: [['Words', box[1]], ['Product', CB.pf ? CB.pf.split('|')[1] : ''], ['Found in', CB.kind], ['At least this many orders', CB.min], ['Search', CB.q]], totals: CB_BOXES.map(([k, t]) => [t, B[k].n, 'int']),
@@ -892,7 +918,7 @@ adsKit(() => pkExportReg('cbuild', cbXlSpec));
  * release of the mouse, the button pressed was gone by then, the browser gave no click, and nothing opened. Now the button that stands in its place is
  * clicked, when it is the same one (the same product, tab, box, goal or word) and the mouse is let go on it. Only the buttons that choose what is on
  * screen or in the build on screen: what saves, sends, deletes or makes a file waits for a press on what is shown now, as before. */
-const CB_KEPT = ['cbpick', 'cbgo', 'cbtab', 'cbbox', 'cbgoal', 'cbleft', 'cbopen', 'cbadd', 'cbdrop'];
+const CB_KEPT = ['cbway', 'cbpick', 'cbgo', 'cbtab', 'cbbox', 'cbgoal', 'cbleft', 'cbopen', 'cbadd', 'cbdrop'];
 const cbKeptOf = el => { const b = el && el.closest ? el.closest('button') : null, k = b ? CB_KEPT.find(x => b.dataset[x] !== undefined) : ''; return k ? { b, id: k + '|' + b.dataset[k] } : null; };
 function cbPressKept(pane) {
   let was = null;
@@ -934,6 +960,7 @@ function cbWire() {
     if (say) pkMsg(say, true);
   };
   cbPressKept(pane);
+  fuPress(pane);
   pane.addEventListener('click', async e => {
     const at = s => (e.target && e.target.closest ? e.target.closest(s) : null);
     let b;
@@ -951,6 +978,7 @@ function cbWire() {
       if (CB.tab === 'build' && CB.b && CB.b.own) { CB.win = CB.b.own; CB.b.own = ''; }
       again(`#cbTabs [data-cbtab="${CB.tab}"]`);
     }
+    else if (await fuClick(at, again)) return;
     else if ((b = at('[data-cbbox]'))) { cbMsgFree(); CB.box = b.dataset.cbbox; CB.tab = 'words'; again(`[data-cbbox="${CB.box}"]`); }
     else if ((b = at('[data-cbsort]'))) { const k = b.dataset.cbsort; CB.sort = CB.sort.k === k ? { k, d: -CB.sort.d } : { k, d: k === 't' ? 1 : -1 }; again(`[data-cbsort="${k}"]`); }
     else if ((b = at('[data-cbkind]'))) { CB.kind = b.dataset.cbkind; again(`[data-cbkind="${CB.kind}"]`); }
@@ -987,9 +1015,12 @@ function cbWire() {
       else if (at('[data-cbdraft]')) await cbDraftSave();
     }
   });
-  pane.addEventListener('keydown', e => { if (e.key === 'Enter' && CB.b && e.target.dataset && e.target.dataset.cbtype) { e.preventDefault(); typeIn(); } });
+  pane.addEventListener('input', e => fuInput(e.target));
+  pane.addEventListener('paste', e => fuPaste(e, again));
+  pane.addEventListener('keydown', e => { fuKey(e, again); if (e.key === 'Enter' && CB.b && e.target.dataset && e.target.dataset.cbtype) { e.preventDefault(); typeIn(); } });
   pane.addEventListener('change', e => {
     const t = e.target, B = CB.b, d = t.dataset || {};
+    if (fuChange(t)) return;
     if (d.cbtick) { if (t.checked) CB.sel.add(d.cbtick); else CB.sel.delete(d.cbtick); renderBuilder(); return; }
     if (d.cball) { const M = cbModel(); pane.querySelectorAll('[data-cbtick]').forEach(i => { if (t.checked && M.byKey.has(i.dataset.cbtick)) CB.sel.add(i.dataset.cbtick); else CB.sel.delete(i.dataset.cbtick); }); renderBuilder(); return; }
     if (d.cbprod) { if (t.value) cbStart(t.value, '', cbSelOf(t.value), cbGoalNow()); return; }

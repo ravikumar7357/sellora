@@ -1,5 +1,5 @@
 /* OUR OWN TEST (never touched by the sync): THE CAMPAIGN BUILDER'S FULL WAY (from 31 Dec 2026), without a browser, over the real files and the made-up account of
- * ads-builder-test.js.
+ * ads-builder-test.js. The form itself: ads-builder-full-page-test.js.
  *   FILE      launch-file.js: the rows of a launch set by hand, kind by kind, each on the campaign and ad group it belongs to; a launch of the four goals writes what it wrote before
  *   FAULTS    what Amazon would refuse, each with its place and in words
  *   TEST      the test file of every kind of row: what is in it, that it is paused, what it is made of

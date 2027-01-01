@@ -121,13 +121,14 @@ function lnfWrong(L) {
   return '';
 }
 /** A launch set by hand: everything Amazon would refuse, each with its place: [{ c (which campaign), g (which ad group; null: the campaign itself), f (the field: 'n', 'bud', 'end',
- *  'pf', 'strat', 'plc', 'groups', 'bid', 'skus', 'target', 'words', 'pages', 'auto', 'neg', 'negA'), i (which line of that field), t (what is wrong, in words) }].
+ *  'pf', 'strat', 'plc', 'groups', 'bid', 'skus', 'target', 'words', 'pages', 'auto', 'neg', 'negA'), i (which line of that field), t (what is wrong, in words), todo: true when
+ *  nothing is wrong yet, only not filled in }].
  *  taken: the names in use at Amazon, lower case (none: not looked at). */
 function lnfFaults(L, taken) {
   const out = [], names = new Set();
   ((L && L.camps) || []).forEach((c, ci) => {
-    const no = (g, f, t, i) => out.push({ c: ci, g, f, i: i == null ? null : i, t }), n = lnfTyped(c.n), low = n.toLowerCase(), me = n ? `"${n}"` : 'The campaign';
-    if (!n) no(null, 'n', 'The campaign has no name.');
+    const no = (g, f, t, i, todo) => out.push(Object.assign({ c: ci, g, f, i: i == null ? null : i, t }, todo ? { todo: true } : {})), n = lnfTyped(c.n), low = n.toLowerCase(), me = n ? `"${n}"` : 'The campaign';
+    if (!n) no(null, 'n', 'The campaign has no name.', null, true);
     else if (n.length > LNF.NAME_MAX) no(null, 'n', `The campaign's name is ${n.length} characters long. Amazon takes ${LNF.NAME_MAX}.`);
     else if (names.has(low)) no(null, 'n', `Two campaigns are called ${me}.`);
     else if (taken && taken.has(low)) no(null, 'n', `${me} is the name of a campaign you have already.`);
@@ -142,19 +143,19 @@ function lnfFaults(L, taken) {
     const G = c.groups || [], used = new Set();
     if (!G.length) no(null, 'groups', `${me} has no ad group.`);
     G.forEach((g, gi) => {
-      const gn = lnfTyped(g.n), it = gn ? `Ad group "${gn}"` : 'The ad group', at = (f, t, i) => no(gi, f, t, i), ws = g.words || [], ps = g.pages || [], as = (g.auto || []).filter(a => a.on);
-      if (!gn) at('n', 'The ad group has no name.');
+      const gn = lnfTyped(g.n), it = gn ? `Ad group "${gn}"` : 'The ad group', at = (f, t, i, todo) => no(gi, f, t, i, todo), ws = g.words || [], ps = g.pages || [], as = (g.auto || []).filter(a => a.on);
+      if (!gn) at('n', 'The ad group has no name.', null, true);
       else if (gn.length > LNF.GROUP_MAX) at('n', `${it} has a name over ${LNF.GROUP_MAX} characters.`);
       else if (used.has(gn.toLowerCase())) at('n', `Two ad groups of ${me} are called "${gn}".`);
       used.add(gn.toLowerCase());
       if (!(g.bid >= STA.MIN_BID)) at('bid', `${it} needs a default bid of at least $${STA.MIN_BID}.`);
-      if (!(g.skus || []).length) at('skus', `${it} has no product to advertise.`);
+      if (!(g.skus || []).length) at('skus', `${it} has no product to advertise.`, null, true);
       if (c.auto) {
         if (ws.length || ps.length) at('target', `${it} is in an automatic campaign, which takes no keyword and no product target.`);
         if ((g.auto || []).length && !as.length) at('auto', `${it} has all four automatic groups switched off.`);
         as.forEach(a => { const A = LNF_AUTO.find(y => y[0] === a.k); if (!A) at('auto', `${it} has an automatic group Amazon does not know.`, a.k); else if (!(a.bid >= STA.MIN_BID)) at('auto', `${A[2]} needs a bid of at least $${STA.MIN_BID}.`, a.k); });
       } else if (ws.length && ps.length) at('target', `${it} mixes keywords and products. Amazon takes one of them in an ad group.`);
-      else if (!ws.length && !ps.length) at('target', `${it} has no keyword and no product to target.`);
+      else if (!ws.length && !ps.length) at('target', `${it} has no keyword and no product to target.`, null, true);
       const seen = new Set(), twice = k => { const had = seen.has(k); seen.add(k); return had; };
       ws.forEach((w, i) => {
         const t = lnfText(w.t).toLowerCase(), long = t.split(' ').length > STA.KW.words || t.length > STA.KW.chars;
