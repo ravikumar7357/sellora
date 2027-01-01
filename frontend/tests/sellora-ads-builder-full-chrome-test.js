@@ -1,9 +1,9 @@
 /* OUR OWN TEST: Advertising › Campaign builder, the Full way (from 31 Dec 2026), in a real browser: a campaign set by hand, with real clicks and keys
- * What it checks: products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
+ * What it checks: several ad groups, a list pasted from Excel, negatives; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
  * again; nothing beside or under something else at 1760, 1440, 1280 and 900 px; on a phone one part at a time, the line at the bottom, the bid from below, big buttons; readable in light and dark.
  * With headless Chrome, over tests/sellora-ads-builder-links-harness.js: made-up figures, nothing real reached or saved. The sums: tests/ads-builder-full-page-test.js.
  * Without Chrome: SKIP, exit 0 — except in CI (CI=true), where it is required.
- * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | phone */
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | phone */
 'use strict';
 const { run, ok, eq, sleep, J } = require('./sellora-ads-builder-links-harness.js');
 
@@ -25,7 +25,7 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
 
   await part('form', 'A campaign set by hand, on a computer', async () => {
     await full();
-    eq('the parts of the form', await ev(`[...document.querySelectorAll('.fu-part .cb-h')].map(h => h.textContent.trim().replace(/\\s+/g, ' '))`), ['1Settings Ridhi', '2Ad group and products', '3Keyword targeting', '4Campaign bidding strategy']);
+    eq('the parts of the form', await ev(`[...document.querySelectorAll('.fu-part .cb-h')].map(h => h.textContent.trim().replace(/\\s+/g, ' '))`), ['1Settings Ridhi', '2Ad group and products', '3Keyword targeting', '4Negative targeting Searches and products where your ad stays away', '5Campaign bidding strategy']);
     let m = await box('.fu-main'), c = await box('.fu-check');
     ok('the checks stand beside the form, from its top', c.l >= m.r && Math.abs(c.t - m.t) <= 2 && c.w >= 280, { m, c });
     ok('the boxes of the words are gone', !(await box('#cbBoxes')).h);
@@ -137,11 +137,85 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     await shot('full-done-1440');
   });
 
+  await part('groups', 'Several ad groups, a pasted list, negatives', async () => {
+    const G = async () => (await F()).camps[0], paste = async (sel, t) => { await press(sel); await ev(`(() => { const d = new DataTransfer(); d.setData('text/plain', ${J(t)}); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`); await sleep(300); };
+    await full();
+    await until(`!!document.querySelector('[data-fuaddf="B0NAPPARNT"]')`, 20000, 'the products');
+    await press('[data-fuaddf="B0NAPPARNT"]');
+    // straight into the field of one line: its rows stay rows
+    await paste('#fuKw', 'Keyword\tMatch type\tBid\ncloth napkins\texact\t0.71\nlinen napkins\tbroad\t0.40\ncotton napkins');
+    eq('a list copied in Excel, pasted into the field: match type and bid come along', (await G()).groups[0].kw.map(k => [k.t, k.b.exact || 0, k.b.broad || 0, Object.keys(k.b).length]), [['cloth napkins', 0.71, 0, 1], ['linen napkins', 0, 0.4, 1], ['cotton napkins', (await G()).groups[0].kw[2].b.exact, 0, 2]]);
+    await press('[data-fupaste]');
+    eq('the box for a long list is ready to type in', await at(), 'fuList');
+    await type('farmhouse napkins\ncloth napkins\n' + 'word '.repeat(11) + '\nred napkins');
+    await until(`/3 go in/.test(document.querySelector('#fuPv').textContent)`, 4000, 'what the list would do');
+    ok('…it says what would go in and what is too long', /1 is too long/.test(await txt('#fuPv')) && /Add 3 words/.test(await txt('#fuPv')), await txt('#fuPv'));
+    await still();
+    await shot('full-paste-1440');
+    let x = await clash();
+    ok('…beside the list, nothing on something else', !x.length, x);
+    await press('[data-fupasted]');
+    ok('…added; the long one stays to be shortened', (await G()).groups[0].kw.length === 5 && (await ev(`document.querySelector('#fuList').value`)).split(' ').length === 11, await G());
+    await press('[data-fupaste]');
+    await press('[data-funew]');
+    eq('another ad group: on screen, its name ready to type', [await at(), await ev(`[...document.querySelectorAll('.fu-tab b')].map(b => b.textContent).join()`)], ['fu=gn', 'Ad group 1,Ad group 2']);
+    await into('[data-fu="gn"]', 'White napkins');
+    await press('[data-fusame]');
+    await press('#fuKw');
+    await type('white cloth napkins');
+    await enter();
+    eq('…its own products and words', (await G()).groups.map(g => [g.n, g.prods.length, g.kw.length]), [['Ad group 1', 3, 5], ['White napkins', 3, 1]]);
+    // negatives
+    await press('#fuNeg');
+    await type('plastic, paper, farmhouse');
+    await enter();
+    await press('[data-funmt="negativeExact"]');
+    await press('#fuNeg');
+    await type('disposable napkins for a party');
+    await enter();
+    await press('[data-funw="g"]');
+    await paste('#fuNegA', 'https://www.amazon.com/dp/B0RIVAL001\nB0RIVAL002');
+    eq('negatives: of the whole campaign, and of the ad group', [(await G()).neg.map(n => n.mt.slice(8)), (await G()).groups.map(g => g.negA.length)], [['Phrase', 'Phrase', 'Phrase', 'Exact'], [0, 2]]);
+    ok('a negative that stops a word of one\'s own is said', /The negative "farmhouse" stops a keyword of your own/.test(await txt('.fu-pts')), await txt('.fu-pts'));
+    for (const w of [1440, 1280, 900]) {
+      await size(w, 900);
+      await sleep(400);
+      await still();
+      x = await clash();
+      ok(`${w} px: nothing on something else, nothing sideways`, !x.length && await sideways() <= 1, [x, await sideways()]);
+    }
+    await size(1440, 900);
+    await sleep(300);
+    await press('[data-funw="c"]');
+    await ev(`document.querySelector('.fu-tabs').scrollIntoView({ block: 'center' })`);
+    await still();
+    await shot('full-groups-1440');
+    await ev(`document.querySelector('[data-fusec="neg"]').scrollIntoView({ block: 'center' })`);
+    await shot('full-neg-1440');
+    ok('readable in light', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await theme('dark');
+    ok('…and dark', !(await pale('#cbBody')).length, await pale('#cbBody'));
+    await shot('full-neg-dark-1440');
+    await theme('light');
+    await size(390, 844, true);
+    await sleep(500);
+    ok('the window made as narrow as a phone: one part open at a time', (await ev(`document.querySelectorAll('.fu-part.is-open').length`)) === 1);
+    for (const k of ['ag', 'neg']) {
+      if (!(await ev(`document.querySelector('[data-fusec="${k}"]').classList.contains('is-open')`))) await press(`[data-fupart="${k}"]`);
+      await still();
+      x = await clash();
+      ok(`on a phone, ${k === 'ag' ? 'the ad groups' : 'the negatives'}: nothing on something else, nothing sideways, big enough for a thumb`, !x.length && await sideways() <= 1 && !(await ev(`[...document.querySelectorAll('.fu-tab, .fu-part.is-open :is(.sta-linkbtn,.ghost,input)')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43).length`)), [x, await sideways()]);
+      await shot('full-phone-' + k);
+    }
+    await size(1440, 900);
+    await sleep(300);
+  });
+
   await part('phone', 'On a phone', async () => {
     await size(390, 844, true);
     await full();
     const open = () => ev(`[...document.querySelectorAll('.fu-part')].map(p => p.classList.contains('is-open') ? 1 : 0).join('')`);
-    eq('one part is open, the others say what is in them', [await open(), /No keyword yet/.test(await txt('[data-fusec="tgt"]')), /no product yet/.test(await txt('[data-fusec="ag"]'))], ['1000', true, true]);
+    eq('one part is open, the others say what is in them', [await open(), /No keyword yet/.test(await txt('[data-fusec="tgt"]')), /no product yet/.test(await txt('[data-fusec="ag"]'))], ['10000', true, true]);
     ok('the line at the bottom: what it costs, and the way to the checks', (b => b && b.b <= 846 && b.b >= 800)(await box('.fu-bar')) && /a day/.test(await txt('.fu-bar')), await box('.fu-bar'));
     await shot('full-phone-settings');
     await press('[data-fupart="ag"]');
@@ -150,7 +224,7 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     await shot('full-phone-products');
     ok('…small targets are big enough for a thumb', await ev(`[...document.querySelectorAll('.fu-part.is-open :is(button,input,select)')].filter(b => b.offsetParent && !b.closest('.seg') && b.getBoundingClientRect().height < 43).map(b => (b.getAttribute('aria-label') || b.textContent || b.id).slice(0, 30)).join()`) === '', await ev(`[...document.querySelectorAll('.fu-part.is-open :is(button,input,select)')].filter(b => b.offsetParent && !b.closest('.seg') && b.getBoundingClientRect().height < 43).map(b => [(b.getAttribute('aria-label') || b.textContent || b.id).slice(0, 30), Math.round(b.getBoundingClientRect().height)])`));
     await press('[data-fupart="tgt"]');
-    eq('another part opens, the first closes', await open(), '0010');
+    eq('another part opens, the first closes', await open(), '00100');
     await press('#fuKw');
     await type('cloth napkins, napkins, hand block print napkins for a wedding table');
     await enter();

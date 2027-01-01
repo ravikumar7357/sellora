@@ -759,7 +759,7 @@ had one hidden view ("By target").
   sure: a negative product for a whole manual campaign, and the four automatic groups with bids of their own. A kind Amazon refuses is corrected in `LNF_ROWS`.
 - **Part 2, the page** (`src/app/ads/full.js`, its maths in `full-calc.js`): on the Build tab, Quick (the four goals) or Full (`CB.way`; the address says `way=full`). Full is one form with
   Amazon's names in Amazon's order: settings; ad group and products; keywords, a square for each match type with its bid; bidding strategy and placements; beside it the checks, the most a click
-  can cost, the rows of the file and the buttons. The order of the parts is one list, `FU_PARTS`. For now one campaign with one ad group; automatic targeting has all four groups at the default bid.
+  can cost, the rows of the file and the buttons. The order of the parts is one list, `FU_PARTS`. One campaign at a time; automatic targeting has all four groups at the default bid for now.
 - **What stops and what warns** (`fuPoints`): only what Amazon would refuse, or what is not filled in, stops the file. Low stock, not for sale, a word that runs already, few clicks a day, Enabled:
   yellow, the person's own choice, and written into the launch's `why` for whoever approves it. A launch set by hand never holds back another one's words (`staRlFree`).
 - **What is typed is kept**: in this browser as it is typed (`localStorage` `cbFull`), and by "Save draft" for the team, on the shared review list like Quick's. A bid stays what it was given: no
@@ -767,6 +767,9 @@ had one hidden view ("By target").
 - **Drawing while somebody types**: a field that is left draws the page a moment later (`fuLater`), once the focus is on the next field and no mouse button is down, so Tab and a press right after
   typing work; a date being typed redraws the checks alone (`fuSide`).
 - `cbDo` (send, download) takes what it needs from `cbJob` (Quick) or `fuJob` (Full), so both ways write, send and undo through the same lines.
+- **Part 3**: several ad groups (a tab each over the two parts that belong to one, `fuTabsHtml`); a list pasted from Excel, whose cells may hold the match type and the bid (`fuTable`; the box
+  "Paste a list" says what would go in before it does, `fuPvHtml`); negative keywords and products of the campaign or of one ad group (`fuNegHtml`). A negative that stops a keyword of one's own
+  (`fuStops`) and one keyword in two ad groups are yellow points.
 - Tests: `tests/ads-builder-full-test.js` (the file), `ads-builder-full-page-test.js` (the form), `sellora-ads-builder-full-chrome-test.js` (in a real browser).
 
 **The Campaign builder from the other pages (23 Dec 2026, PR 22 of the Advertising plan):** `src/app/ads/builder-links.js`, called by the pages below and by

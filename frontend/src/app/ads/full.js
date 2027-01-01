@@ -13,10 +13,12 @@
 
 // ed: the bid that is open { i (which keyword), m (match type), v (what is typed) }; pick: 'find' | 'list' | '' how products are looked for; q, fam: the search, the product whose sizes are listed; say: what the last add did;
 // all, allp: every keyword, every product shown; rows: the file's rows shown; part: the part open on a phone; from: when what is on screen was typed, when it came from this browser's copy; saved: { t, team }
-// the last save; on: the form is on screen (not a question, nor what was sent); press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen.
-const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, on: false, press: false, late: false, t: 0 };
+// the last save; on: the form is on screen (not a question, nor what was sent); gsure: "Remove this ad group" was pressed once; list: the pasted list that is open (its text); nw: whose negatives are on screen, the campaign's 'c' or the ad group's 'g'; nmt: the
+// match type a new negative gets; press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen.
+const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, t: 0 };
 const FU_LS = 'cbFull';
 const FU_SHOW = 100;     // keywords listed before "Show all"
+// (a window made narrow or a phone turned: the parts are drawn for it: fuPress)
 const fuPhone = () => { try { return !!(window.matchMedia && window.matchMedia('(max-width:760px)').matches); } catch (e) { return false; } };
 
 /* ---------- kept in this browser, as it is typed ---------- */
@@ -42,8 +44,8 @@ const fuBrands = () => (CB.brand === 'ALL' ? adBrands() : [CB.brand]);
 function fuFresh(b) { const s = igSet(b); return fuNew(b, s.bid, s.budget); }
 function fuPut(F, from) {
   CB.f = F;
-  ['#fuKw', '#fuTxt'].forEach(s => { const el = $('cbBody').querySelector(s); if (el) el.value = ''; });
-  Object.assign(FU, { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: from || 0, sure: false, ask: '', pts: false, saved: from ? { t: from, team: false } : null });
+  ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA'].forEach(s => { const el = $('cbBody').querySelector(s); if (el) el.value = ''; });
+  Object.assign(FU, { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: from || 0, sure: false, gsure: false, list: null, ask: '', pts: false, saved: from ? { t: from, team: false } : null });
   if (F) staPfLoad();
 }
 // Full opens: on what this browser kept (of another brand than the one in the bar: fuDraw asks), else on an empty form. Both brands on screen: which one is asked (fuBrandHtml).
@@ -78,7 +80,7 @@ function fuBuild() {
 }
 
 /* ---------- drawing ---------- */
-const FU_PARTS = ['set', 'ag', 'tgt', 'bid'];
+const FU_PARTS = ['set', 'ag', 'tgt', 'neg', 'bid'];
 const FU_TITLE = { set: 'Settings', ag: 'Ad group and products', tgt: 'Keyword targeting', neg: 'Negative targeting', bid: 'Campaign bidding strategy' };
 const fuS = (n, one) => cbS(n, one);
 const fuSeg = (attr, list, now, label, cls) => `<div class="seg${cls ? ' ' + cls : ''}" role="group" aria-label="${label}">${list.map(([k, t]) => `<button type="button" class="segbtn${now === k ? ' on' : ''}" ${attr}="${k}" aria-pressed="${now === k}">${t}</button>`).join('')}</div>`;
@@ -105,6 +107,11 @@ function fuSetHtml(X) {
 // A size in stock, in words; low: under the days a new campaign should have.
 const fuStock = x => ({ t: x.days == null ? (x.units == null ? 'Stock not known' : `${staInt(x.units)} units`) : fuS(x.days, 'day') + ' of stock', low: x.days != null && x.days < CBC.COVER });
 const fuShop = x => (x.shop === 'ok' || x.shop === 'unk' ? '' : LR_SHOP_WORD[x.shop]);
+/** The ad groups of the campaign, over the two parts that belong to one: which one is on screen, and "Create another ad group". */
+function fuTabsHtml(X) {
+  const { c, F } = X, gi = Math.min(F.gi || 0, c.groups.length - 1), n = g => (c.auto ? fuS(g.prods.length, 'product') : fuS(fuOnes(g).length + g.pages.length, g.pages.length ? 'target' : 'keyword'));
+  return `<div class="fu-tabs" role="group" aria-label="Ad groups">${c.groups.length < 2 ? '' : c.groups.map((g, i) => `<button type="button" class="fu-tab${i === gi ? ' on' : ''}" data-fugi="${i}" aria-pressed="${i === gi}"><b>${cbEsc(lnfTyped(g.n) || 'No name')}</b> <small>${n(g)}</small></button>`).join('')}<button type="button" class="sta-linkbtn" data-funew="1">+ Create another ad group</button></div>`;
+}
 function fuAgHtml(X) {
   const { g, b, M, sizes } = X, all = FU.allp || g.prods.length <= 12 ? g.prods : g.prods.slice(0, 11);
   const chip = p => { const x = sizes.get(p.sku), s = fuStock(x), off = fuShop(x), pk = fuPk(b, p.asin), t = `${cbName(M, b, pk)} · ${p.sku} · ${p.asin}`;
@@ -112,10 +119,11 @@ function fuAgHtml(X) {
   const how = `<span class="fu-links"><button type="button" class="sta-linkbtn" data-fupick="find" aria-expanded="${FU.pick === 'find'}">Search</button><button type="button" class="sta-linkbtn" data-fupick="list" aria-expanded="${FU.pick === 'list'}">Enter list</button></span>`;
   const body = `<div class="fu-row">${fuLab('Ad group name', fuIn('gn', g.n, { at: `maxlength="${LNF.GROUP_MAX}"` }), 'fu-mid')}${fuLab('Default bid', fuCash('gbid', g.bid))}<p class="cb-dim fu-by">For every keyword without a bid of its own</p></div>`
     + `<div class="fu-ph"><b>Products</b> <span class="cb-dim">${g.prods.length ? `${g.prods.length} picked` : 'What the ad shows'}</span>${how}</div>`
-    + (g.prods.length ? `<ul class="fu-chips">${all.map(chip).join('')}${all.length < g.prods.length ? `<li><button type="button" class="ghost" data-fuallp="1">Show all ${g.prods.length}</button></li>` : ''}</ul>` : '')
+    + '<!--same-->' + (g.prods.length ? `<ul class="fu-chips">${all.map(chip).join('')}${all.length < g.prods.length ? `<li><button type="button" class="ghost" data-fuallp="1">Show all ${g.prods.length}</button></li>` : ''}</ul>` : '')
     + (FU.pick === 'list' ? fuListHtml() : FU.pick === 'find' || !g.prods.length ? `<div id="fuFind">${fuFindHtml(X)}</div>` : '');
-  const low = g.prods.filter(p => { const x = sizes.get(p.sku); return fuStock(x).low || fuShop(x); }).length;
-  return fuPart('ag', body, { say: `${cbEsc(g.n)}, ${g.prods.length ? fuS(g.prods.length, 'product') : 'no product yet'}${low ? `, ${low} to look at` : ''}`, look: low || !g.prods.length });
+  const low = g.prods.filter(p => { const x = sizes.get(p.sku); return fuStock(x).low || fuShop(x); }).length, more = X.c.groups.length > 1, sec = X.c.groups.find(x => x !== g && x.prods.length);
+  const side = more ? `<button type="button" class="sta-linkbtn${FU.gsure ? ' lnd-sure' : ''}" data-fugone="1">${FU.gsure ? 'Yes, remove it' : 'Remove this ad group'}</button>` : '';
+  return fuPart('ag', body.replace('<!--same-->', !g.prods.length && sec ? `<button type="button" class="ghost fu-same" data-fusame="1">Same products as ${cbEsc(lnfTyped(sec.n) || 'the other ad group')}</button>` : ''), { side, say: `${cbEsc(g.n)}, ${g.prods.length ? fuS(g.prods.length, 'product') : 'no product yet'}${low ? `, ${low} to look at` : ''}`, look: low || !g.prods.length });
 }
 // Every product of the brand that Sellora knows, the best sellers first, with the text it is found by. Once a model.
 function fuFams(M, b) {
@@ -166,11 +174,32 @@ function fuKwHtml(X) {
   };
   const body = `<div class="fu-add"><label class="cb-in fu-wide"><span>Add keywords</span><input type="text" id="fuKw" placeholder="Type a keyword and press Enter, or paste a list" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="ghost" data-fukwadd="1">Add</button>`
     + `<div class="cb-in"><span>Match type</span><div class="seg" role="group" aria-label="Match types a new keyword gets">${FU_MT.map(m => `<button type="button" class="segbtn${F.mt.includes(m) ? ' on' : ''}" data-fumt="${m}" aria-pressed="${F.mt.includes(m)}">${LNF_MATCH[m]}</button>`).join('')}</div></div>`
-    + `${fuLab('Bid', `<select data-fu="from"><option value="now"${F.from === 'now' ? ' selected' : ''}>What you pay now</option><option value="def"${F.from === 'def' ? ' selected' : ''}>The default bid</option></select>`, '', 'The bid a new keyword starts with. What you pay now: your own cost a click for it in the days on screen; a word you never paid for starts with what such words cost you.')}</div>${fuSay('kw')}`
+    + `${fuLab('Bid', `<select data-fu="from"><option value="now"${F.from === 'now' ? ' selected' : ''}>What you pay now</option><option value="def"${F.from === 'def' ? ' selected' : ''}>The default bid</option></select>`, '', 'The bid a new keyword starts with. What you pay now: your own cost a click for it in the days on screen; a word you never paid for starts with what such words cost you.')}<button type="button" class="sta-linkbtn" data-fupaste="1" aria-expanded="${FU.list != null}">Paste a list</button></div>${FU.list != null ? `<div class="fu-list fu-paste"><label class="cb-in"><span>One keyword on a line. A list from Excel can bring its match type and bid along.</span><textarea id="fuList" rows="8" autocapitalize="none" spellcheck="false">${cbEsc(FU.list)}</textarea></label><div id="fuPv">${fuPvHtml(X)}</div></div>` : ''}${fuSay('kw')}`
     + (g.kw.length ? `<table class="xl fu-kw"><thead><tr><th>Keyword</th><th>Your last ${days} days</th><th class="num fu-cpc">Your cost per click</th>${FU_MT.map(m => `<th class="fu-sqc">${LNF_MATCH[m]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>${list.length < g.kw.length ? `<button type="button" class="ghost fu-more" data-fuall="1">Show all ${staInt(g.kw.length)} words</button>` : ''}`
       : '<p class="cb-dim fu-none">No keyword yet. Each word gets a square for broad, phrase and exact, with its bid in it.</p>');
   const look = points.filter(p => p.part === 'tgt' && p.tone !== 'ok').length;
-  return fuPart('tgt', body, { sub: g.kw.length ? `${fuS(g.kw.length, 'word')}, ${fuS(n, 'keyword')}` : '', say: g.kw.length ? `${fuS(n, 'keyword')}${look ? `, ${look} to look at` : ''}` : 'No keyword yet', look: look || !g.kw.length });
+  return fuPart('tgt', body, { sub: (X.c.groups.length > 1 ? `in ${cbEsc(lnfTyped(g.n) || 'this ad group')}${g.kw.length ? ', ' : ''}` : '') + (g.kw.length ? `${fuS(g.kw.length, 'word')}, ${fuS(n, 'keyword')}` : ''), say: g.kw.length ? `${fuS(n, 'keyword')}${look ? `, ${look} to look at` : ''}` : 'No keyword yet', look: look || !g.kw.length });
+}
+// What a pasted list would do, before it does: what goes in, what is there, what is wrong.
+function fuPvHtml(X) {
+  const { F, g } = X, T = fuTable(FU.list), at = new Map(g.kw.map(k => [k.t, k.b])), mts = r => (r.mt ? [r.mt] : F.mt), had = T.rows.filter(r => mts(r).length && mts(r).every(m => (at.get(r.t) || {})[m] != null)), go = T.rows.filter(r => !had.includes(r)), few = l => l.slice(0, 3).map(cbEsc).join(', ') + (l.length > 3 ? ` and ${l.length - 3} more` : '');
+  const own = go.some(r => r.mt), as = own ? 'each with its own match type' : F.mt.length ? `as ${F.mt.length === 3 ? 'broad, phrase and exact' : F.mt.join(' and ')}` : '', bids = go.filter(r => r.bid).length;
+  const li = (tone, b, s) => `<li class="fu-pt is-${tone}"><i aria-hidden="true"></i><span><b>${b}</b>${s ? `<small>${s}</small>` : ''}</span></li>`;
+  return `<ul class="fu-pts">${go.length ? li('ok', `${staInt(go.length)} go${go.length === 1 ? 'es' : ''} in`, [as, bids ? `${bids === go.length ? '' : `${bids} `}with the bid of the list` : ''].filter(Boolean).join(', ')) : ''}${had.length ? li('warn', `${staInt(had.length)} ${had.length === 1 ? 'is' : 'are'} in it already`, 'Left as they are') : ''}`
+    + `${T.long.length ? li('bad', `${T.long.length} ${T.long.length === 1 ? 'is' : 'are'} too long`, `Amazon takes ${STA.KW.words} words and ${STA.KW.chars} characters: ${few(T.long)}`) : ''}${T.odd.length ? li('bad', `${T.odd.length} stay${T.odd.length === 1 ? 's' : ''} out`, T.odd.slice(0, 3).map(o => `${cbEsc(o.t)}: ${cbEsc(o.why)}`).join('; ')) : ''}</ul>`
+    + `<div class="cb-btns"><button type="button" class="ghost" data-fupaste="1">Close</button><button type="button" data-fupasted="1"${go.length && (own || F.mt.length) ? '' : ' disabled'}>Add ${go.length ? `${staInt(go.length)} word${go.length === 1 ? '' : 's'}` : 'words'}</button></div>`;
+}
+/** Searches and products where the ad stays away: of the whole campaign, or of the ad group on screen. */
+const fuNegOf = F => (FU.nw === 'g' ? fuG(F) : fuC(F));
+function fuNegHtml(X) {
+  const { c, g } = X, o = FU.nw === 'g' ? g : c, all = (x => x.neg.length)(c) + c.groups.reduce((t, x) => t + x.neg.length, 0), allA = c.negA.length + c.groups.reduce((t, x) => t + x.negA.length, 0);
+  const chip = (t, s, k, i) => `<li class="fu-neg"><b>${cbEsc(t)}</b> <small>${s}</small><button type="button" class="cb-x" data-${k}="${i}" aria-label="Take out ${cbEsc(t)}, ${s}">${cbIc('no')}</button></li>`;
+  const body = `<div class="fu-negs"><div><div class="fu-add"><label class="cb-in fu-wide"><span>Negative keywords</span><input type="text" id="fuNeg" placeholder="Type a word and press Enter, or paste a list" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="ghost" data-funegadd="1">Add</button>`
+    + `<div class="cb-in"><span>Match type</span>${fuSeg('data-funmt', [['negativePhrase', 'Negative phrase'], ['negativeExact', 'Negative exact']], FU.nmt, 'Match type of a new negative keyword')}</div></div>${fuSay('neg')}${FU.say && FU.say.k === 'neg' && FU.say.long ? '<button type="button" class="ghost fu-same" data-funegex="1">Add as negative exact</button>' : ''}`
+    + (o.neg.length ? `<ul class="fu-ngs">${o.neg.map((x, i) => chip(x.t, STA.NEG[x.mt].t.toLowerCase(), 'funegx', i)).join('')}</ul>` : '') + '</div>'
+    + `<div><div class="fu-add"><label class="cb-in fu-wide"><span>Negative products</span><input type="text" id="fuNegA" placeholder="ASINs or Amazon links" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="ghost" data-funegaadd="1">Add</button></div>${fuSay('nega')}`
+    + (o.negA.length ? `<ul class="fu-ngs">${o.negA.map((a, i) => chip(a, 'product', 'funegax', i)).join('')}</ul>` : '') + '</div></div>';
+  return fuPart('neg', body, { sub: 'Searches and products where your ad stays away', side: fuSeg('data-funw', [['g', 'This ad group'], ['c', 'Whole campaign']], FU.nw, 'Whose negatives'), say: all || allA ? [all ? fuS(all, 'keyword') : '', allA ? fuS(allA, 'product') : ''].filter(Boolean).join(', ') : 'None', look: X.points.some(p => p.part === 'neg' && p.tone !== 'ok') });
 }
 // The bid of one square, opened: to type, to move by a step, to take the match type out. On a phone it comes from below.
 function fuEdHtml(X, k, m, f) {
@@ -187,7 +216,7 @@ function fuBidHtml(X) {
     + `<p class="fu-ph"><b>Adjust bids by placement</b> <span class="cb-dim">0 to ${LNF.PLC_MAX}% on top of the bid</span></p><div class="fu-row">${LNF_PLC.map(([k, , t]) => `<div class="fu-plc">${fuLab(k === 'top' ? `${t} (first page)` : t, `<span class="fu-pct"><span class="cb-inb is-pct">${fuIn('plc-' + k, String(c.plc[k] || 0), { at: 'inputmode="numeric"' })}<i>%</i></span>${top ? `<small>up to <b>${staMoney(fuMost(c, top, k))}</b> a click</small>` : ''}</span>`)}</div>`).join('')}</div>`;
   return fuPart('bid', body, { say: `${{ LEGACY_FOR_SALES: 'Down only', AUTO_FOR_SALES: 'Up and down', MANUAL: 'Fixed bids' }[c.strat]}${on.map(([k, , t]) => `, ${t.charAt(0).toLowerCase() + t.slice(1)} +${c.plc[k]}%`).join('')}` });
 }
-const FU_DRAW = { set: fuSetHtml, ag: fuAgHtml, tgt: fuKwHtml, bid: fuBidHtml };
+const FU_DRAW = { set: fuSetHtml, ag: X => fuTabsHtml(X) + fuAgHtml(X), tgt: fuKwHtml, neg: fuNegHtml, bid: fuBidHtml };
 const fuTime = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 function fuSavedTxt(F) {
   const d = F.id ? lndDraft(F.id) : null, s = FU.saved;
@@ -227,7 +256,7 @@ function fuDraw() {
     if (fuHeld(CB.f) && !fuSafe(CB.f)) { $('cbBody').innerHTML = fuAskHtml(); return; }
     fuPut(fuFresh(CB.brand));
   } else if (FU.ask) { $('cbBody').innerHTML = fuAskHtml(); return; }
-  const at = fuAt(), typed = ['#fuKw', '#fuTxt'].map(s => { const el = $('cbBody').querySelector(s); return [s, el ? el.value : '']; }), X = fuBuild();
+  const at = fuAt(), typed = ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA'].map(s => { const el = $('cbBody').querySelector(s); return [s, el ? el.value : '']; }), X = fuBuild();
   if (FU.ed && !((X.g.kw[FU.ed.i] || { b: {} }).b[FU.ed.m] != null)) FU.ed = null;
   FU.on = true;
   const note = FU.from ? `<div class="cbl-note fu-from" role="status"><p>This is what you typed on ${STA_DTL.format(FU.from)}. It was kept in this browser. Press Start again for an empty form.</p></div>` : '';
@@ -259,6 +288,7 @@ function fuLate() {
 function fuPress(pane) {
   pane.addEventListener('mousedown', e => { FU.press = !e.button; }, true);
   ['mouseup', 'dragend', 'blur'].forEach(t => window.addEventListener(t, () => { if (FU.press) { FU.press = false; setTimeout(fuLate, 0); } }, true));
+  try { window.matchMedia('(max-width:760px)').addEventListener('change', () => { if (cbFullB()) fuLater(); }); } catch (e) { /* a browser without it: the next drawing does it */ }
   // left with something typed that no change was told of: the page was drawn under the hands of whoever typed it
   pane.addEventListener('focusout', e => { const t = e.target || {}; if (!(t.dataset || {}).fu || t.tagName !== 'INPUT') return; if (FU.late) setTimeout(fuLate, 0); else if (t.value !== t.defaultValue) fuChange(t); });
 }
@@ -292,6 +322,30 @@ function fuTyped(text) {
   FU.say = { k: 'kw', bad: l > 0, t: [S.list.length ? (n.add ? `${fuS(n.add, 'keyword')} added, as ${F.mt.length === 3 ? 'broad, phrase and exact' : as}.` : '') : '', n.had ? `${fuS(n.had, 'keyword')} ${n.had === 1 ? 'was' : 'were'} in it already and ${n.had === 1 ? 'stays' : 'stay'} as ${n.had === 1 ? 'it is' : 'they are'}.` : '',
     l ? `${l === 1 ? 'One is' : `${l} are`} too long: Amazon takes ${STA.KW.words} words and ${STA.KW.chars} characters.` : ''].filter(Boolean).join(' ') };
   return S.long.join(', ');
+}
+// A list of keywords into the ad group on screen, and what became of it.
+function fuListIn(text) {
+  const X = fuBuild(), F = X.F, T = fuTable(text), n = fuAddRows(X.g, F.mt.length ? T.rows : T.rows.filter(r => r.mt), F.mt, (t, m) => fuBid(F.from, fuFig(X.M, X.b, t), X.cost, m)), out = T.long.length + T.odd.length;
+  if (n.add) fuTouch();
+  FU.say = { k: 'kw', bad: out > 0, t: [n.add ? `${fuS(n.add, 'keyword')} added.` : '', n.had ? `${n.had} ${n.had === 1 ? 'was' : 'were'} in it already and ${n.had === 1 ? 'stays as it is' : 'stay as they are'}.` : '', T.long.length ? `${T.long.length === 1 ? 'One is' : `${T.long.length} are`} too long: Amazon takes ${STA.KW.words} words and ${STA.KW.chars} characters.` : '', T.odd.length ? `Left out: ${T.odd.slice(0, 3).map(o => `${o.t} (${o.why})`).join(', ')}.` : ''].filter(Boolean).join(' ') };
+  return T.long;
+}
+// Negatives typed or pasted: keywords (mt: their match type), products. → what stays in the field.
+function fuNegIn(text, mt) {
+  const l = [...new Set(String(text || '').split(/[\n\r\t,;]+/).map(fuText).filter(Boolean))];
+  if (!l.length) return '';
+  const n = fuAddNeg(fuNegOf(CB.f), l.slice(0, FUC.WORDS), mt), W = STA.NEG[mt];
+  if (n.add) fuTouch();
+  FU.say = { k: 'neg', bad: n.long.length > 0, long: mt === 'negativePhrase' && n.long.some(t => t.split(' ').length <= STA.NEG.negativeExact.words && t.length <= STA.NEG.negativeExact.chars), t: [n.add ? `${fuS(n.add, 'negative')} added.` : '', n.had ? `${n.had} ${n.had === 1 ? 'was' : 'were'} there already.` : '', n.long.length ? `${n.long.length === 1 ? 'One is' : `${n.long.length} are`} too long: ${W.t.toLowerCase()} takes ${W.words} words.` : ''].filter(Boolean).join(' ') };
+  return n.long.join(', ');
+}
+function fuNegAIn(text) {
+  const o = fuNegOf(CB.f), r = fuAsins(text), add = r.list.filter(a => !o.negA.includes(a));
+  if (!r.list.length && !r.bad.length) return '';
+  o.negA.push(...add);
+  if (add.length) fuTouch();
+  FU.say = { k: 'nega', bad: r.bad.length > 0, t: [add.length ? `${fuS(add.length, 'product')} added.` : '', r.list.length > add.length ? `${r.list.length - add.length} ${r.list.length - add.length === 1 ? 'was' : 'were'} there already.` : '', r.bad.length ? `${r.bad.length === 1 ? 'One is' : `${r.bad.length} are`} no ASIN and no Amazon link.` : ''].filter(Boolean).join(' ') };
+  return r.bad.join(' ');
 }
 // Products into the ad group on screen: ASINs, each with its SKU (sku: the one that was asked for).
 function fuAddProds(M, b, g, list) {
@@ -344,6 +398,31 @@ async function fuClick(at, again) {
   else if ((b = at('[data-fukw]'))) { g.kw.splice(Number(b.dataset.fukw), 1); fuTouch(); again('#fuKw'); }
   else if ((b = at('[data-fumt]'))) { const m = b.dataset.fumt; F.mt = FU_MT.filter(x => (x === m ? !F.mt.includes(m) : F.mt.includes(x))); fuTouch(); again(`[data-fumt="${m}"]`); }
   else if (at('[data-fukwadd]')) fuTypeIn(again);
+  else if ((b = at('[data-fugi]'))) { F.gi = Number(b.dataset.fugi); Object.assign(FU, { say: null, all: false, allp: false, gsure: false, list: null }); again(`[data-fugi="${F.gi}"]`); }
+  else if (at('[data-funew]')) {
+    let n = c.groups.length + 1;
+    while (c.groups.some(x => lnfLow(x.n) === `ad group ${n}`)) n++;
+    c.groups.push(fuGroup(`Ad group ${n}`, g.bid));
+    F.gi = c.groups.length - 1;
+    Object.assign(FU, { say: null, all: false, allp: false, gsure: false, list: null, pick: '', part: 'ag' });
+    fuTouch();
+    again('[data-fu="gn"]');
+  }
+  else if (at('[data-fugone]')) {
+    if ((g.prods.length || g.kw.length || g.pages.length || g.neg.length || g.negA.length) && !FU.gsure) FU.gsure = true;
+    else { c.groups.splice(c.groups.indexOf(g), 1); F.gi = Math.max(0, Math.min(F.gi, c.groups.length - 1)); FU.gsure = false; FU.say = null; fuTouch(); }
+    again('[data-fugone]');
+  }
+  else if (at('[data-fusame]')) { const s = c.groups.find(x => x !== g && x.prods.length); if (s) { g.prods = s.prods.map(p => Object.assign({}, p)); fuTouch(); } again('[data-fupick="find"]'); }
+  else if (at('[data-fupasted]')) { const long = fuListIn(FU.list); FU.list = long.length ? long.join('\n') : null; again(FU.list == null ? '#fuKw' : '#fuList'); }
+  else if (at('[data-fupaste]')) { FU.list = FU.list == null ? '' : null; FU.say = null; again(FU.list == null ? '[data-fupaste]' : '#fuList'); }
+  else if ((b = at('[data-funw]'))) { FU.nw = b.dataset.funw; FU.say = null; again(`[data-funw="${FU.nw}"]`); }
+  else if ((b = at('[data-funmt]'))) { FU.nmt = b.dataset.funmt; again(`[data-funmt="${FU.nmt}"]`); }
+  else if (at('[data-funegadd]')) fuTypeIn(again, '#fuNeg');
+  else if (at('[data-funegex]')) { const el = $('cbBody').querySelector('#fuNeg'); if (el) el.value = fuNegIn(el.value, 'negativeExact'); again('#fuNeg'); }
+  else if (at('[data-funegaadd]')) fuTypeIn(again, '#fuNegA');
+  else if ((b = at('[data-funegx]'))) { fuNegOf(F).neg.splice(Number(b.dataset.funegx), 1); fuTouch(); again('#fuNeg'); }
+  else if ((b = at('[data-funegax]'))) { fuNegOf(F).negA.splice(Number(b.dataset.funegax), 1); fuTouch(); again('#fuNegA'); }
   else if ((b = at('[data-fustate]'))) { c.state = b.dataset.fustate; fuTouch(); again(`[data-fustate="${c.state}"]`); }
   else if ((b = at('[data-fuauto]'))) { c.auto = b.dataset.fuauto === '1'; fuTouch(); again(`[data-fuauto="${b.dataset.fuauto}"]`); }
   else if ((b = at('[data-fustrat]'))) { c.strat = b.dataset.fustrat; fuTouch(); again(`[data-fustrat="${c.strat}"]`); }
@@ -373,12 +452,13 @@ function fuEdShow() {
   if (el) el.value = FU.ed.v;
   if (most) most.textContent = staMoney(Math.max(...LNF_PLC.map(([p]) => fuMost(c, fuNum(FU.ed.v), p))));
 }
-function fuTypeIn(again) {
-  const el = $('cbBody').querySelector('#fuKw');
+// What stands in a field goes in: a keyword, a negative keyword, a negative product.
+const FU_IN = { '#fuKw': t => fuTyped(t), '#fuNeg': t => fuNegIn(t, FU.nmt), '#fuNegA': t => fuNegAIn(t) };
+function fuTypeIn(again, sel) {
+  const s = sel || '#fuKw', el = $('cbBody').querySelector(s);
   if (!el) return;
-  const left = fuTyped(el.value);
-  el.value = left;
-  again('#fuKw');
+  el.value = FU_IN[s](el.value);
+  again(s);
 }
 // A field was left, or a list picked from. A value that is not one is put back. → true when it was one of this page's.
 function fuChange(t) {
@@ -409,23 +489,25 @@ function fuInput(t) {
   if (!cbFullOn() || !CB.f) return;
   if (t.id === 'fuQ') { FU.q = t.value; clearTimeout(FU_QT); FU_QT = setTimeout(() => { const el = $('cbBody').querySelector('#fuHits'); if (el) { FU.fam = ''; const d = document.createElement('div'); d.innerHTML = fuFindHtml(fuBuild()); const h = d.querySelector('#fuHits'); el.innerHTML = h ? h.innerHTML : ''; } }, 180); }
   else if (t.id === 'fuEd' && FU.ed) { FU.ed.v = t.value; fuEdShow(); }
+  else if (t.id === 'fuList') { FU.list = t.value; clearTimeout(FU_QT); FU_QT = setTimeout(() => { const el = $('cbBody').querySelector('#fuPv'); if (el && FU.list != null) el.innerHTML = fuPvHtml(fuBuild()); }, 180); }
 }
 function fuKey(e, again) {
   const t = e.target || {};
   if (!cbFullOn() || !CB.f) return;
-  if (t.id === 'fuKw' && e.key === 'Enter') { e.preventDefault(); fuTypeIn(again); }
+  if (FU_IN['#' + t.id] && e.key === 'Enter') { e.preventDefault(); fuTypeIn(again, '#' + t.id); }
   else if (FU.ed && e.key === 'Escape') { const k = `${FU.ed.i}|${FU.ed.m}`; e.preventDefault(); fuEdEnd(''); again(`[data-fusq="${k}"]`); }
   else if (t.id === 'fuEd' && e.key === 'Enter') { const k = `${FU.ed.i}|${FU.ed.m}`; e.preventDefault(); fuEdEnd('ok'); again(`[data-fusq="${k}"]`); }
 }
-// A list pasted into the keyword field: a field of one line would run its lines together.
+// A list pasted into a field of one line, which would run its lines together. For keywords its cells may hold the match type and the bid (fuTable).
 function fuPaste(e, again) {
-  if (!cbFullOn() || !CB.f || !e.target || e.target.id !== 'fuKw') return;
+  const s = e.target && e.target.id ? '#' + e.target.id : '';
+  if (!cbFullOn() || !CB.f || !FU_IN[s]) return;
   const text = e.clipboardData ? e.clipboardData.getData('text') : '';
   if (!/[\n\r\t]/.test(text.trim())) return;
   e.preventDefault();
   const was = e.target.value.trim();
-  e.target.value = [was, fuTyped(text)].filter(Boolean).join(', ');
-  again('#fuKw');
+  e.target.value = [was, s === '#fuKw' ? fuListIn(text).join(', ') : FU_IN[s](text)].filter(Boolean).join(', ');
+  again(s);
 }
 // The question of fuAskHtml, answered.
 async function fuAnswer(k) {
