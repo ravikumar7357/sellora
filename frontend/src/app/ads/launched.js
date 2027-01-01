@@ -130,7 +130,7 @@ function lndRowHtml(M, r) {
     + `<td data-l="Goal">${L.test ? 'Test file' : LNF_GOALS[r.goal] || LNF_GOALS.best}</td>`
     + `<td class="lnd-st">${staBadge(r.st.t, LND_CLS[r.st.k])}${r.st.day && r.st.k === 'new' ? `<span class="bud-bar" aria-hidden="true"><i style="width:${Math.round(r.st.day / STA.AGE_DAYS * 100)}%"></i></span>` : ''}<small>${cbEsc(r.st.s)}</small></td>`
     + `<td class="num" data-l="Spend">${v(f && f.sp, staMoney0)}</td><td class="num" data-l="Orders">${v(f && f.o, staInt)}</td><td class="num" data-l="ACoS"><span class="${col}">${v(f && f.acos, staPct)}</span></td>`
-    + `<td class="cb-next lnd-next" data-l="Next step">${list ? '<button type="button" class="sta-btn sm" data-cbrl="1">Review list</button>' : ''}<span class="cb-why">${lndNext(r)}</span></td></tr>`;
+    + `<td class="cb-next lnd-next" data-l="Next step">${list ? '<button type="button" class="sta-btn sm" data-cbrl="1">Review list</button>' : ''}<span class="cb-why">${lndNext(r)}</span>${L.test ? '' : `<button type="button" class="sta-linkbtn lnd-copy" data-lndcopy="${cbEsc(r.x.id)}|${r.i}" title="A new campaign like this one, in Full" aria-label="Copy ${name}">Copy</button>`}</td></tr>`;
 }
 function lndDraw(M) {
   if (!LNDS.asked) { LNDS.asked = true; rslLoad().then(cbAfterChange); }   // each campaign's days, once a visit; the table does not wait for them
@@ -154,6 +154,7 @@ async function lndClick(at, again) {
     return true;
   }
   if ((b = at('[data-lndtest]'))) { if (!b.disabled) await lndTestFile(b.dataset.lndtest); return true; }
+  if ((b = at('[data-lndcopy]'))) { const [id, i] = b.dataset.lndcopy.split('|'), x = ST_RL.items.find(y => y && y.id === id); if (x) fuAgainIn(x, Number(i)); renderBuilder(); cbUpTop(); return true; }
   if ((b = at('[data-lnddraft]'))) { const x = lndDraft(b.dataset.lnddraft); if (x) cbDraftOpen(x); renderBuilder(); cbUpTop(); return true; }
   if ((b = at('[data-lnddel]'))) {
     const id = b.dataset.lnddel;

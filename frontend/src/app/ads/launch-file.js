@@ -122,7 +122,7 @@ function lnfWrong(L) {
 }
 /** A launch set by hand: everything Amazon would refuse, each with its place: [{ c (which campaign), g (which ad group; null: the campaign itself), f (the field: 'n', 'bud', 'end',
  *  'pf', 'strat', 'plc', 'groups', 'bid', 'skus', 'target', 'words', 'pages', 'auto', 'neg', 'negA'), i (which line of that field), t (what is wrong, in words), todo: true when
- *  nothing is wrong yet, only not filled in }].
+ *  nothing is wrong yet, only not filled in, dup: true when the name is in use }].
  *  taken: the names in use at Amazon, lower case (none: not looked at). */
 function lnfFaults(L, taken) {
   const out = [], names = new Set();
@@ -130,8 +130,7 @@ function lnfFaults(L, taken) {
     const no = (g, f, t, i, todo) => out.push(Object.assign({ c: ci, g, f, i: i == null ? null : i, t }, todo ? { todo: true } : {})), n = lnfTyped(c.n), low = n.toLowerCase(), me = n ? `"${n}"` : 'The campaign';
     if (!n) no(null, 'n', 'The campaign has no name.', null, true);
     else if (n.length > LNF.NAME_MAX) no(null, 'n', `The campaign's name is ${n.length} characters long. Amazon takes ${LNF.NAME_MAX}.`);
-    else if (names.has(low)) no(null, 'n', `Two campaigns are called ${me}.`);
-    else if (taken && taken.has(low)) no(null, 'n', `${me} is the name of a campaign you have already.`);
+    else if (names.has(low) || (taken && taken.has(low))) { no(null, 'n', names.has(low) ? `Two campaigns are called ${me}.` : `${me} is the name of a campaign you have already.`); out[out.length - 1].dup = true; }
     names.add(low);
     if (!(c.bud >= LNF.MIN_BUD)) no(null, 'bud', `${me} needs a daily budget of at least $${LNF.MIN_BUD}.`);
     if (c.end && !lnfDay(c.end)) no(null, 'end', `${me} has an end date that is no date.`);

@@ -1,7 +1,7 @@
 /* OUR OWN TEST (never touched by the sync): THE CAMPAIGN BUILDER'S FULL WAY, its form (from 31 Dec 2026), without a browser, over the real files and the made-up account of
  * ads-builder-test.js. Its file: ads-builder-full-test.js. The same page in a real browser: sellora-ads-builder-full-chrome-test.js.
  *   FORM      full-calc.js: a build by hand, its launch, the bids, the most a click can cost, what is said about it, kept and read again
- *   PAGE      full.js: products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
+ *   PAGE      full.js: a copy of a campaign, several campaigns, Quick's build opened here, products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-builder-full-page-test.js */
 'use strict';
@@ -61,6 +61,34 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   p0 = PT('(c, g) => { g.pt = true; g.pages = [{ a: "B0RIVAL001", x: false, bid: 0.5 }]; c.negA = ["B0RIVAL001"]; }');
   ok('a target that is a negative too is said; the words that wait are not judged', p0.some(p => /B0RIVAL001 is a target and a negative/.test(p[1]) && p[3] === 'nega|0|B0RIVAL001') && !p0.some(p => /runs already/.test(p[1])), p0);
   ok('kept and read again with it', M.json(`(F => { fuG(F).pt = true; fuAddPages(fuG(F), ['B0RIVAL001'], true, () => 0.4); return JSON.stringify(fuPack(fuUnpack(JSON.parse(JSON.stringify(fuPack(F)))))) === JSON.stringify(fuPack(F)); })(${F0})`));
+
+  // several campaigns, a copy, a launch as a form
+  same('a free name: a number behind it, the next one of a row, never over 128 characters', M.json(`(u => [fuFree('Napkins', u), fuFree('Napkins 2', u), fuFree('Napkins', u), fuFree('Size 12', u), fuFree('New', u, true), fuFree('New', u, true), fuFree('  ', u), fuFree('x'.repeat(128), new Set(['x'.repeat(128)])).length])(new Set(['napkins']))`), ['Napkins 2', 'Napkins 3', 'Napkins 4', 'Size 12 2', 'New', 'New 2', '', 126]);
+  same('names that begin alike: the tab says what sets each apart', M.json(`[fuShort(['N - B0 - Exact - red', 'N - B0 - Exact - blue']), fuShort(['A', 'A - b']), fuShort(['N - Auto', 'N - Auto'])]`), [['red', 'blue'], ['A', 'A - b'], ['Auto', 'Auto']]);
+  const REC = `{ cp: { c1: ['Old one', 'ENABLED', 33.5, 'AUTO_FOR_SALES', 40, 0, 12, 'MANUAL', 0], c2: ['Old auto', 'PAUSED', 12, 'RULE_BASED', 0, 0, 0, 'AUTO', 0] },
+    ag: { a1: ['c1', 'Words', 0.5, 'ENABLED'], a2: ['c1', 'Pages', 0.7, 'ENABLED'], a3: ['c1', 'Off', 0.7, 'PAUSED'], a4: ['c2', 'All', 0.4, 'ENABLED'] },
+    kw: [['1', 'a1', 'c1', 'Cloth Napkins', 'EXACT', 0.62, 'ENABLED', 0], ['2', 'a1', 'c1', 'cloth napkins', 'PHRASE', null, 'ENABLED', 0], ['3', 'a1', 'c1', 'red', 'BROAD', 0.3, 'PAUSED', 0], ['4', 'a3', 'c1', 'x', 'EXACT', 1, 'ENABLED', 0], ['5', 'zz', 'c9', 'y', 'EXACT', 1, 'ENABLED', 0]],
+    tg: [['1', 'a2', 'c1', 'asin="B0RIVAL001"', 0.8, 'ENABLED', 0], ['2', 'a2', 'c1', 'asin-expanded="B0RIVAL002"', null, 'ENABLED', 0], ['3', 'a2', 'c1', 'category="Table Linens" brand="X"', 0.4, 'ENABLED', 0], ['4', 'a2', 'c1', 'asin="B0RIVAL003"', 0.8, 'PAUSED', 0], ['5', 'a4', 'c2', 'close-match', 0.55, 'ENABLED', 0], ['6', 'a4', 'c2', 'substitutes', 0.4, 'PAUSED', 0]],
+    neg: [['cp', '1', 'c1', '', 'paper', 'NEGATIVE_PHRASE'], ['ag', '2', 'c1', 'a1', 'Red Napkins', 'NEGATIVE_EXACT'], ['ag', '3', 'c1', 'a2', 'asin="b0rival009"', 'ASIN'], ['cp', '4', 'c1', '', 'brand="Acme"', 'ASIN'], ['cp', '5', 'c2', '', 'other', 'NEGATIVE_EXACT']] }`;
+  const ADS = `[{ ag: 'a1', sku: 'NAP-1', asin: 'B0NAPKIN01', on: true }, { ag: 'a1', sku: 'NAP-1', asin: 'B0NAPKIN01', on: true }, { ag: 'a1', sku: 'NAP-2', asin: 'B0NAPKIN02', on: false }, { ag: 'a2', sku: 'NAP-9', asin: '', on: true }]`;
+  const CO = M.json(`fuCopy(${REC}, 'c1', ${ADS}, { n: 'Old one 2', pf: '77', bid: 0.5, bud: 10 })`), c1 = CO.c;
+  same('a copy of a campaign: its settings, paused, under the new name, no dates', [c1.n, c1.state, c1.start, c1.end, c1.pf, c1.bud, c1.auto, c1.strat, c1.plc], ['Old one 2', 'paused', '', '', '77', 33.5, false, 'AUTO_FOR_SALES', { top: 40, rest: 0, page: 12 }]);
+  same('…what is on in it: ad groups, products once each, keywords with their bids (none of its own: the default)', c1.groups.map(g => [g.n, g.bid, g.prods.map(p => p.sku), g.kw, g.pt, g.pages]), [['Words', 0.5, ['NAP-1'], [{ t: 'cloth napkins', b: { exact: 0.62, phrase: 0 } }], false, []], ['Pages', 0.7, [], [], true, [{ a: 'B0RIVAL001', x: false, bid: 0.8 }, { a: 'B0RIVAL002', x: true, bid: 0 }]]]);
+  same('…its negatives, of the campaign and of each ad group', [c1.neg, c1.negA, c1.groups.map(g => [g.neg, g.negA])], [[{ t: 'paper', mt: 'negativePhrase' }], [], [[[{ t: 'red napkins', mt: 'negativeExact' }], []], [[], ['B0RIVAL009']]]]);
+  same('…what stayed behind is said', CO.left, ['1 paused ad group', '1 paused product', '1 paused keyword', '1 paused target', '1 category or other target (category="Table Linens" brand="X")', '1 negative of another kind (brand="Acme")', '1 product without an ASIN in Sellora (NAP-9)']);
+  same('an automatic one: its four groups with their switches and bids; a bidding the file does not know is said', (r => [r.c.auto, r.c.strat, r.c.groups[0].auto, r.c.neg, r.left])(M.json(`fuCopy(${REC}, 'c2', [], { n: 'x', pf: '', bid: 0.5, bud: 10 })`)), [true, 'LEGACY_FOR_SALES', [{ k: 'close', on: true, bid: 0.55 }, { k: 'loose', on: true, bid: 0 }, { k: 'subs', on: false, bid: 0.4 }, { k: 'comp', on: true, bid: 0 }], [{ t: 'other', mt: 'negativeExact' }], ['its bidding strategy, which the file does not know: the copy has "down only"']]);
+  ok('one Amazon\'s record does not have is none', M.json(`fuCopy(${REC}, 'c7', [], {})`) === null);
+  const V1 = `{ v: 1, goal: 'new', pk: '${NAP}', prod: 'Napkins', state: 'enabled', start: '2020-01-01', tgt: 30, camps: [{ n: 'N - Auto', type: 'auto', bud: 8, bid: 0.45, skus: ['NAP-1'], asins: ['B0NAPKIN01'], words: [], neg: [{ t: 'cloth napkins', mt: 'negativeExact' }] }, { n: 'N - Phrase', type: 'phrase', bud: 6, bid: 0.4, skus: ['NAP-1'], asins: ['B0NAPKIN01'], words: [{ t: 'cloth napkins', bid: 0.6 }, { t: 'red', bid: 0.4 }] }, { n: 'N - Product', type: 'product', bud: 5, bid: 0.5, skus: ['NAP-1'], asins: ['B0NAPKIN01'], words: [], pages: [{ a: 'B0RIVAL001', bid: 0.5 }] }] }`;
+  const rowsOf = (F, cols) => `lnfRows(${F}).rows.map(r => ${JSON.stringify(cols)}.map(c => r[c] == null ? '' : r[c]).join('|'))`, COLS = ['Entity', 'Campaign ID', 'Targeting Type', 'State', 'Daily Budget', 'SKU', 'Ad Group Default Bid', 'Bid', 'Keyword Text', 'Match Type', 'Product Targeting Expression'];
+  same('Quick\'s campaigns opened in Full make the same rows as Quick', M.json(`((L, F) => { F.camps = fuCampsOf(L, { used: new Set() }); return ${rowsOf(`fuLaunch(F, { prod: 'N', pk: 'P', name: () => '' })`, COLS)}; })(${V1}, fuNew('SP', 0.5, 10))`), M.json(rowsOf(V1, COLS)));
+  same('…as a copy: a new name, paused', M.json(`fuCampsOf(${V1}, { used: new Set(['n - auto']), copy: true }).map(c => [c.n, c.state])`), [['N - Auto 2', 'paused'], ['N - Phrase 2', 'paused'], ['N - Product 2', 'paused']]);
+  p0 = M.json(`(F => { const c = JSON.parse(JSON.stringify(fuC(F))); fuC(F).n = 'One'; F.camps.push(Object.assign(c, { n: 'One' })); F.camps.push(fuCamp(0.5, 10)); const L = fuLaunch(F, { prod: 'N', pk: 'P', name: () => '' });
+    const pts = fuPoints(F, { faults: lnfFaults(L, new Set()), running: new Map([['cloth napkin', { cn: 'Old', bid: 0.5 }], ['napkin', { cn: 'Old', bid: 0.5 }]]), taken: new Map(), sizes: new Map(), stockOld: false, rows: 9, start: lnfStart(''), pfOk: null, many: L.camps.map(x => x.n) }); return pts.map(p => [p.tone, p.t, p.s, p.out, p.lab, p.c]); })(${F0})`);
+  ok('several campaigns: a name twice offers a free one, a fault says whose it is, a keyword in two of them is said', p0.some(p => p[0] === 'bad' && /Two campaigns are called "One"/.test(p[1]) && p[3] === 'name|1' && p[4] === 'Use a free name' && p[5] === 1) && p0.some(p => /has no product/.test(p[1]) && /^In the campaign without a name$/.test(p[2]) && p[5] === 2)
+    && p0.some(p => /5 keywords in two campaigns of this file/.test(p[1]) && /bid against each other/.test(p[2])) && p0.some(p => /"napkins" runs already in "One"/.test(p[1])), p0);
+  p0 = M.json(`(F => { fuG(F).kw.forEach(k => { k.b.exact = 1; }); fuC(F).n = 'A'; return fuPoints(F, { faults: [], running: new Map(fuG(F).kw.map(k => [staWordKey(k.t), { cn: 'Old', bid: 1 }])), taken: new Map(), sizes: new Map(), rows: 1, start: lnfStart(''), pfOk: null, many: null }).filter(p => /run/.test(p.t)).map(p => [p.t, p.s, p.out]); })(${F0})`);
+  same('three and more keywords that run in one campaign already are one point', p0, [['3 keywords run already', 'Exact in Old: cloth napkins, napkins, boho napkins', '']]);
+  same('the money of several: the most a click in any, the clicks of all', M.json(`(F => { const c = fuCamp(0.5, 20); c.groups[0].kw = [{ t: 'a', b: { exact: 2 } }]; F.camps.push(c); const m = fuMoneyAll(F); return [m.most, m.clicks]; })(${F0})`), [2, 26]);
 
   console.log('== THE PAGE ==');
   const P = await open(), body = () => strip(P.els.cbBody.innerHTML), html = () => P.els.cbBody.innerHTML;
@@ -272,6 +300,74 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   const NO = await open({ me: { admin: false, adsApply: false, email: 'team@example.com' } });
   NO.run(`CB.tab = 'build'; CB.way = 'full'; CB.f = (F => { fuC(F).n = 'Mine'; return F; })(${F0}); renderBuilder();`);
   ok('who may not download can still send it to review', /data-cbdo="file" disabled/.test(NO.els.cbBody.innerHTML) && !/data-cbdo="review" disabled/.test(NO.els.cbBody.innerHTML));
+  // copy a campaign
+  const D = await open(), dh = () => D.els.cbBody.innerHTML, db = () => strip(dh()), dt = (d, v) => press(D, `[data-${d}]`, { [d]: v === undefined ? '1' : v });
+  D.run(`ST.pf = { d: { SP: { at: new Date().toISOString(), pf: { 77: 'Kitchen' }, cp: { cNX: '77' }, end: {} } } }; CB.brand = 'SP'; CB.tab = 'build'; CB.way = 'full'; renderBuilder();`);
+  ok('"Copy a campaign" stands in the bar in Full, and nowhere else', !D.els.cbCopy.classList.contains('hide') && D.els.cbToFull.classList.contains('hide'));
+  await press(D, '#cbCopy');
+  const names = () => [...dh().matchAll(/<li><span><b>([^<]*)<\/b><small>([^·]*) · ([^<]*?)( ·|<\/small)/g)].map(m => [m[1], m[2], m[3]]);
+  same('it lists the brand\'s campaigns, those that are on first, the best sellers first', names(), [['Napkins auto', 'Automatic, on', '1 ad group, 5 products'], ['Napkins exact', 'Manual, on', '1 ad group, 1 keyword, 1 product'], ['Napkins broad', 'Manual, on', '1 ad group, 1 keyword, 1 product'], ['Napkins phrase', 'Manual, on', '1 ad group, 1 keyword, 1 product'], ['Cloth auto', 'Automatic, on', '1 ad group, 1 product'], ['Napkins old', 'Manual, paused', '1 ad group, 1 keyword, 1 product']]);
+  ok('…with what each sold', /40 orders in 30 days, ACoS 25\.0%|40 orders in 30 days, ACoS 25%/.test(db()), db().slice(0, 900));
+  D.run(`FU.cq = 'b0tcloth01'; renderBuilder();`);
+  same('…found by its product\'s ASIN too', names().map(x => x[0]), ['Cloth auto']);
+  D.run(`FU.cq = 'zz'; renderBuilder();`);
+  ok('…none matches: it says so', /No campaign matches/.test(db()));
+  D.run(`FU.cq = 'exact'; renderBuilder();`);
+  await dt('fucopy', 'cNX');
+  same('Copy, on an empty form: it stands there, paused, with a free name and its portfolio', D.json('[CB.f.camps.length, fuC(CB.f).n, fuC(CB.f).state, fuC(CB.f).bud, fuC(CB.f).pf, fuG(CB.f).kw, fuG(CB.f).prods.map(p => p.sku)]'), [1, 'Napkins exact 2', 'paused', 20, '77', [{ t: 'napkins', b: { exact: 0.9 } }], ['NAP-1']]);
+  ok('…what stayed behind, and the products to look over, are said; the list is closed', /Copied "Napkins exact"\./.test(db()) && /Left out: 1 paused keyword\./.test(db()) && /Look over its products/.test(db()) && !/data-fucopy=/.test(dh()));
+  await press(D, '#cbCopy');
+  ok('with something on screen it says where the copy goes', /The copy goes beside the campaign on screen/.test(db()));
+  await dt('fucopy', 'cNX');
+  same('a second copy stands beside the first, with the next number', D.json('[CB.f.camps.map(c => c.n), CB.f.ci]'), [['Napkins exact 2', 'Napkins exact 3'], 1]);
+  ok('…both as tabs over the parts, one file', /2 campaigns, one file:/.test(db()) && /data-fuci="1" aria-pressed="true"/.test(dh()) && /Daily budgets\s*\$40\.00/.test(db()) && /The campaigns arrive paused/.test(db()), db().slice(0, 700));
+  ok('…the keyword they share is said', /1 keyword in two campaigns of this file/.test(db()));
+  await dt('funewc');
+  same('one more, empty', D.json('[CB.f.camps.length, CB.f.ci, fuC(CB.f).groups.length, fuC(CB.f).n]'), [3, 2, 1, '']);
+  ok('…its tab is marked: there is something to fill in', /fu-tab on is-bad" data-fuci="2"/.test(dh()));
+  await dt('fucgone');
+  same('…removed at once, for nothing is in it', D.json('[CB.f.camps.length, CB.f.ci]'), [2, 1]);
+  await dt('fucgone');
+  ok('one with something in it asks once', /Yes, remove it/.test(db()) && D.json('CB.f.camps.length') === 2);
+  await dt('fucgone');
+  same('…and goes', D.json('CB.f.camps.map(c => c.n)'), ['Napkins exact 2']);
+  D.run(`fuC(CB.f).n = 'Napkins broad'; renderBuilder();`);
+  ok('a name that is in use: red, with a free one to take', /is the name of a campaign you have already/.test(db()) && /data-fuout="name\|0"[^>]*>Use a free name</.test(dh()));
+  await dt('fuout', 'name|0');
+  same('…taken', D.json('fuC(CB.f).n'), 'Napkins broad 2');
+  await press(D, '#cbCopy'); await dt('fucopy', 'cNB'); await dt('furows');
+  ok('the rows of several campaigns say whose each is', /<th>Campaign<\/th><th>Entity<\/th>/.test(dh()) && /<td>Napkins broad 3<\/td><td>Keyword<\/td>/.test(dh()));
+  await dt('fuci', '0');
+  ok('a tab pressed: that campaign is on screen', D.json('CB.f.ci') === 0 && /value="Napkins broad 2"/.test(dh()));
+  await dt('cbdo', 'review');
+  same('sent as one launch of two campaigns', D.json('ST_RL.items.map(x => x.launch.camps.map(c => c.n))'), [['Napkins broad 2', 'Napkins broad 3']]);
+  // the list of Ad IDs, when it is on
+  D.run(`CB.done = null; CB.f = null; AID.d = { SP: { at: new Date().toISOString(), ad: [['9', 'nexact', 'cNX', 'NAP-1', 'E'], ['8', 'nexact', 'cNX', 'NAP-4', 'E'], ['7', 'nexact', 'cNX', 'NAP-5', 'P']] } }; CB.m = null; renderBuilder(); fuCopyIn('cNX'); renderBuilder();`);
+  ok('with Amazon\'s list of Ad IDs every product comes along, and nothing is said about missing ones', D.json('fuG(CB.f).prods.map(p => p.sku)').join() === 'NAP-1,NAP-4' && /1 paused product/.test(db()) && !/Look over its products/.test(db()), db().slice(0, 500));
+  // launched before: copied from there
+  await press(D, '[data-cbtab]', { cbtab: 'launched' });
+  const lid = D.json('ST_RL.items[0].id');
+  D.run(`ST_RL.items[0].status = 'exported'; ST_RL.items[0].exportedAt = Date.now(); renderBuilder();`);
+  ok('each launched campaign has a Copy', dh().includes(`data-lndcopy="${lid}|1"`));
+  await dt('lndcopy', `${lid}|1`);
+  ok('…over a campaign that is not saved it asks first', /is not saved as a draft/.test(db()) && /open the copy/.test(db()) && D.json('fuC(CB.f).n') === 'Napkins exact 2');
+  await dt('fuask', 'drop');
+  same('…then the copy is there, that campaign alone', D.json('[CB.way, CB.tab, CB.f.camps.map(c => c.n)]'), ['full', 'build', ['Napkins broad 4']]);
+  ok('…and says what it is', /as it was launched/.test(db()));
+  // Quick's build, opened in Full
+  const Q = await open(), qb = () => strip(Q.els.cbBody.innerHTML);
+  Q.run(`CB.tab = 'build'; cbStart('SP|${NAP}'); renderBuilder();`);
+  const qn = Q.json('cbBuild(cbModel()).camps.map(c => c.n)'), was = Q.run('JSON.stringify(cblState(CB.b))');
+  ok('Quick has a button for it, with how many campaigns', !Q.els.cbToFull.classList.contains('hide') && Q.els.cbToFull.textContent === (qn.length > 1 ? `Open these ${qn.length} in Full` : 'Open it in Full') && Q.els.cbCopy.classList.contains('hide'), [Q.els.cbToFull.textContent, qn]);
+  await press(Q, '#cbToFull');
+  same('its campaigns stand in Full, by their names', Q.json('[CB.way, CB.f.brand, CB.f.camps.map(c => c.n)]'), ['full', 'SP', qn]);
+  ok('…it says so, and the file holds what Quick\'s would', /from Quick\./.test(qb()) && Q.json(`fuBuild().rows.filter(r => r.Entity === 'Keyword').map(r => r['Keyword Text'] + r.Bid).sort().join()`) === Q.json(`(w => { CB.way = 'quick'; const M = cbModel(), L = cbLaunch(cbBuild(M), M, false); CB.way = w; return lnfRows(L).rows.filter(r => r.Entity === 'Keyword').map(r => r['Keyword Text'] + r.Bid).sort().join(); })(CB.way)`), qb().slice(0, 400));
+  Q.run(`fuC(CB.f).bud = 99; fuTouch(); CB.way = 'quick'; renderBuilder();`);
+  ok('…Quick is as it was', Q.run('JSON.stringify(cblState(CB.b))') === was);
+  await press(Q, '#cbToFull');
+  ok('…pressed again over what was changed there: it asks', new RegExp(qn.length > 1 ? 'are not saved as a draft' : 'is not saved as a draft').test(qb()) && /from Quick/.test(qb()));
+  await press(Q, '[data-fuask]', { fuask: 'stay' });
+  ok('…Stay: the changed ones are there', Q.json('fuC(CB.f).bud') === 99);
   // two launches with the same word: Quick holds one, Full does not
   ok('a launch set by hand neither holds nor is held by another', M.json(`[staRlFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), staRlFree({ kind: 'launch', launch: { v: 1, camps: [] } }), staRlFree({ kind: 'neg' })]`).join() === 'true,false,false');
 

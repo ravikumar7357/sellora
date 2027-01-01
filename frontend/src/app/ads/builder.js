@@ -78,7 +78,7 @@ const cbS = (n, one, many) => `${staInt(n)} ${n === 1 ? one : many || one + 's'}
 // tab's own reads ('' not asked, 'busy', 'done'); done: what the last send or download left on the screen. link: what the address asks for, until it
 // is opened; ask: the same while a build on screen stands in its way; note: what did not come along to the Words tab (ads/builder-links.js).
 const CB_SORT = { k: 'o', d: -1 };
-const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', way: 'quick', f: null, hold: false, busy: '', done: null, ready: false, link: null, ask: null, note: '' };
+const CB = { brand: 'ALL', win: '30', tab: 'words', goal: 'best', box: 'ready', pf: '', q: '', kind: '', min: '', more: false, sort: Object.assign({}, CB_SORT), sel: new Set(), b: null, m: null, mKey: '', lm: '', way: 'quick', f: null, nc: 0, hold: false, busy: '', done: null, ready: false, link: null, ask: null, note: '' };
 const cbBrands = () => (CB.brand === 'ALL' ? adBrands() : [CB.brand]);
 const cbOpen = () => !!$('paneCbuild') && !$('paneCbuild').classList.contains('hide');
 // A build: key brand|product; prod, tgt, sizes: null while Sellora's own choice stands; force / drop: words put in or taken out by hand; only: the words
@@ -334,6 +334,10 @@ function renderBuilder() {
   $('cbMore').classList.toggle('hide', CB.tab !== 'words' || !CB.more);
   if (CB.tab === 'build') { cbReadMore(); cbBuildDraw(); } else if (CB.tab === 'launched') lndDraw(M); else cbWordsDraw(M, words);
   $('paneCbuild').classList.toggle('cb-isfull', cbFullB() && FU.on);
+  $('cbToFull').classList.toggle('hide', !(CB.tab === 'build' && !cbFullOn() && CB.nc));
+  $('cbToFull').textContent = CB.nc > 1 ? `Open these ${CB.nc} in Full` : 'Open it in Full';
+  $('cbCopy').classList.toggle('hide', !(cbFullB() && FU.on));
+  $('cbCopy').setAttribute('aria-expanded', String(!!FU.cop));
   $('cbAgain').classList.toggle('hide', !(CB.tab === 'build' && (CB.done || (cbFullOn() ? CB.f && fuHeld(CB.f) : CB.b))));
   $('cbAgain').textContent = cbFullB() && FU.sure ? 'Yes, start again' : 'Start again';
   if (CB.b && !CB.link && !CB.b.own) CB.b.win = CB.win;   // the days the build on screen counts (own: its own, while the Words tab shows a link's words in others)
@@ -377,7 +381,7 @@ function cbNightDraw() {
   $('cbBoxes').innerHTML = cbBoxesHtml(N.B, N.all);
   $('cbTools').classList.remove('hide');
   $('cbMore').classList.toggle('hide', !CB.more);
-  $('cbAgain').classList.add('hide');
+  ['cbAgain', 'cbToFull', 'cbCopy'].forEach(id => $(id).classList.add('hide'));
   if (CB.box === 'ready') {
     cbWordsDraw(N.M, N.words);
     $('cbBody').querySelectorAll('[data-cbgo], [data-cbtick], [data-cball]').forEach(x => { x.disabled = true; });
@@ -624,6 +628,7 @@ const cbStep = (n, t, html) => `<section class="cb-step"><h3 class="cb-h"><i>${n
 const cbGoalsHtml = goal => `<div class="cb-goals" role="radiogroup" aria-label="Goal">${CB_GOALS.map(g => `<button type="button" class="cb-goal${goal === g.k ? ' on' : ''}" role="radio" aria-checked="${goal === g.k}" data-cbgoal="${g.k}"><span class="adx-ic">${cbIc(g.ic)}</span><span><b>${g.t}</b><small>${g.s}</small></span></button>`).join('')}</div>`;
 const cbOptTxt = (M, p) => `${cbName(M, p.brand, p.pk)} · ${p.pk} · ${staBrandName(p.brand)}${p.note ? ` (${p.note}${p.sub === 'in stock' ? ' in stock' : ''})` : ''}`;
 function cbBuildDraw() {
+  CB.nc = 0;
   if (cbFullOn()) { fuDraw(); return; }
   $('cbTablePg').innerHTML = '';
   cblFit();
@@ -639,6 +644,7 @@ function cbBuildDraw() {
     return;
   }
   const X = cbBuild(M), typing = $('cbBody').querySelector('[data-cbtype]'), text = typing ? typing.value : '', at = cblAt();
+  CB.nc = X.camps.length;
   $('cbBody').innerHTML = `${cblAskHtml(M)}${cblNoteHtml(CB.b.note)}${cbSinceHtml(X)}<div class="cb-build"><div class="cb-left">${cbStepsHtml(M, X, P)}</div><div class="cb-right">${cbCampsHtml(M, X)}</div></div>${cbFootHtml(X)}`;
   if (text) { const el = $('cbBody').querySelector('[data-cbtype]'); if (el) el.value = text; }   // (half a word stays when the page is drawn again)
   cblFocus(at);
