@@ -1,9 +1,9 @@
 /* OUR OWN TEST: Advertising › Campaign builder, the Full way (from 31 Dec 2026), in a real browser: a campaign set by hand, with real clicks and keys
- * What it checks: a copy of a campaign, several campaigns, Quick's build opened here; several ad groups, a list pasted from Excel, negatives; products to target, the four automatic groups; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
+ * What it checks: what Amazon took of a file, under Launched; a copy of a campaign, several campaigns, Quick's build opened here; several ad groups, a list pasted from Excel, negatives; products to target, the four automatic groups; products by search, words by typing, the bid of a square, Tab from field to field, a press right after typing, a date by hand; the draft, the file's rows; the page opened
  * again; nothing beside or under something else at 1760, 1440, 1280 and 900 px; on a phone one part at a time, the line at the bottom, the bid from below, big buttons; readable in light and dark.
  * With headless Chrome, over tests/sellora-ads-builder-links-harness.js: made-up figures, nothing real reached or saved. The sums: tests/ads-builder-full-page-test.js.
  * Without Chrome: SKIP, exit 0 — except in CI (CI=true), where it is required.
- * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | targets | copy | phone */
+ * Screenshots: ADS_SHOTS=<dir>, else <OS temp>/sellora-ads-chrome.   CHROME=<path> for another browser.   One part only: node <this file> form | groups | targets | copy | took | phone */
 'use strict';
 const { run, ok, eq, sleep, J } = require('./sellora-ads-builder-links-harness.js');
 
@@ -323,6 +323,42 @@ run(async ({ H, ev, Hm, until, txt, press, shot, size, theme, signedIn, readAll,
     ok('…nothing on something else', !x.length && await sideways() <= 1, [x, await sideways()]);
     await shot('full-quick-in-full-1440');
     await Hm(`fuForget(); CB.f = null; 1`);
+  });
+
+  await part('took', 'What Amazon took of a file', async () => {
+    await builder();
+    await press('#cbTabs [data-cbtab="launched"]');
+    await until(`!!document.querySelector('#cbBody .lnd')`, 20000, 'the Launched tab');
+    // a launch by hand of two campaigns: the first one is at Amazon but for three rows, the second one is not
+    await Hm(`(() => { const b = 'SP', rows = ST.ag[b].rows, p = rows[0], g = (n, words, pages) => ({ n, bid: 0.5, skus: [p.sku], asins: [p.a], words, pages, auto: [], neg: [{ t: 'paper', mt: 'negativePhrase' }], negA: [] }), day = lnfStart('');
+      const c = (n, groups) => ({ n, state: 'paused', start: day, end: '', pf: '', bud: 10, auto: false, strat: 'LEGACY_FOR_SALES', plc: { top: 20, rest: 0, page: 0 }, neg: [], negA: [], words: [], skus: [], groups });
+      const L = { v: 2, goal: 'full', pk: p.a, prod: 'Napkins', state: 'paused', start: day, tgt: 0, camps: [c('Napkins - spring launch - Manual', [g('Core words', ['cloth napkins', 'linen napkins', 'boho napkins'].flatMap(t => ['phrase', 'exact'].map(mt => ({ t, mt, bid: 0.6 }))), []), g('Rival pages', [], [{ a: 'B0RIVAL001', x: false, bid: 0.5 }, { a: 'B0RIVAL002', x: true, bid: 0.4 }])]), c('Napkins - spring launch - second', [g('Core words', [{ t: 'napkins', mt: 'broad', bid: 0.4 }], [])])] };
+      const E = ST.ent.d[b], P = E.cp; P.z1 = ['Napkins - spring launch - Manual', 'PAUSED', 10, 'LEGACY_FOR_SALES', 20, 0, 0, 'MANUAL', Date.now()]; E.ag.z1a = ['z1', 'Core words', 0.5, 'ENABLED']; E.ag.z1b = ['z1', 'Rival pages', 0.5, 'ENABLED'];
+      ['cloth napkins', 'linen napkins'].forEach((t, i) => ['PHRASE', 'EXACT'].forEach(m => E.kw.push(['z' + i + m, 'z1a', 'z1', t, m, 0.6, 'ENABLED', 0]))); E.tg.push(['zt', 'z1b', 'z1', 'asin="B0RIVAL001"', 0.5, 'ENABLED', 0]); ['z1a', 'z1b'].forEach(a => E.neg.push(['ag', 'n' + a, 'z1', a, 'paper', 'NEGATIVE_PHRASE'])); delete STA_ENTX[b];
+      const it = lnfItem(b, L, 'x', { c: 0, sp: 0, o: 0, s: 0, win: '30d' }); Object.assign(it, { status: 'exported', trail: [], exportedAt: Date.now() - 864e5 }, staBulkKeep(lnfRows(L))); ST_RL.items.push(it); ST_RL.stamp = (ST_RL.stamp || 0) + 1; CB.m = null; renderBuilder(); return 1; })()`);
+    ok('three rows are missing, and it says so beside the campaign', /3 of 16 rows are missing/.test(await txt('.lnd-tk')), await txt('.lnd-t'));
+    ok('the other campaign of the file was not taken', /Not taken/.test(await txt('.lnd-t')) && /File with this one/.test(await txt('.lnd-t')));
+    await press('.lnd-tk');
+    ok('…pressed: the kinds of rows, in the file and at Amazon, and the missing ones by name', /boho napkins \(phrase\)/.test(await txt('.lnd-took')) && /B0RIVAL002 and products like it/.test(await txt('.lnd-took')) && /File with the 3 missing/.test(await txt('.lnd-took')), await txt('.lnd-took'));
+    ok('nothing sideways, everything can be read', await sideways() <= 1 && !(await pale('#paneCbuild')).length, [await sideways(), await pale('#paneCbuild')]);
+    await shot('full-took-1440');
+    await theme('dark');
+    await still();
+    eq('…in the dark too', await pale('#paneCbuild'), []);
+    await shot('full-took-dark-1440');
+    await theme('light');
+    await size(390, 844, true);
+    await sleep(300);
+    const w = await ev(`(e => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), [...e.querySelectorAll('td, li, button, th')].filter(x => { const q = x.getBoundingClientRect(); return q.width && (q.right > b.right + 1 || q.left < b.left - 1); }).length]; })(document.querySelector('.lnd-tkb'))`);
+    ok('on a phone: it fits, nothing sideways', await sideways() <= 1 && w[0] >= 0 && w[1] <= 390 && w[2] === 0, [w, await sideways()]);
+    await ev(`document.querySelector('.lnd-took').scrollIntoView({ block: 'center' })`);
+    await shot('full-phone-took');
+    await size(1440, 900);
+    await sleep(300);
+    await ev(`(() => { window.__files = []; const real = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__files.push(this.download); else real.call(this); }; })()`);
+    await press('[data-lndmiss]');
+    await until(`window.__files.length > 0`, 8000, 'the file').catch(() => {});
+    ok('the file with the missing rows is downloaded', (await ev('window.__files')).length === 1 && /missing/.test((await ev('window.__files'))[0]), await ev('window.__files'));
   });
 
   await part('phone', 'On a phone', async () => {

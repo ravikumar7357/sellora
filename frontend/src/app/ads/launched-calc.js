@@ -12,6 +12,10 @@
  * the days are known (adCampDays: a campaign made paused begins when somebody switches it on), else the day it was made.
  * ITS FIGURES (lndFig): since it was made, from adCampDays; until the backend has saved those days, the last 30 days of its keywords.
  *
+ * WHAT AMAZON TOOK (lndTook, 31 Dec 2026): once a campaign is in Amazon's record, the rows of its file against what is there, and for each that is missing the row that adds it to the campaign as
+ * it is now. For LND.TOOK days after it was first seen, as later on people change it at Amazon (a test file's: always). An automatic campaign's four groups come by themselves, so a refused row of
+ * them shows only by its switch or bid. A product ad is known to be missing only from Amazon's own list of Ad IDs (ads/ad-ids.js); without it, one that never showed is "not known".
+ *
  * NEGATIVES IN THE OLD CAMPAIGNS (lndFind; page 8 of the plan). Only for "Best words": a word that sold in the old campaigns has now its own exact
  * keyword. Once that keyword has LND.ORDERS orders in its new campaign, and still runs, the word can be blocked (negative exact, in the ad group)
  * where the old campaigns of the same product still pay for it. Not suggested: a seasonal word (Sellora never negates one: the negative would still be
@@ -20,11 +24,53 @@
 const LND = {
   ORDERS: 3,          // orders of the new exact keyword before the old places may be blocked
   LATE: 3,            // days after the download until a campaign that is not there is called late
+  TOOK: 14,           // days after it was first seen at Amazon that its rows are held against the file's
 };
 const lndCid = (x, i, E) => { const m = E ? lnfByName(E).get(lnfLow((((x.launch || {}).camps || [])[i] || {}).n)) : null; return String((m && m[0]) || (x.cids || [])[i] || ''); };
 
 // A launch Amazon had, and of which nothing is there any more (all archived): its words, pages and product are free again.
 const lndGone = (x, E) => !!x && x.kind === 'launch' && x.status === 'done' && !!E && !((x.launch || {}).camps || []).some((c, i) => E.cp[lndCid(x, i, E)]);
+// The kinds of rows of a file, in Amazon's names.
+const LND_ROWS = [['Campaign', 'Campaign'], ['Bidding Adjustment', 'Placement bids'], ['Ad Group', 'Ad groups'], ['Product Ad', 'Product ads'], ['Keyword', 'Keywords'], ['Product Targeting', 'Product targets'], ['Neg', 'Negatives']];
+/** The rows of one campaign in the file that was downloaded. (One that kept none: written anew.) c: the launch's campaign. */
+function lndFileRows(x, c) {
+  const id = lnfIdTxt(lnfHand(x.launch) ? lnfTyped(c.n) : c.n), had = (x.bulkRows || []).filter(r => r['Campaign ID'] === id);
+  return had.length ? had : lnfRows(Object.assign({}, x.launch, { camps: [c] })).rows || [];
+}
+/**
+ * What Amazon has of one campaign of a launch (the i-th): { n: [[kind, rows in the file, rows at Amazon (null: not known)]], all, miss: [{ t: in words, row: what adds it to the campaign }], ask: rows that
+ * are not known }; null: the campaign is not there, or its file is not known.
+ * o: { cid: its ID there, R: the brand's record as it was read (adEntities), ads: its product ads { whole: is it all of them, l: [{ cid, ag, sku }] } }.
+ */
+function lndTook(x, i, o) {
+  const c = ((x.launch || {}).camps || [])[i], P = o.cid && ((o.R || {}).cp || {})[o.cid], rows = c && P ? lndFileRows(x, c) : [];
+  if (!rows.length) return null;
+  const R = o.R, cid = o.cid, low = t => lnfText(t).toLowerCase(), of = (l, k) => new Map((l || []).filter(y => String(y[2]) === cid).map(y => [k(y), y])), num = v => Number(v) || 0;
+  const G = new Map(Object.entries(R.ag || {}).filter(g => String(g[1][0]) === cid).map(([id, g]) => [lnfLow(g[1]), id])), at = new Map(rows.filter(r => r.Entity === 'Ad Group').map(r => [r['Ad Group ID'], G.get(lnfLow(r['Ad Group Name'])) || '']));
+  const kw = of(R.kw, k => `${k[1]}|${low(k[3])}|${staLow(k[4])}`), tg = of(R.tg, t => `${t[1]}|${staLow(t[3])}`), mt = m => (/PHRASE/i.test(m) ? 'p' : /EXACT/i.test(m) ? 'x' : 'a');
+  const neg = of(R.neg, n => `${n[0] === 'cp' ? '' : n[3]}|${mt(n[5])}|${mt(n[5]) === 'a' ? staLow(n[4]) : low(n[4])}`), ads = new Set(o.ads.l.filter(a => String(a.cid) === cid).map(a => `${a.ag}|${a.sku}`)), plc = LNF_PLC.map(p => p[1]);
+  const n = new Map(LND_ROWS.map(([k]) => [k, [0, 0, 0]])), miss = [];
+  let ask = 0;
+  rows.forEach(r => {
+    const e = r.Entity, k = /Negative/.test(e) ? 'Neg' : e, ag = r['Ad Group ID'] ? at.get(r['Ad Group ID']) : null, gone = ag === '', w = r['Keyword Text'] || '', x1 = r['Product Targeting Expression'] || '', auto = LNF_AUTO.find(a => a[1] === x1), N = n.get(k);
+    let ok = true, t = '', more = {};
+    if (!N) return;
+    if (e === 'Bidding Adjustment') { ok = num(P[4 + plc.indexOf(r.Placement)]) > 0; t = `${(LNF_PLC.find(p => p[1] === r.Placement) || [])[2]} +${r.Percentage}%`; more = { 'Operation': 'Update' }; }      // (an existing campaign's placements are changed, as everywhere in Sellora)
+    else if (e === 'Ad Group') { ok = !gone; t = `the ad group ${r['Ad Group Name']}`; }
+    else if (e === 'Product Ad') { ok = !gone && (ads.has(`${ag}|${r.SKU}`) || (o.ads.whole ? false : null)); t = r.SKU; }
+    else if (e === 'Keyword') { ok = !gone && kw.has(`${ag}|${low(w)}|${r['Match Type']}`); t = `${w} (${r['Match Type']})`; }
+    else if (k === 'Neg') { const m = w ? mt(r['Match Type']) : 'a'; ok = !gone && neg.has(`${ag || ''}|${m}|${w ? low(w) : staLow(x1)}`); t = `not ${w || x1.replace(/^asin="|"$/g, '')} (${m === 'p' ? 'negative phrase' : m === 'x' ? 'negative exact' : 'negative product'}${ag == null ? ', whole campaign' : ''})`; }
+    else if (e === 'Product Targeting') {
+      const y = gone ? null : tg.get(`${ag}|${staLow(x1)}`), def = y && num(((R.ag || {})[ag] || [])[2]);
+      ok = !!y && (!auto || (cbOn(y[5]) === (r.State !== 'paused') && !(num(y[4]) === def && Math.abs(num(r.Bid) - def) >= 0.005)));
+      t = auto ? `${auto[2]}, ${r.State === 'paused' ? 'off' : staMoney(num(r.Bid))}` : `${x1.replace(/^asin(-expanded)?="|"$/g, '')}${/^asin-expanded/.test(x1) ? ' and products like it' : ''}`;
+      if (y && !ok) more = { 'Operation': 'Update', 'Product Targeting ID': String(y[0]) };
+    }
+    N[0]++;
+    if (ok) N[1]++; else if (ok === null) { N[2]++; ask++; } else miss.push({ t, row: Object.assign({}, r, { 'Campaign ID': cid }, r['Ad Group ID'] ? { 'Ad Group ID': ag || r['Ad Group ID'] } : {}, more) });
+  });
+  return { n: LND_ROWS.filter(([k]) => n.get(k)[0]).map(([k, t]) => { const y = n.get(k); return [t, y[0], y[2] ? null : y[1]]; }), all: rows.length, miss, ask };
+}
 // The day a campaign was made (ms): Amazon's own, else when it was seen there or downloaded.
 const lndMade = (x, rec) => Number(rec && rec[8]) || x.doneAt || x.exportedAt || 0;
 /** Where one campaign of a launch stands: { k, t (a few words), s (a second line), since (ms), day, judge (ms: judged from then) }.
@@ -71,7 +117,10 @@ function lndCamps(o) {
     const E = o.ent(x.brand), L = x.launch;
     return (L.camps || []).map((c, i) => {
       const cid = lndCid(x, i, E), rec = (E && cid && E.cp[cid]) || null, fig = rec ? lndFig(cid, lndMade(x, rec), o.pack(x.brand), o.tg(x.brand)) : null;
-      return { x, c, i, brand: x.brand, goal: L.goal || 'best', cid, rec, fig, tgt: L.tgt, st: lndStage(x, rec, E, fig, now) };
+      // (its file went up, as the others of it are there, and this one is not: Amazon refused it)
+      const lost = !rec && !!E && x.status === 'exported' && L.camps.some((y, j) => j !== i && E.cp[lndCid(x, j, E)]);
+      return { x, c, i, brand: x.brand, goal: L.goal || 'best', cid, rec, fig, tgt: L.tgt, lost, st: lost ? { k: 'late', t: 'Not taken', s: 'The others of its file are at Amazon' } : lndStage(x, rec, E, fig, now),
+        took: !!rec && ['exported', 'done'].includes(x.status) && (!!L.test || now - (x.doneAt || x.exportedAt || 0) < LND.TOOK * 864e5) };      // (its rows are held against the file's: lndTook)
     });
   });
 }
@@ -80,7 +129,7 @@ function lndNext(r) {
   const k = r.st.k, f = r.fig;
   if (k === 'review') return 'Approve and download it';
   if (k === 'wait') return 'Upload the file at Amazon';
-  if (k === 'late') return 'Was the file uploaded?';
+  if (k === 'late') return r.lost ? 'Look at Amazon\'s report on the file' : 'Was the file uploaded?';
   if (k === 'paused') return 'Switch it on at Amazon';
   if (k === 'new') return r.st.judge ? `Judged from ${staDay(r.st.judge)}` : `Judged after ${STA.AGE_DAYS} days of ads`;
   if (k !== 'on' || !f) return '';

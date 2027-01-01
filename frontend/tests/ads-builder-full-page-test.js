@@ -2,6 +2,7 @@
  * ads-builder-test.js. Its file: ads-builder-full-test.js. The same page in a real browser: sellora-ads-builder-full-chrome-test.js.
  *   FORM      full-calc.js: a build by hand, its launch, the bids, the most a click can cost, what is said about it, kept and read again
  *   PAGE      full.js: a copy of a campaign, several campaigns, Quick's build opened here, products, a pasted list, several ad groups, negatives, keywords, bids, settings, checks, the copy this browser keeps, drafts, the question when one is open already, review, file
+ *   LAUNCHED  launched-calc.js, launched.js: what Amazon took of a file, a file with the rows that are missing
  * Nothing is sent anywhere: the store, the backend and the page are stand-ins.
  *   node tests/ads-builder-full-page-test.js */
 'use strict';
@@ -368,6 +369,45 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('…pressed again over what was changed there: it asks', new RegExp(qn.length > 1 ? 'are not saved as a draft' : 'is not saved as a draft').test(qb()) && /from Quick/.test(qb()));
   await press(Q, '[data-fuask]', { fuask: 'stay' });
   ok('…Stay: the changed ones are there', Q.json('fuC(CB.f).bud') === 99);
+  // what Amazon took: a file of every kind against a record that has all of it, then one that lacks some
+  const TK = await open(), RECOF = `(L => { const F = lnfForms(L), R = { cp: {}, ag: {}, kw: [], tg: [], neg: [] }, ads = []; let n = 100;
+    F.forEach((c, i) => { const cid = 'n' + i, id = () => String(++n), mt = m => (/Phrase/.test(m) ? 'NEGATIVE_PHRASE' : 'NEGATIVE_EXACT'), as = (o, w, a) => { (o.neg || []).forEach(x => R.neg.push([w, id(), cid, a, x.t, mt(x.mt)])); (o.negA || []).forEach(x => R.neg.push([w, id(), cid, a, 'asin="' + x + '"', 'ASIN'])); };
+      R.cp[cid] = [c.n, 'PAUSED', c.bud, c.strat, (c.plc || {}).top || 0, (c.plc || {}).rest || 0, (c.plc || {}).page || 0, c.auto ? 'AUTO' : 'MANUAL', Date.now()];
+      as(c, 'cp', '');
+      c.groups.forEach((g, j) => { const a = cid + 'g' + j; R.ag[a] = [cid, g.n, g.bid, 'ENABLED']; g.skus.forEach(k => ads.push({ cid, ag: a, sku: k })); g.words.forEach(w => R.kw.push([id(), a, cid, w.t, w.mt.toUpperCase(), w.bid, 'ENABLED', 0])); g.pages.forEach(p => R.tg.push([id(), a, cid, (p.x ? 'asin-expanded' : 'asin') + '="' + p.a + '"', p.bid, 'ENABLED', 0]));
+        if (c.auto) g.auto.forEach(y => R.tg.push([id(), a, cid, LNF_AUTO.find(z => z[0] === y.k)[1], y.bid, y.on ? 'ENABLED' : 'PAUSED', 0])); as(g, 'ag', a); }); });
+    return { R, ads }; })`, LT = `lnfTestAll({ pk: '${NAP}', prod: 'Napkins', sku: 'NAP-1', asin: 'B0NAPKIN01', word: 'cloth napkins', asins: ['B0RIVAL001', 'B0RIVAL002', 'B0RIVAL003', 'B0RIVAL004'], taken: [] })`;
+  const took = (i, ch, whole) => TK.json(`((L) => { const { R, ads } = ${RECOF}(L), o = { ads: ads }; (${ch || '() => {}'})(R, o); const T = lndTook({ launch: L, bulkRows: lnfRows(L).rows }, ${i}, { cid: 'n${i}', R, ads: { whole: ${whole !== false}, l: o.ads } }); return T && { n: T.n, all: T.all, ask: T.ask, miss: T.miss.map(m => [m.t, m.row.Entity, m.row.Operation, m.row['Campaign ID'], m.row['Ad Group ID'] || '', m.row['Product Targeting ID'] || '']) }; })(${LT})`);
+  const all0 = took(0), all1 = took(1);
+  ok('everything of the test file is there: every kind counted, nothing missing, in both campaigns', all0.miss.length === 0 && all0.ask === 0 && all0.n.map(x => x[0]).join() === 'Campaign,Placement bids,Ad groups,Product ads,Keywords,Product targets,Negatives' && all0.n.every(x => x[1] === x[2]) && all0.all === all0.n.reduce((t, x) => t + x[1], 0) && all1.miss.length === 0 && all1.n.find(x => x[0] === 'Product targets')[1] === 4, [all0, all1]);
+  const m0 = took(0, `(R, o) => { R.kw = R.kw.filter(k => k[4] !== 'BROAD'); R.cp.n0[5] = 0; R.neg = R.neg.filter(n => !(n[0] === 'cp' && n[5] === 'ASIN')); o.ads = o.ads.filter(a => a.ag !== 'n0g1'); R.tg = R.tg.filter(t => !/expanded/.test(t[3])); }`);
+  same('some are not: each named, with the row that adds it to the campaign as it is at Amazon now', m0.miss, [['Rest of search +5%', 'Bidding Adjustment', 'Update', 'n0', '', ''], ['cloth napkins (broad)', 'Keyword', 'Create', 'n0', 'n0g0', ''], ['NAP-1', 'Product Ad', 'Create', 'n0', 'n0g1', ''], ['B0RIVAL002 and products like it', 'Product Targeting', 'Create', 'n0', 'n0g1', ''], ['not B0RIVAL004 (negative product, whole campaign)', 'Campaign Negative Product Targeting', 'Create', 'n0', '', '']]);
+  same('…and counted', m0.n.filter(x => x[1] !== x[2]), [['Placement bids', 3, 2], ['Product ads', 2, 1], ['Keywords', 3, 2], ['Product targets', 2, 1], ['Negatives', 5, 4]]);
+  const g0 = took(0, `(R, o) => { delete R.ag.n0g1; R.tg = []; o.ads = o.ads.filter(a => a.ag !== 'n0g1'); }`);
+  same('a whole ad group is missing: it and all in it, under the name it gets', g0.miss.map(x => [x[1], x[4]]), [['Ad Group', 'Napkins - ' + NAP + ' - Full test - by hand - Products'], ['Product Ad', 'Napkins - ' + NAP + ' - Full test - by hand - Products'], ['Product Targeting', 'Napkins - ' + NAP + ' - Full test - by hand - Products'], ['Product Targeting', 'Napkins - ' + NAP + ' - Full test - by hand - Products']]);
+  const a0 = took(1, `R => { R.tg.forEach(t => { t[4] = 0.3; t[5] = 'ENABLED'; }); }`);
+  ok('automatic groups that Amazon left as they come (default bid, all on): their rows were refused, and are mended by their own IDs', a0.miss.length === 3 && a0.miss.every(x => x[1] === 'Product Targeting' && x[2] === 'Update' && /^\d+$/.test(x[5])) && a0.miss.some(x => x[0] === 'Complements, off') && a0.n.find(x => x[0] === 'Product targets')[2] === 1, a0);
+  ok('…a bid somebody changed since is no fault', took(1, `R => { R.tg[0][4] = 0.77; }`).miss.length === 0);
+  const q0 = took(0, `(R, o) => { o.ads = []; }`, false);
+  ok('without Amazon\'s list of Ad IDs an ad that never showed is "not known", not missing', q0.miss.length === 0 && q0.ask === 2 && q0.n.find(x => x[0] === 'Product ads')[2] === null, q0);
+  ok('a campaign that is not there has nothing to compare', TK.json(`lndTook({ launch: ${LT} }, 0, { cid: '', R: {}, ads: { whole: true, l: [] } })`) === null);
+  // … on the page
+  TK.run(`CB.brand = 'SP'; CB.tab = 'launched'; ((L) => { const { R } = ${RECOF}(L), E = ST.ent.d.SP; Object.assign(E.cp, R.cp); Object.assign(E.ag, R.ag); E.kw.push(...R.kw.filter(k => k[4] !== 'BROAD')); E.tg.push(...R.tg); E.neg.push(...R.neg); delete STA_ENTX.SP; ST.ent.at = String(Math.random());
+    const it = lnfItem('SP', L, 'test', { c: 0, sp: 0, o: 0, s: 0, win: '30d' }); Object.assign(it, { status: 'done', trail: [], exportedAt: Date.now() - 864e5, doneAt: Date.now() }, staBulkKeep(lnfRows(L))); it.id = 'took1'; ST_RL.items.push(it); ST_RL.stamp = (ST_RL.stamp || 0) + 1; })(${LT}); renderBuilder();`);
+  TK.docs['adsActions/took1'] = TK.json('ST_RL.items[0]');
+  const th = () => TK.els.cbBody.innerHTML, tb = () => strip(th()), tid = TK.json('ST_RL.items[0].id');
+  ok('Launched says how many rows are missing, beside each campaign', /1 of 18 rows is missing/.test(tb()) && /of \d+ rows there, 1 not known/.test(tb()), tb().slice(0, 1500));
+  await press(TK, '[data-lndtook]', { lndtook: `${tid}|0` });
+  ok('…pressed: what is in the file and at Amazon, and what is missing', /What Amazon took/.test(tb()) && /One is missing/.test(tb()) && /cloth napkins \(broad\)/.test(tb()) && /File with the missing one/.test(tb()), tb().slice(0, 2500));
+  await press(TK, '[data-lndmiss]', { lndmiss: `${tid}|0` });
+  same('…its file: that row alone, for the campaign and ad group at Amazon', TK.json(`[FILES_OUT.length, FILES_OUT[0].rows.map(r => [r.Entity, r.Operation, r['Campaign ID'], r['Ad Group ID'], r['Keyword Text'], r['Match Type'], r.Bid])]`), [1, [['Keyword', 'Create', 'n0', 'n0g0', 'cloth napkins', 'broad', 0.2]]]);
+  ok('…and it is written down', TK.json('ST_RL.items[0].trail.slice(-1)[0].act') === 'missing-rows' && TK.json('ST_RL.items[0].status') === 'done');
+  TK.run(`ST_RL.items[0].launch.test = false; ST_RL.items[0].doneAt = Date.now() - 20 * 864e5; ST_RL.stamp++; renderBuilder();`);
+  ok('two weeks later people have changed it at Amazon: nothing is compared any more', !/data-lndtook/.test(th()));
+  TK.run(`(E => { delete E.cp.n1; delete STA_ENTX.SP; ST.ent.at = 'z'; Object.assign(ST_RL.items[0], { status: 'exported', exportedAt: Date.now() }); ST_RL.stamp++; })(ST.ent.d.SP); renderBuilder();`);
+  ok('one campaign of a file is there and another is not: Amazon refused it, and it has a file of its own', /Not taken/.test(tb()) && /The others of its file are at Amazon/.test(tb()) && /File with this one/.test(tb()), tb().slice(0, 1500));
+  await press(TK, '[data-lndmiss]', { lndmiss: `${tid}|1` });
+  ok('…all its rows, as a new campaign', TK.json(`FILES_OUT[1].rows.every(r => r.Operation === 'Create' && /automatic$/.test(r['Campaign ID']))`) && TK.json(`FILES_OUT[1].rows.length`) === all1.all);
   // two launches with the same word: Quick holds one, Full does not
   ok('a launch set by hand neither holds nor is held by another', M.json(`[staRlFree({ kind: 'launch', launch: ${JSON.stringify(L0)} }), staRlFree({ kind: 'launch', launch: { v: 1, camps: [] } }), staRlFree({ kind: 'neg' })]`).join() === 'true,false,false');
 

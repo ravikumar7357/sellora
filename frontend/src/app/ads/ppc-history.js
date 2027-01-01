@@ -36,7 +36,7 @@ const PPCH_GAP = 5000;
 const PPCH_VERB = {
   drafted: 'Saved as a draft', 'draft-changed': 'Draft changed', added: 'Added to the review list', edited: 'Changed before approving', approved: 'Approved', unapproved: 'Un-approved', restored: 'Put back on the list',
   removed: 'Removed', 'taken-back': 'Taken back', 'cancelled-download': 'Download cancelled', downloaded: 'Downloaded in a bulk file',
-  'downloaded-again': 'Downloaded again', 'seen-at-amazon': 'Seen at Amazon', 'apply-started': 'Apply started',
+  'downloaded-again': 'Downloaded again', 'missing-rows': 'Missing rows downloaded', 'seen-at-amazon': 'Seen at Amazon', 'apply-started': 'Apply started',
   'by-hand': 'Done by hand in Amazon', 'not-seen': 'Not found at Amazon, suggested again',
   'dry-run': 'Tried at Amazon (dry run)', applied: 'Applied at Amazon', 'apply-failed': 'Apply failed', undone: 'Undone',
 };
