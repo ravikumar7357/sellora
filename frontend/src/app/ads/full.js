@@ -11,11 +11,11 @@
  * On a phone one part is open at a time, a line at the bottom says what it costs and leads to the checks, and a bid opens from below.
  * Main functions: fuDraw (the page), fuBuild (what is on screen, worked out), fuClick / fuChange / fuInput / fuKey (its controls, called by cbWire), fuJob (the launch for cbDo), fuDraftSave, fuDraftOpen. */
 
-// ed: the bid that is open { i (which keyword), m (match type), v (what is typed) }; pick: 'find' | 'list' | '' how products are looked for; q, fam: the search, the product whose sizes are listed; say: what the last add did;
+// ed: the bid that is open { k: 'kw' (keyword i, match type m) | 'pg' (product i) | 'au' (automatic group m), v (what is typed) }; pick: 'find' | 'list' | '' how products are looked for; q, fam: the search, the product whose sizes are listed; say: what the last add did;
 // all, allp: every keyword, every product shown; rows: the file's rows shown; part: the part open on a phone; from: when what is on screen was typed, when it came from this browser's copy; saved: { t, team }
-// the last save; on: the form is on screen (not a question, nor what was sent); gsure: "Remove this ad group" was pressed once; list: the pasted list that is open (its text); nw: whose negatives are on screen, the campaign's 'c' or the ad group's 'g'; nmt: the
+// the last save; on: the form is on screen (not a question, nor what was sent); gsure: "Remove this ad group" was pressed once; list: the pasted list that is open (its text); px: a new product target is "expanded"; nw: whose negatives are on screen, the campaign's 'c' or the ad group's 'g'; nmt: the
 // match type a new negative gets; press, late: a button of the mouse is down, the page waits to be drawn (fuLate); sure: "Start again" was pressed once; ask: the draft that waits while an unsaved campaign is on screen.
-const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, t: 0 };
+const FU = { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: 0, saved: null, sure: false, ask: '', pts: false, gsure: false, list: null, px: false, nw: 'c', nmt: 'negativePhrase', on: false, press: false, late: false, t: 0 };
 const FU_LS = 'cbFull';
 const FU_SHOW = 100;     // keywords listed before "Show all"
 // (a window made narrow or a phone turned: the parts are drawn for it: fuPress)
@@ -44,7 +44,7 @@ const fuBrands = () => (CB.brand === 'ALL' ? adBrands() : [CB.brand]);
 function fuFresh(b) { const s = igSet(b); return fuNew(b, s.bid, s.budget); }
 function fuPut(F, from) {
   CB.f = F;
-  ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA'].forEach(s => { const el = $('cbBody').querySelector(s); if (el) el.value = ''; });
+  ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA', '#fuPg'].forEach(s => { const el = $('cbBody').querySelector(s); if (el) el.value = ''; });
   Object.assign(FU, { ed: null, pick: '', q: '', fam: '', say: null, all: false, allp: false, rows: false, part: 'set', from: from || 0, sure: false, gsure: false, list: null, ask: '', pts: false, saved: from ? { t: from, team: false } : null });
   if (F) staPfLoad();
 }
@@ -76,7 +76,7 @@ function fuBuild() {
   const L = fuLaunch(F, { prod, pk, name: x => (pk ? lnfName(prod, pk, x.auto ? 'Auto' : 'Manual', '', used) : '') }), faults = lnfFaults(L, names), R = faults.length ? { rows: [] } : lnfRows(L);
   const P = ((ST.pf || {}).d || {})[b], pfOk = P && P.pf && staPfOk(P) ? id => !!P.pf[id] : null;
   const points = fuPoints(F, { faults, running: M.run[b], taken: M.taken, sizes, stockOld: age == null || age > CBC.STOCK_DAYS, rows: (R.rows || []).length, start, pfOk, many: F.camps.length > 1 });
-  return { F, c, g, b, M, pk, prod, L, sizes, faults, points, rows: R.rows || [], cost: fuCost(M.S.tgAll, b, pk ? cbLike(M, b, pk) : () => false), start, names, P, pfOk, ok: !points.some(p => p.tone === 'todo' || p.tone === 'bad') };
+  return { F, c, g, b, M, pk, prod, L, sizes, faults, points, rows: R.rows || [], cost: fuCost(M.S.tgAll, b, pk ? cbLike(M, b, pk) : () => false), costA: c.auto ? fuCostAuto(M.S.tgAll, b, pk ? cbLike(M, b, pk) : () => false) : null, start, names, P, pfOk, ok: !points.some(p => p.tone === 'todo' || p.tone === 'bad') };
 }
 
 /* ---------- drawing ---------- */
@@ -109,7 +109,7 @@ const fuStock = x => ({ t: x.days == null ? (x.units == null ? 'Stock not known'
 const fuShop = x => (x.shop === 'ok' || x.shop === 'unk' ? '' : LR_SHOP_WORD[x.shop]);
 /** The ad groups of the campaign, over the two parts that belong to one: which one is on screen, and "Create another ad group". */
 function fuTabsHtml(X) {
-  const { c, F } = X, gi = Math.min(F.gi || 0, c.groups.length - 1), n = g => (c.auto ? fuS(g.prods.length, 'product') : fuS(fuOnes(g).length + g.pages.length, g.pages.length ? 'target' : 'keyword'));
+  const { c, F } = X, gi = Math.min(F.gi || 0, c.groups.length - 1), n = g => (c.auto ? fuS(g.prods.length, 'product') : fuS(fuOnes(g).length + fuPages(g).length, g.pt ? 'target' : 'keyword'));
   return `<div class="fu-tabs" role="group" aria-label="Ad groups">${c.groups.length < 2 ? '' : c.groups.map((g, i) => `<button type="button" class="fu-tab${i === gi ? ' on' : ''}" data-fugi="${i}" aria-pressed="${i === gi}"><b>${cbEsc(lnfTyped(g.n) || 'No name')}</b> <small>${n(g)}</small></button>`).join('')}<button type="button" class="sta-linkbtn" data-funew="1">+ Create another ad group</button></div>`;
 }
 function fuAgHtml(X) {
@@ -117,7 +117,7 @@ function fuAgHtml(X) {
   const chip = p => { const x = sizes.get(p.sku), s = fuStock(x), off = fuShop(x), pk = fuPk(b, p.asin), t = `${cbName(M, b, pk)} · ${p.sku} · ${p.asin}`;
     return `<li class="fu-chip${s.low || off ? ' is-low' : ''}" title="${cbEsc(t)}">${adsKit(() => pxPic([p.asin, pk], x.name, true)) || ''}<span><b>${cbEsc(x.name)}</b><small class="${s.low || off ? 'cb-over' : ''}">${off ? cbEsc(off) : s.t}</small></span><button type="button" class="cb-x" data-fudrop="${cbEsc(p.sku)}" aria-label="Take out ${cbEsc(x.name)}">${cbIc('no')}</button></li>`; };
   const how = `<span class="fu-links"><button type="button" class="sta-linkbtn" data-fupick="find" aria-expanded="${FU.pick === 'find'}">Search</button><button type="button" class="sta-linkbtn" data-fupick="list" aria-expanded="${FU.pick === 'list'}">Enter list</button></span>`;
-  const body = `<div class="fu-row">${fuLab('Ad group name', fuIn('gn', g.n, { at: `maxlength="${LNF.GROUP_MAX}"` }), 'fu-mid')}${fuLab('Default bid', fuCash('gbid', g.bid))}<p class="cb-dim fu-by">For every keyword without a bid of its own</p></div>`
+  const body = `<div class="fu-row">${fuLab('Ad group name', fuIn('gn', g.n, { at: `maxlength="${LNF.GROUP_MAX}"` }), 'fu-mid')}${fuLab('Default bid', fuCash('gbid', g.bid))}<p class="cb-dim fu-by">For every ${X.c.auto ? 'group' : g.pt ? 'product' : 'keyword'} without a bid of its own</p></div>`
     + `<div class="fu-ph"><b>Products</b> <span class="cb-dim">${g.prods.length ? `${g.prods.length} picked` : 'What the ad shows'}</span>${how}</div>`
     + '<!--same-->' + (g.prods.length ? `<ul class="fu-chips">${all.map(chip).join('')}${all.length < g.prods.length ? `<li><button type="button" class="ghost" data-fuallp="1">Show all ${g.prods.length}</button></li>` : ''}</ul>` : '')
     + (FU.pick === 'list' ? fuListHtml() : FU.pick === 'find' || !g.prods.length ? `<div id="fuFind">${fuFindHtml(X)}</div>` : '');
@@ -159,13 +159,14 @@ const fuListHtml = () => '<div class="fu-list"><label class="cb-in"><span>SKUs o
 const fuSay = k => (FU.say && FU.say.k === k ? `<p class="fu-say${FU.say.bad ? ' is-bad' : ''}" role="status">${cbEsc(FU.say.t)}</p>` : '');
 function fuKwHtml(X) {
   const { F, g, b, M, c, points } = X, run = M.run[b], days = M.days[b] || 30, tgt = M.tgt(b), n = g.kw.reduce((t, k) => t + FU_MT.filter(m => k.b[m] != null).length, 0), list = FU.all ? g.kw : g.kw.slice(0, FU_SHOW);
-  if (c.auto) return fuPart('tgt', '<p class="cb-dim fu-auto">Amazon looks for the searches and product pages itself, in its four groups: close match, loose match, substitutes and complements. All four use the default bid of the ad group.</p>'
-    + (g.kw.length ? `<p class="cb-dim">Your ${fuS(g.kw.length, 'keyword')} wait here in case you go back to manual targeting. They are not in the file.</p>` : ''), { t: 'Automatic targeting', say: 'All four groups at the default bid' });
+  if (c.auto) return fuAutoHtml(X);
+  const kind = fuSeg('data-fupt', [['', 'Keyword targeting'], ['1', 'Product targeting']], g.pt ? '1' : '', 'What this ad group targets');
+  if (g.pt) return fuPagesHtml(X, kind);
   const fig = k => { const w = fuFig(M, b, k.t); return { w, acos: w && w.s > 0 ? w.sp / w.s * 100 : null, cpc: w && w.c > 0 ? w.sp / w.c : 0 }; };
   const sq = (k, i, m, f) => {
-    const v = k.b[m], on = v != null, r = on && m === 'exact' && run ? run.get(staWordKey(k.t)) : null, name = `${LNF_MATCH[m]} for ${k.t}`, ed = FU.ed && FU.ed.i === i && FU.ed.m === m;
+    const v = k.b[m], on = v != null, r = on && m === 'exact' && run ? run.get(staWordKey(k.t)) : null, name = `${LNF_MATCH[m]} for ${k.t}`, ed = FU.ed && FU.ed.k === 'kw' && FU.ed.i === i && FU.ed.m === m;
     return `<td class="fu-sqc" data-l="${LNF_MATCH[m]}">${on ? `<button type="button" class="fu-sq on${r ? ' is-run' : ''}${v ? '' : ' is-def'}" data-fusq="${i}|${m}" aria-label="${cbEsc(`${name}: ${staMoney(v || g.bid)}${v ? '' : ', the default bid'}${r ? ', runs already' : ''}. Change it`)}"${ed ? ' aria-expanded="true"' : ''}>${staMoney(v || g.bid)}${r ? '<small>runs already</small>' : ''}</button>`
-      : `<button type="button" class="fu-sq" data-fuon="${i}|${m}" aria-label="Add ${cbEsc(name)}">+ add</button>`}${ed ? fuEdHtml(X, k, m, f) : ''}</td>`;
+      : `<button type="button" class="fu-sq" data-fuon="${i}|${m}" aria-label="Add ${cbEsc(name)}">+ add</button>`}${ed ? fuEdHtml(X, k.t, `${LNF_MATCH[m]} match`, `Take ${m} out`, f) : ''}</td>`;
   };
   const like = m => (X.cost[m] > 0 ? X.cost[m] : 0), row = (k, i) => {
     const f = fig(k), w = f.w, l = like('exact') || like('phrase') || like('broad');
@@ -178,7 +179,7 @@ function fuKwHtml(X) {
     + (g.kw.length ? `<table class="xl fu-kw"><thead><tr><th>Keyword</th><th>Your last ${days} days</th><th class="num fu-cpc">Your cost per click</th>${FU_MT.map(m => `<th class="fu-sqc">${LNF_MATCH[m]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>${list.length < g.kw.length ? `<button type="button" class="ghost fu-more" data-fuall="1">Show all ${staInt(g.kw.length)} words</button>` : ''}`
       : '<p class="cb-dim fu-none">No keyword yet. Each word gets a square for broad, phrase and exact, with its bid in it.</p>');
   const look = points.filter(p => p.part === 'tgt' && p.tone !== 'ok').length;
-  return fuPart('tgt', body, { sub: (X.c.groups.length > 1 ? `in ${cbEsc(lnfTyped(g.n) || 'this ad group')}${g.kw.length ? ', ' : ''}` : '') + (g.kw.length ? `${fuS(g.kw.length, 'word')}, ${fuS(n, 'keyword')}` : ''), say: g.kw.length ? `${fuS(n, 'keyword')}${look ? `, ${look} to look at` : ''}` : 'No keyword yet', look: look || !g.kw.length });
+  return fuPart('tgt', body, { side: kind, sub: (X.c.groups.length > 1 ? `in ${cbEsc(lnfTyped(g.n) || 'this ad group')}${g.kw.length ? ', ' : ''}` : '') + (g.kw.length ? `${fuS(g.kw.length, 'word')}, ${fuS(n, 'keyword')}` : ''), say: g.kw.length ? `${fuS(n, 'keyword')}${look ? `, ${look} to look at` : ''}` : 'No keyword yet', look: look || !g.kw.length });
 }
 // What a pasted list would do, before it does: what goes in, what is there, what is wrong.
 function fuPvHtml(X) {
@@ -201,13 +202,43 @@ function fuNegHtml(X) {
     + (o.negA.length ? `<ul class="fu-ngs">${o.negA.map((a, i) => chip(a, 'product', 'funegax', i)).join('')}</ul>` : '') + '</div></div>';
   return fuPart('neg', body, { sub: 'Searches and products where your ad stays away', side: fuSeg('data-funw', [['g', 'This ad group'], ['c', 'Whole campaign']], FU.nw, 'Whose negatives'), say: all || allA ? [all ? fuS(all, 'keyword') : '', allA ? fuS(allA, 'product') : ''].filter(Boolean).join(', ') : 'None', look: X.points.some(p => p.part === 'neg' && p.tone !== 'ok') });
 }
-// The bid of one square, opened: to type, to move by a step, to take the match type out. On a phone it comes from below.
-function fuEdHtml(X, k, m, f) {
-  const { c, g } = X, v = k.b[m] || g.bid, now = FU.ed.v != null ? fuNum(FU.ed.v) || g.bid : v, most = LNF_PLC.map(([p, , t]) => ({ t, v: fuMost(c, now, p) })).sort((p, q) => q.v - p.v)[0], w = f.w;
+/** A manual ad group that targets products: a line each, the ad on its page alone or on those like it too (Amazon: "expanded"), with its bid. */
+function fuPagesHtml(X, kind) {
+  const { F, g } = X, cost = X.cost.product, own = X.M.fam ? a => [...X.M.fam.entries()].some(([k, s]) => k.startsWith(X.b + '|') && s.has(a)) : () => false, list = FU.all ? g.pages : g.pages.slice(0, FU_SHOW);
+  const row = (p, i) => { const t = staTitle(p.a), ed = FU.ed && FU.ed.k === 'pg' && FU.ed.i === i;
+    return `<li><span class="fu-tn">${adsKit(() => pxPic([p.a], t || p.a, true)) || ''}<span><b><a href="https://www.amazon.com/dp/${cbEsc(p.a)}" target="_blank" rel="noopener">${cbEsc(p.a)}</a></b><small>${t ? cbEsc(t) : own(p.a) ? 'One of yours' : 'Not one of yours'}</small></span></span>${fuSeg('data-fupx', [[`${i}|`, 'Exact'], [`${i}|1`, 'Expanded']], `${i}|${p.x ? 1 : ''}`, `Where the ad for ${p.a} shows`)}`
+      + `<span class="fu-sqc"><button type="button" class="fu-sq on${p.bid ? '' : ' is-def'}" data-fusq="pg|${i}" aria-label="${cbEsc(`${p.a}: ${staMoney(p.bid || g.bid)}${p.bid ? '' : ', the default bid'}. Change it`)}"${ed ? ' aria-expanded="true"' : ''}>${staMoney(p.bid || g.bid)}</button>${ed ? fuEdHtml(X, p.a, p.x ? 'Product, expanded' : 'Product, exact', 'Take it out', { cpc: 0, w: null, like: cost }) : ''}</span><button type="button" class="cb-x" data-fupgx="${i}" aria-label="Take out ${cbEsc(p.a)}" title="Take it out">${cbIc('no')}</button></li>`; };
+  const body = `<div class="fu-add"><label class="cb-in fu-wide"><span>Add products to target</span><input type="text" id="fuPg" placeholder="Paste ASINs or Amazon links, one or many" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button type="button" class="ghost" data-fupgadd="1">Add</button>`
+    + `<div class="cb-in"><span>Your ad shows</span>${fuSeg('data-funx', [['', 'On its page (exact)'], ['1', 'On pages like it too (expanded)']], FU.px ? '1' : '', 'Where the ad for a new product shows')}</div>`
+    + `${fuLab('Bid', `<select data-fu="from"><option value="now"${F.from === 'now' ? ' selected' : ''}>What you pay now</option><option value="def"${F.from === 'def' ? ' selected' : ''}>The default bid</option></select>`, '', 'The bid a new product starts with. What you pay now: what a click on such product targets costs you in the days on screen.')}</div>${fuSay('pg')}`
+    + (g.pages.length ? `<ul class="fu-tgs">${list.map(row).join('')}</ul>${list.length < g.pages.length ? `<button type="button" class="ghost fu-more" data-fuall="1">Show all ${staInt(g.pages.length)} products</button>` : ''}` : '<p class="cb-dim fu-none">No product yet. Your ad shows on the pages of the products you name here.</p>')
+    + (cost ? `<p class="cb-dim fu-none">Such targets cost you ${staMoney(cost)} a click now.</p>` : '') + (g.kw.length ? `<p class="cb-dim fu-none">The ${fuS(g.kw.length, 'word')} you typed for this ad group wait${g.kw.length === 1 ? 's' : ''} under Keyword targeting, and ${g.kw.length === 1 ? 'is' : 'are'} not in the file.</p>` : '');
+  return fuPart('tgt', body, { t: 'Product targeting', side: kind, sub: (X.c.groups.length > 1 ? `in ${cbEsc(lnfTyped(g.n) || 'this ad group')}${g.pages.length ? ', ' : ''}` : '') + (g.pages.length ? fuS(g.pages.length, 'product') : ''), say: g.pages.length ? fuS(g.pages.length, 'product') : 'No product to target yet', look: !g.pages.length });
+}
+const FU_AUTOS = { close: 'Searches close to your product', loose: 'Searches loosely related to it', subs: 'Pages of products like yours', comp: 'Pages of things bought with it' };
+/** An automatic campaign: Amazon's four groups, each with a switch and a bid. */
+function fuAutoHtml(X) {
+  const { g } = X, on = g.auto.filter(a => a.on);
+  const row = a => { const t = LNF_AUTO.find(x => x[0] === a.k)[2], pay = (X.costA || {})[a.k], ed = FU.ed && FU.ed.k === 'au' && FU.ed.m === a.k;
+    return `<li><button type="button" class="fu-sw" role="switch" aria-checked="${a.on}" data-fuau="${a.k}" aria-label="${t}"><i></i></button><span class="fu-tn"><span><b>${t}</b><small>${FU_AUTOS[a.k]}</small></span></span><small class="fu-payn">${pay ? `you pay ${staMoney(pay)}` : ''}</small>`
+      + `<span class="fu-sqc">${a.on ? `<button type="button" class="fu-sq on${a.bid ? '' : ' is-def'}" data-fusq="au|${a.k}" aria-label="${cbEsc(`${t}: ${staMoney(a.bid || g.bid)}${a.bid ? '' : ', the default bid'}. Change it`)}"${ed ? ' aria-expanded="true"' : ''}>${staMoney(a.bid || g.bid)}</button>${ed ? fuEdHtml(X, t, 'Automatic targeting', 'Switch it off', { cpc: pay || 0, w: null }) : ''}` : `<button type="button" class="fu-sq" data-fuau="${a.k}" aria-label="Switch ${t} on">off</button>`}</span></li>`; };
+  const same = on.length === 4 && on.every(a => !a.bid);
+  return fuPart('tgt', `<ul class="fu-tgs is-auto">${g.auto.map(row).join('')}</ul>` + (g.kw.length || g.pages.length ? `<p class="cb-dim fu-none">What you typed for manual targeting (${[g.kw.length ? fuS(g.kw.length, 'word') : '', g.pages.length ? fuS(g.pages.length, 'product') : ''].filter(Boolean).join(', ')}) waits here in case you go back. It is not in the file.</p>` : ''),
+    { t: 'Automatic targeting', sub: "Amazon's four groups, each with its own switch and bid", say: same ? 'All four groups at the default bid' : on.length ? `${on.map(a => LNF_AUTO.find(x => x[0] === a.k)[2]).join(', ')}` : 'All four are off', look: !on.length });
+}
+// The bid that is open: of a keyword's match type, a product, an automatic group. null: it is not on (any more); 0: the default bid.
+function fuEdGet(g, e) { if (e.k === 'pg') return g.pages[e.i] && g.pt ? g.pages[e.i].bid : null; if (e.k === 'au') { const a = g.auto.find(x => x.k === e.m); return a && a.on ? a.bid : null; } const k = g.kw[e.i]; return k && k.b[e.m] != null ? k.b[e.m] : null; }
+function fuEdSet(g, e, v) { if (e.k === 'pg') g.pages[e.i].bid = v; else if (e.k === 'au') g.auto.find(x => x.k === e.m).bid = v; else g.kw[e.i].b[e.m] = v; }
+function fuEdOut(g, e) { if (e.k === 'pg') g.pages.splice(e.i, 1); else if (e.k === 'au') g.auto.find(x => x.k === e.m).on = false; else delete g.kw[e.i].b[e.m]; }
+const fuEdOf = s => { const [a, b] = String(s).split('|'); return a === 'pg' ? { k: 'pg', i: Number(b), m: '', v: null } : a === 'au' ? { k: 'au', i: 0, m: b, v: null } : { k: 'kw', i: Number(a), m: b, v: null }; };
+const fuEdKey = e => (e.k === 'pg' ? `pg|${e.i}` : e.k === 'au' ? `au|${e.m}` : `${e.i}|${e.m}`);
+// The bid of one square, opened: to type, to move by a step, to take it out. On a phone it comes from below. t: what it is a bid of, s: its kind, out: what the left button says, f: what it costs now, what it did.
+function fuEdHtml(X, t, s, out, f) {
+  const { c, g } = X, v = fuEdGet(g, FU.ed) || g.bid, now = FU.ed.v != null ? fuNum(FU.ed.v) || g.bid : v, most = LNF_PLC.map(([p, , t]) => ({ t, v: fuMost(c, now, p) })).sort((p, q) => q.v - p.v)[0], w = f.w;
   const li = (t, x) => `<div><dt>${t}</dt><dd>${x}</dd></div>`;
-  return `<div class="fu-dim" data-fued="ok"></div><div class="fu-ed" role="dialog" aria-label="${cbEsc(`Bid of ${k.t}, ${m}`)}"><b>${cbEsc(k.t)}</b><small>${LNF_MATCH[m]} match, in ${cbEsc(g.n)}</small><div class="fu-edb">${`<span class="cb-inb"><i>$</i>${fuIn('edbid', FU.ed.v != null ? FU.ed.v : v.toFixed(2), { at: `inputmode="decimal" id="fuEd" aria-label="Bid" placeholder="${g.bid.toFixed(2)}"` })}</span>`}${[[-10, '−10%'], [10, '+10%'], [20, '+20%']].map(([p, t]) => `<button type="button" class="ghost" data-fustep="${p}">${t}</button>`).join('')}</div>`
-    + `<dl>${li('Your cost per click now', f.cpc ? staMoney(f.cpc) : '—')}${li(`Most at ${most.t.charAt(0).toLowerCase() + most.t.slice(1)}`, `<span id="fuEdMost">${staMoney(most.v)}</span>`)}${w && w.o > 0 ? li(`Orders in ${X.M.days[X.b] || 30} days`, staInt(w.o)) + li('ACoS', staPct(f.acos)) : ''}</dl>`
-    + `<div class="fu-eda"><button type="button" class="ghost" data-fued="out">Take ${m} out</button><button type="button" data-fued="ok">Done</button></div></div>`;
+  return `<div class="fu-dim" data-fued="ok"></div><div class="fu-ed" role="dialog" aria-label="${cbEsc(`Bid of ${t}, ${s}`)}"><b>${cbEsc(t)}</b><small>${cbEsc(s)}, in ${cbEsc(g.n)}</small><div class="fu-edb">${`<span class="cb-inb"><i>$</i>${fuIn('edbid', FU.ed.v != null ? FU.ed.v : v.toFixed(2), { at: `inputmode="decimal" id="fuEd" aria-label="Bid" placeholder="${g.bid.toFixed(2)}"` })}</span>`}${[[-10, '−10%'], [10, '+10%'], [20, '+20%']].map(([p, t]) => `<button type="button" class="ghost" data-fustep="${p}">${t}</button>`).join('')}</div>`
+    + `<dl>${f.like ? li('Such targets cost you', staMoney(f.like)) : li('Your cost per click now', f.cpc ? staMoney(f.cpc) : '—')}${li(`Most at ${most.t.charAt(0).toLowerCase() + most.t.slice(1)}`, `<span id="fuEdMost">${staMoney(most.v)}</span>`)}${w && w.o > 0 ? li(`Orders in ${X.M.days[X.b] || 30} days`, staInt(w.o)) + li('ACoS', staPct(f.acos)) : ''}</dl>`
+    + `<div class="fu-eda"><button type="button" class="ghost" data-fued="out">${out}</button><button type="button" data-fued="ok">Done</button></div></div>`;
 }
 const FU_STRAT = [['LEGACY_FOR_SALES', 'Amazon lowers a bid when a sale is unlikely'], ['AUTO_FOR_SALES', 'It may also raise a bid, up to double'], ['MANUAL', 'Your bid stays as it is']];
 function fuBidHtml(X) {
@@ -256,8 +287,8 @@ function fuDraw() {
     if (fuHeld(CB.f) && !fuSafe(CB.f)) { $('cbBody').innerHTML = fuAskHtml(); return; }
     fuPut(fuFresh(CB.brand));
   } else if (FU.ask) { $('cbBody').innerHTML = fuAskHtml(); return; }
-  const at = fuAt(), typed = ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA'].map(s => { const el = $('cbBody').querySelector(s); return [s, el ? el.value : '']; }), X = fuBuild();
-  if (FU.ed && !((X.g.kw[FU.ed.i] || { b: {} }).b[FU.ed.m] != null)) FU.ed = null;
+  const at = fuAt(), typed = ['#fuKw', '#fuTxt', '#fuNeg', '#fuNegA', '#fuPg'].map(s => { const el = $('cbBody').querySelector(s); return [s, el ? el.value : '']; }), X = fuBuild();
+  if (FU.ed && fuEdGet(X.g, FU.ed) == null) FU.ed = null;
   FU.on = true;
   const note = FU.from ? `<div class="cbl-note fu-from" role="status"><p>This is what you typed on ${STA_DTL.format(FU.from)}. It was kept in this browser. Press Start again for an empty form.</p></div>` : '';
   $('cbBody').innerHTML = `${note}<div class="fu"><div class="fu-main">${FU_PARTS.map(k => FU_DRAW[k](X)).join('')}${FU.rows && X.rows.length ? fuRowsHtml(X) : ''}</div>${fuCheckHtml(X)}</div>${fuBarHtml(X)}`;
@@ -366,10 +397,10 @@ function fuListed(text) {
 }
 // The bid that is open is taken over ('ok'), or its match type goes ('out').
 function fuEdEnd(how) {
-  const e = FU.ed, g = CB.f && fuG(CB.f), k = e && g ? g.kw[e.i] : null;
+  const e = FU.ed, g = CB.f && fuG(CB.f), there = e && g && fuEdGet(g, e) != null;
   FU.ed = null;
-  if (!k) return;
-  if (how === 'out') { delete k.b[e.m]; fuTouch(); } else if (how === 'ok' && e.v != null) { const v = fuNum(e.v); if (!v || v >= STA.MIN_BID) { k.b[e.m] = v ? staR2(Math.min(v, 1000)) : 0; fuTouch(); } }
+  if (!there) return;
+  if (how === 'out') { fuEdOut(g, e); fuTouch(); } else if (how === 'ok' && e.v != null) { const v = fuNum(e.v); if (!v || v >= STA.MIN_BID) { fuEdSet(g, e, v ? staR2(Math.min(v, 1000)) : 0); fuTouch(); } }
 }
 
 /* ---------- its controls (called by cbWire) ---------- */
@@ -391,13 +422,19 @@ async function fuClick(at, again) {
     fuEdEnd('ok');
     if (!at('button')) { renderBuilder(); return true; }
   }
-  if ((b = at('[data-fued]'))) { const e = FU.ed, k = e ? `${e.i}|${e.m}` : ''; fuEdEnd(b.dataset.fued); again(b.dataset.fued === 'out' ? `[data-fuon="${k}"]` : `[data-fusq="${k}"]`); }
-  else if ((b = at('[data-fustep]'))) { const e = FU.ed; if (e) { const v = fuNum(e.v != null ? e.v : g.kw[e.i].b[e.m] || g.bid) || g.bid; e.v = Math.max(STA.MIN_BID, staR2(v * (1 + Number(b.dataset.fustep) / 100))).toFixed(2); fuEdShow(); } }
-  else if ((b = at('[data-fusq]'))) { const [i, m] = b.dataset.fusq.split('|'); FU.ed = { i: Number(i), m, v: null }; renderBuilder(); fuEdFocus(); }
+  if ((b = at('[data-fued]'))) { const e = FU.ed, k = e ? fuEdKey(e) : ''; fuEdEnd(b.dataset.fued); again(b.dataset.fued !== 'out' ? `[data-fusq="${k}"]` : e && e.k === 'pg' ? '#fuPg' : e && e.k === 'au' ? `[data-fuau="${e.m}"]` : `[data-fuon="${k}"]`); }
+  else if ((b = at('[data-fustep]'))) { const e = FU.ed; if (e) { const v = fuNum(e.v != null ? e.v : fuEdGet(g, e) || g.bid) || g.bid; e.v = Math.max(STA.MIN_BID, staR2(v * (1 + Number(b.dataset.fustep) / 100))).toFixed(2); fuEdShow(); } }
+  else if ((b = at('[data-fusq]'))) { FU.ed = fuEdOf(b.dataset.fusq); renderBuilder(); fuEdFocus(); }
   else if ((b = at('[data-fuon]'))) { const [i, m] = b.dataset.fuon.split('|'), X = fuBuild(), k = g.kw[Number(i)]; if (k) { k.b[m] = fuBid(F.from, fuFig(X.M, X.b, k.t), X.cost, m); fuTouch(); } again(`[data-fusq="${b.dataset.fuon}"]`); }
   else if ((b = at('[data-fukw]'))) { g.kw.splice(Number(b.dataset.fukw), 1); fuTouch(); again('#fuKw'); }
   else if ((b = at('[data-fumt]'))) { const m = b.dataset.fumt; F.mt = FU_MT.filter(x => (x === m ? !F.mt.includes(m) : F.mt.includes(x))); fuTouch(); again(`[data-fumt="${m}"]`); }
   else if (at('[data-fukwadd]')) fuTypeIn(again);
+  else if (at('[data-fupgadd]')) fuTypeIn(again, '#fuPg');
+  else if ((b = at('[data-fupt]'))) { g.pt = b.dataset.fupt === '1'; FU.say = null; FU.list = null; FU.all = false; fuTouch(); again(`[data-fupt="${b.dataset.fupt}"]`); }
+  else if ((b = at('[data-funx]'))) { FU.px = b.dataset.funx === '1'; again(`[data-funx="${b.dataset.funx}"]`); }
+  else if ((b = at('[data-fupx]'))) { const [i, x] = b.dataset.fupx.split('|'), p = g.pages[Number(i)]; if (p && !!p.x !== (x === '1')) { if (g.pages.some(o => o !== p && o.a === p.a)) g.pages.splice(Number(i), 1); else p.x = x === '1'; fuTouch(); } again(`[data-fupx="${b.dataset.fupx}"]`); }
+  else if ((b = at('[data-fupgx]'))) { g.pages.splice(Number(b.dataset.fupgx), 1); fuTouch(); again('#fuPg'); }
+  else if ((b = at('[data-fuau]'))) { const a = g.auto.find(x => x.k === b.dataset.fuau); if (a) { a.on = !a.on; fuTouch(); } again(`[data-fuau="${b.dataset.fuau}"]`); }
   else if ((b = at('[data-fugi]'))) { F.gi = Number(b.dataset.fugi); Object.assign(FU, { say: null, all: false, allp: false, gsure: false, list: null }); again(`[data-fugi="${F.gi}"]`); }
   else if (at('[data-funew]')) {
     let n = c.groups.length + 1;
@@ -453,7 +490,14 @@ function fuEdShow() {
   if (most) most.textContent = staMoney(Math.max(...LNF_PLC.map(([p]) => fuMost(c, fuNum(FU.ed.v), p))));
 }
 // What stands in a field goes in: a keyword, a negative keyword, a negative product.
-const FU_IN = { '#fuKw': t => fuTyped(t), '#fuNeg': t => fuNegIn(t, FU.nmt), '#fuNegA': t => fuNegAIn(t) };
+function fuPgIn(text) {
+  const X = fuBuild(), r = fuAsins(text), mine = new Set(X.g.prods.map(p => p.asin)), n = fuAddPages(X.g, r.list, FU.px, () => (X.F.from === 'def' ? 0 : X.cost.product || 0));
+  if (!r.list.length && !r.bad.length) return '';
+  if (n.add) fuTouch();
+  FU.say = { k: 'pg', bad: r.bad.length > 0, t: [n.add ? `${fuS(n.add, 'product')} added.` : '', n.had ? `${n.had} ${n.had === 1 ? 'was' : 'were'} there already.` : '', r.list.some(a => mine.has(a)) ? 'One of them is a product you advertise here.' : '', r.bad.length ? `${r.bad.length === 1 ? 'One is' : `${r.bad.length} are`} no ASIN and no Amazon link.` : ''].filter(Boolean).join(' ') };
+  return r.bad.join(' ');
+}
+const FU_IN = { '#fuPg': t => fuPgIn(t), '#fuKw': t => fuTyped(t), '#fuNeg': t => fuNegIn(t, FU.nmt), '#fuNegA': t => fuNegAIn(t) };
 function fuTypeIn(again, sel) {
   const s = sel || '#fuKw', el = $('cbBody').querySelector(s);
   if (!el) return;
@@ -495,8 +539,8 @@ function fuKey(e, again) {
   const t = e.target || {};
   if (!cbFullOn() || !CB.f) return;
   if (FU_IN['#' + t.id] && e.key === 'Enter') { e.preventDefault(); fuTypeIn(again, '#' + t.id); }
-  else if (FU.ed && e.key === 'Escape') { const k = `${FU.ed.i}|${FU.ed.m}`; e.preventDefault(); fuEdEnd(''); again(`[data-fusq="${k}"]`); }
-  else if (t.id === 'fuEd' && e.key === 'Enter') { const k = `${FU.ed.i}|${FU.ed.m}`; e.preventDefault(); fuEdEnd('ok'); again(`[data-fusq="${k}"]`); }
+  else if (FU.ed && e.key === 'Escape') { const k = fuEdKey(FU.ed); e.preventDefault(); fuEdEnd(''); again(`[data-fusq="${k}"]`); }
+  else if (t.id === 'fuEd' && e.key === 'Enter') { const k = fuEdKey(FU.ed); e.preventDefault(); fuEdEnd('ok'); again(`[data-fusq="${k}"]`); }
 }
 // A list pasted into a field of one line, which would run its lines together. For keywords its cells may hold the match type and the bid (fuTable).
 function fuPaste(e, again) {

@@ -52,6 +52,16 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   ok('…said, with both, and what takes it out; one keyword in two ad groups too', p0.some(p => /The negative "napkin" stops 3 keywords of your own/.test(p[1]) && /Negative phrase, against cloth napkins, napkins, boho napkins/.test(p[2]) && p[3] === 'neg|0|c|negativePhrase|napkin') && p0.some(p => /The negative "boho napkins" stops a keyword/.test(p[1]) && p[3] === 'neg|0|0|negativeExact|boho napkins') && p0.some(p => /1 keyword in two ad groups/.test(p[1]) && /cloth napkins \(exact\)/.test(p[2])), p0);
   same('…"Take out" takes the negative, not the word', M.json(`(F => { const c = fuC(F); c.neg = [{ t: 'napkin', mt: 'negativePhrase' }, { t: 'napkin', mt: 'negativeExact' }]; fuG(F).neg = [{ t: 'a|b', mt: 'negativeExact' }]; fuTake(F, 'neg|0|c|negativePhrase|napkin'); fuTake(F, 'neg|0|0|negativeExact|a|b'); return [c.neg, fuG(F).neg, fuG(F).kw.length]; })(${F0})`), [[{ t: 'napkin', mt: 'negativeExact' }], [], 3]);
 
+  // products to target, automatic groups
+  const LP = ch => M.json(`(F => { const c = fuC(F), g = fuG(F); (${ch})(c, g); const L = fuLaunch(F, { prod: 'N', pk: 'P', name: () => 'N' }); return [lnfFaults(L).map(f => f.t), lnfRows(L).rows ? lnfRows(L).rows.filter(r => /Keyword|Targeting/.test(r.Entity)).map(r => [r.Entity, r['Keyword Text'] || r['Product Targeting Expression'], r.Bid, r.State]) : null, fuBids(c)]; })(${F0})`);
+  same('an ad group that targets products: its words wait, its products are the file', LP(`(c, g) => { g.pt = true; fuAddPages(g, ['B0RIVAL001', 'B0RIVAL002'], false, () => 0.6); fuAddPages(g, ['B0RIVAL001'], true, () => 0); }`), [[], [['Product Targeting', 'asin="B0RIVAL001"', 0.6, 'enabled'], ['Product Targeting', 'asin="B0RIVAL002"', 0.6, 'enabled'], ['Product Targeting', 'asin-expanded="B0RIVAL001"', 0.5, 'enabled']], [0.6, 0.6, 0.5]]);
+  ok('…with none it says so', /nothing|no product to target|no keyword and no product/.test(LP('(c, g) => { g.pt = true; }')[0].join()), LP('(c, g) => { g.pt = true; }')[0]);
+  same('automatic groups: each its own bid, one off is paused', LP(`(c, g) => { c.auto = true; g.auto[0].bid = 0.7; g.auto[3].on = false; }`), [[], [['Product Targeting', 'close-match', 0.7, 'enabled'], ['Product Targeting', 'loose-match', 0.5, 'enabled'], ['Product Targeting', 'substitutes', 0.5, 'enabled'], ['Product Targeting', 'complements', 0.5, 'paused']], [0.7, 0.5, 0.5]]);
+  same('what a click costs in each automatic group now, of products like it, from 10 clicks on', M.json(`fuCostAuto([{ brand: 'SP', term: 'close-match', mt: 'TARGETING_EXPRESSION_PREDEFINED', c: 100, sp: 55, o: 1, s: 1, ai: { pk: 'A' } }, { brand: 'SP', term: 'close-match', mt: 'TARGETING_EXPRESSION_PREDEFINED', c: 100, sp: 99, o: 1, s: 1, ai: { pk: 'B' } }, { brand: 'SP', term: 'substitutes', mt: 'TARGETING_EXPRESSION_PREDEFINED', c: 5, sp: 5, o: 1, s: 1 }, { brand: 'CPC', term: 'loose-match', mt: 'TARGETING_EXPRESSION_PREDEFINED', c: 50, sp: 5, o: 1, s: 1 }], 'SP', pk => pk === 'A')`), { close: 0.55, loose: 0, subs: 0, comp: 0 });
+  p0 = PT('(c, g) => { g.pt = true; g.pages = [{ a: "B0RIVAL001", x: false, bid: 0.5 }]; c.negA = ["B0RIVAL001"]; }');
+  ok('a target that is a negative too is said; the words that wait are not judged', p0.some(p => /B0RIVAL001 is a target and a negative/.test(p[1]) && p[3] === 'nega|0|B0RIVAL001') && !p0.some(p => /runs already/.test(p[1])), p0);
+  ok('kept and read again with it', M.json(`(F => { fuG(F).pt = true; fuAddPages(fuG(F), ['B0RIVAL001'], true, () => 0.4); return JSON.stringify(fuPack(fuUnpack(JSON.parse(JSON.stringify(fuPack(F)))))) === JSON.stringify(fuPack(F)); })(${F0})`));
+
   console.log('== THE PAGE ==');
   const P = await open(), body = () => strip(P.els.cbBody.innerHTML), html = () => P.els.cbBody.innerHTML;
   const set = async (f, v) => { P.fire('change', { dataset: { fu: f }, value: v }); await settle(20); }, tap = (d, v) => press(P, `[data-${d}]`, { [d]: v === undefined ? '1' : v });
@@ -161,6 +171,36 @@ const open = async o => { const C = await page(Object.assign({ stockAge: 0 }, o)
   await tap('fugi', '1'); await tap('fugone'); await tap('fugone');
   same('…removed: the first is on screen again', P.json('[CB.f.gi, fuC(CB.f).groups.length, fuG(CB.f).kw.length]'), [0, 1, 3]);
   await tap('funw', 'g'); await tap('funegax', '0'); await tap('funw', 'c'); await tap('funegx', '0');
+  // an ad group that targets products
+  await tap('fupt', '1');
+  ok('Product targeting: its own list, the words wait and it says so', /Add products to target/.test(body()) && /3 words you typed for this ad group wait/.test(body()) && /nothing|no keyword and no product/.test(body()));
+  await type('#fuPg', 'B0RIVAL001, https://www.amazon.com/dp/B0RIVAL002 B0NAPKIN01 zzz');
+  await tap('fupgadd');
+  same('ASINs and links go in, as exact; what is none stays; one of one\'s own is said', [P.json('fuG(CB.f).pages.map(p => [p.a, p.x])'), FIELD['#fuPg'].value, /One of them is a product you advertise here/.test(body())], [[['B0RIVAL001', false], ['B0RIVAL002', false], ['B0NAPKIN01', false]], 'zzz', true]);
+  FIELD['#fuPg'].value = '';
+  await tap('fupx', '1|1');
+  await tap('fusq', 'pg|1');
+  P.fire('input', { id: 'fuEd', value: '0.66' });
+  await tap('fued', 'ok');
+  await tap('fupgx', '2');
+  same('one turned to expanded, its bid typed, one taken out', P.json('fuG(CB.f).pages.map(p => [p.a, p.x, p.bid])')[1].concat(P.json('fuG(CB.f).pages.length')), ['B0RIVAL002', true, 0.66, 2]);
+  await type('#fuPg', 'B0RIVAL002');
+  await tap('fupgadd');
+  await tap('fupx', '2|1');
+  ok('one that would be there twice as expanded is there once', P.json('fuG(CB.f).pages.length') === 2);
+  await tap('fupt', '');
+  ok('back to keywords: they are as they were', kw().length === 3 && P.json('fuG(CB.f).pt') === false);
+  // automatic targeting
+  await tap('fuauto', '1');
+  ok('Automatic targeting: Amazon\'s four groups, what a click costs now', /Close match/.test(body()) && /Complements/.test(body()) && /you pay \$/.test(body()) && /What you typed for manual targeting \(3 words, 2 products\) waits here/.test(body()), body().match(/Close match.{0,300}/));
+  await tap('fuau', 'comp');
+  await tap('fusq', 'au|close');
+  P.fire('input', { id: 'fuEd', value: '0.61' });
+  await tap('fued', 'ok');
+  same('one off, one with a bid of its own', P.json('fuG(CB.f).auto.map(a => [a.k, a.on, a.bid])'), [['close', true, 0.61], ['loose', true, 0], ['subs', true, 0], ['comp', false, 0]]);
+  ok('…"off" stands in its square', /data-fuau="comp" aria-label="Switch Complements on">off</.test(html()));
+  await tap('fuau', 'comp');
+  await tap('fuauto', '');
   // the other settings
   await set('n', '  My   campaign '); await set('bud', '$25'); await set('gn', 'Core'); await set('gbid', '0.55'); await set('plc-top', '25%'); await set('plc-rest', '9999'); await set('end', P.run('sdShift(sdToday(), 60)')); await set('start', '2020-01-01'); await set('bud', 'abc'); await set('gbid', '-3');
   await tap('fustrat', 'AUTO_FOR_SALES'); await tap('fustate', 'enabled');
