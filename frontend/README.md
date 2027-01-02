@@ -967,10 +967,9 @@ old colours; screenshots go to `DARK_SHOTS` (or the OS temp folder).
 
 ## The copied tests
 
-They pass on the copy exactly as they do on Pricing-App. On 4 Dec 2026 (devA `3bde6360`): 91 suites pass, and
-`core-hash-test` and `tasks-test` fail on **both** Pricing-App and the copy, with the same assertions. `run-tests.js`
-lists those two as KNOWN_FAILING. The run still fails if any other assertion fails, and it fails if one of them starts to
-pass, so the list is kept up to date.
+Every one of them passes, and the run fails when one does not. The two lists in `run-tests.js` for suites that are known to
+fail, or that fail sometimes, are empty since 2 Jan 2027 and are meant to stay so: a suite that fails is mended in the pull
+request that finds it, the page or the test.
 
 **The old files they compare with** (25 Dec 2026). Some suites check the page against files that are not part of it: the Apps
 Script code (`Pricing-API/*.gs`), `firestore.rules`, `database.rules.next.json`, and older versions of page files. Those 114

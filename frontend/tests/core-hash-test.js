@@ -18,7 +18,7 @@ function boot(hash, tabs) {
   // the address bar and the history
   const entries = [hash || ''];
   let at = 0;
-  const location = { get hash() { return entries[at]; }, set hash(h) { entries.splice(at + 1); entries.push(h); at++; fire(); } };
+  const location = { hostname: 'sellora.example', get hash() { return entries[at]; }, set hash(h) { entries.splice(at + 1); entries.push(h); at++; fire(); } };
   const history = { pushState: (s, t, url) => { entries.splice(at + 1); entries.push(url); at++; }, replaceState: (s, t, url) => { entries[at] = url; } };
   const listeners = {};
   const fire = () => (listeners.hashchange || []).forEach(fn => fn());

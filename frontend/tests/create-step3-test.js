@@ -183,6 +183,14 @@ const stepBody = h => strip(h.slice(h.indexOf('id="cwStep3"')));
     // (9 Dec 2026) the saved template is looked up after the copy (async): wait for its answer, not a fixed 30 ms (flaky under load)
     for (let i = 0; i < 100 && !/^The saved TABLECLOTH template/.test(E.getCL().msg || ''); i++) await wait(20);
     ok('copied a RIDHI SKU while only CPC\'s TABLECLOTH template is saved: not used — "The saved TABLECLOTH template is CPC\'s — download TABLECLOTH from Ridhi\'s Seller Central and upload it in step 1."', E.getCL().pt === 'TABLECLOTH' && !E.cwStepState().s1 && /^The saved TABLECLOTH template is CPC's — download TABLECLOTH from Ridhi's Seller Central and upload it in step 1\.$/.test(E.getCL().msg), E.getCL().msg);
+    // the same copy while the page is already reading that template (its card is drawn first): the answer is waited for, not "none yet"
+    const R = await setup({ tab: 'clone', store: T.store });
+    const reading = R.ffTemplateLoad('TABLECLOTH');
+    R.getCL().step = 2;
+    R.clClone('RTC211-6090');
+    await reading;
+    for (let i = 0; i < 100 && !/template/.test(R.getCL().msg || ''); i++) await wait(20);
+    ok('…the same when that template is being read already as the SKU is copied: the answer is waited for, never "No saved template"', /^The saved TABLECLOTH template is CPC's/.test(R.getCL().msg), R.getCL().msg);
     E.getCL().step = 1;
     ok('…step 1 says it too (no template of Ridhi\'s yet)', /data-cw-miss>Download <b>TABLECLOTH<\/b> from <b>Ridhi<\/b>'s Seller Central/.test(draw(E)));
     await E.ffTemplateUpload(file('TABLECLOTH_2.xlsm', new Uint8Array(tablecloth2({ brands: ['Ridhi'] }))));

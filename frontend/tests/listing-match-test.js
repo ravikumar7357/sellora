@@ -272,15 +272,16 @@ const rowOf = (C, sku) => ['SP', 'CPC'].map(b => C.HEALTH[b].rows.find(r => r.sk
 
   console.log('== 1 BACKGROUND SYNC: only when the ListingMatch data is missing or older than 24 hours ==');
   {
-    const sync = async (cache, opts) => {
+    // runs: the sync is expected to start reading, so wait for that (3 s at most: a busy computer is slow to start it); else give it time to do nothing
+    const sync = async (cache, runs) => {
       const P = page({ load: { window: { __TEST_ERP: true } } });        // the test site: this browser syncs for itself (no lock)
       if (cache) { P.net.tabs = cache(P.C).tabs; await P.C.lmEnsure(); await P.C.lmRefresh(); }
       else { P.net.tabs = null; await P.C.lmEnsure(); await P.C.lmRefresh(); }
       P.C.reset();
       P.calls.length = 0;
       await P.C.lyBeat();
-      await new Promise(r => setTimeout(r, 30));
-      return Object.assign(P, { reads: P.calls.filter(q => q.lfix || q.limg).length, line: P.C.lyLineHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() }, opts || {});
+      for (let i = 0; i < (runs ? 150 : 5) && !(runs && (P.C.LY.run || P.calls.some(q => q.lfix || q.limg))); i++) await new Promise(r => setTimeout(r, 20));
+      return Object.assign(P, { reads: P.calls.filter(q => q.lfix || q.limg).length, line: P.C.lyLineHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() });
     };
     const fresh = await sync(C => cacheOf(C));
     ok('ListingMatch fresh for both brands: the sync reads nothing (no cycle, no Amazon call)', !fresh.C.LY.run && fresh.reads === 0 && fresh.C.lyPick().length === 0, fresh.reads + ' reads');
@@ -289,10 +290,10 @@ const rowOf = (C, sku) => ['SP', 'CPC'].map(b => C.HEALTH[b].rows.find(r => r.sk
     fresh.calls.length = 0;
     await fresh.C.lySyncNow();
     ok('…Sync now looks for a newer auto refresh (one lmMeta read) and reads nothing from Amazon', fresh.calls.map(q => q.cache || q.lfix || q.limg).join() === 'lmMeta', fresh.calls.map(q => q.cache || q.lfix || q.limg).join());
-    const none = await sync(null);
+    const none = await sync(null, true);
     ok('no ListingMatch data: the sync runs as before (a cycle, Amazon reads)', !!none.C.LY.run || none.reads > 0, none.reads + ' reads');
     ok('…and its line is the usual one ("Syncing… / Synced … · next sync in …")', /Syncing|Synced|next sync/.test(none.line) && !/auto refresh/.test(none.line), none.line);
-    const old = await sync(C => cacheOf(C, { at: Date.now() - 30 * H }));
+    const old = await sync(C => cacheOf(C, { at: Date.now() - 30 * H }), true);
     ok('ListingMatch older than 24 hours: the sync runs as before', !!old.C.LY.run || old.reads > 0, old.reads + ' reads');
     const half = await sync(C => cacheOf(C, { only: ['SP'] }));
     const picked = half.C.lyPick();
@@ -634,15 +635,24 @@ const rowOf = (C, sku) => ['SP', 'CPC'].map(b => C.HEALTH[b].rows.find(r => r.sk
     const t0 = Date.now();
     await C.lmEnsure();
     const t1 = Date.now();
-    C.reset();
-    const hc = C.hCtx();
-    let n = 0;
-    ['SP', 'CPC'].forEach(b => C.HEALTH[b].rows.forEach(row => { C.healthOf(Object.assign({ brand: b }, row), hc); n++; }));
-    const t2 = Date.now();
+    const judge = (sp, cpc) => {
+      const t = process.hrtime.bigint();
+      C.reset();
+      const hc = C.hCtx();
+      let n = 0;
+      [['SP', sp], ['CPC', cpc]].forEach(([b, k]) => C.HEALTH[b].rows.slice(0, k).forEach(row => { C.healthOf(Object.assign({ brand: b }, row), hc); n++; }));
+      return { n, ms: Number(process.hrtime.bigint() - t) / 1e6 };
+    };
+    const all = judge(2680, 1720), n = all.n, t2 = Date.now(), few = judge(268, 172), again = judge(2680, 1720);
+    const t2b = Date.now();
     C.IML.SP = null; C.lmImlApply('SP');
     const t3 = Date.now();
-    console.log(`    saved copy ${(size / 1e6).toFixed(1)} MB · opened ${t1 - t0} ms · every listing judged (${n}) ${t2 - t1} ms · Image Manager list (${C.IML.SP.items.length}) ${t3 - t2} ms`);
-    ok('4,400 listings: data ready from the saved copy and every listing judged in under 1 second', t2 - t0 < 1000, (t2 - t0) + ' ms');
+    console.log(`    saved copy ${(size / 1e6).toFixed(1)} MB · opened ${t1 - t0} ms · every listing judged (${n}) ${t2 - t1} ms · Image Manager list (${C.IML.SP.items.length}) ${t3 - t2b} ms`);
+    // About a second on a good PC, two on GitHub's machines: a fixed second said more about the computer than about the page. What must not
+    // happen is a judging that gets slower for each listing the more there are (10 times the listings, 100 times the work), or one that takes ages.
+    console.log(`  MEASURED 4,400 listings ready and judged: ${t2 - t0} ms`);
+    ok('10 times the listings take about 10 times the work, never much more', again.n === 10 * few.n && again.ms < 30 * few.ms, `${few.n}: ${few.ms.toFixed(0)} ms, ${again.n}: ${again.ms.toFixed(0)} ms`);
+    ok('4,400 listings: data ready from the saved copy and every listing judged in under 10 seconds, on any computer', t2 - t0 < 10000, (t2 - t0) + ' ms');
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
