@@ -689,8 +689,8 @@ async function runSales() {
   ok('only the Dashboard, Advertising and Inventory (for Inventory Guard, which comes with it) are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
   const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
   ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabPpch', r2);
-  const r3 = await ev(`[...document.querySelectorAll('#secInv .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
-  ok('…and under Inventory only Inventory Guard (Inventory Age has its own right)', r3 === 'tabInvguard', r3);
+  const inInv = await ev(`[...document.querySelectorAll('#secInv .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
+  ok('…and under Inventory only Inventory Guard (Inventory Age has its own right)', inInv === 'tabInvguard', inInv);
   await click('#navMini');
   await sleep(600);
   ok('…folded too', (await ev(seen)).join() === want);
