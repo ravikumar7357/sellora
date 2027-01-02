@@ -65,6 +65,9 @@ function totalCols(cols) {
   for (const p of parsed) if (!keep.some(q => p.r[0] < q.r[1] && q.r[0] < p.r[1])) keep.push(p);
   return keep.sort((a, b) => a.r[0] - b.r[0]).map(x => x.c);
 }
+// OLD STOCK, ONE RULE (2 Jan 2027): of those buckets, the ones that start at `from` days or later. Inventory Guard counts its "181+ days old" with it
+// too (ads/inv-guard.js igAge), so both pages say the same number, whatever buckets Amazon's report has.
+const agedColsOf = (cols, from = AGED_FROM) => totalCols(cols).filter(c => ageRange(c)[0] >= from);
 
 /* ----- Firestore cache ----- */
 // Read both brands' cached snapshots (age/SP, age/CPC) into AGE, expanding the compact keys saveAgeCache wrote.
@@ -267,8 +270,8 @@ function renderAge() {
   const allCols = [...new Set(brands.flatMap(b => AGE[b].cols))];
   const cols = totalCols(allCols);
   const startOf = c => { const r = ageRange(c); return r ? r[0] : 0; };
-  const agedCols = cols.filter(c => startOf(c) >= AGED_FROM);
-  const yearCols = cols.filter(c => startOf(c) >= AGE_YEAR_FROM);
+  const agedCols = agedColsOf(allCols);
+  const yearCols = agedColsOf(allCols, AGE_YEAR_FROM);
   const sumOf = (r, cs) => cs.reduce((s, c) => s + (r.age[c] || 0), 0);
   const stamp = r => {
     r._t = sumOf(r, agedCols);
