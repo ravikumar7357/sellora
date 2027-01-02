@@ -533,7 +533,7 @@ function wellFormed(xml) {
   console.log('== Actions at a Glance, for any page (2 Jan 2027) ==');
   {
     const line = (n, v) => ({ href: '#age?focus=year', tip: 'a tip', tone: 'down', icon: '<svg></svg>', name: n, sub: "it's over a year old", v });
-    const G = o => K.run(`pkGlance(${JSON.stringify(Object.assign({ title: 'Actions at a Glance', none: 'Nothing to do in the stock right now.', more: { href: '#age', t: 'Open Inventory Age' } }, o))})`);
+    const KG = app(), G = o => KG.run(`pkGlance(${JSON.stringify(Object.assign({ title: 'Actions at a Glance', none: 'Nothing to do in the stock right now.', more: { href: '#age', t: 'Open Inventory Age' } }, o))})`);
     const h = G({ list: [line('Sell <b> 12 units', '$40'), line('Look at 3 parents', '')], of: 5 });
     ok('a line a job: its link, name, reason and money; a name cannot bring markup in; "2 of 5" and the way to the whole list', (h.match(/class="ovf-a"/g) || []).length === 2 && h.includes('href="#age?focus=year"')
       && h.includes('Sell &lt;b&gt; 12 units') && h.includes("it's over a year old") && h.includes('<span class="ovf-v">$40</span>') && h.includes('<span>2 of 5</span>') && h.includes('<a class="adt-sk-see" href="#age">Open Inventory Age</a>'), h);
