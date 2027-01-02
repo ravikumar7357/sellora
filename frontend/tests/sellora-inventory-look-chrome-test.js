@@ -8,6 +8,7 @@
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
  *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
+ *   (j) the first sentence says what the boxes say; the two lines of Actions at a Glance open their own rows, and the table comes into view;
  *   (i) the view in the address, a saved view, and the Excel file: what the table shows, every page of it, with the SKUs;
  *   (h) a kept report that cannot be read: said, with "Try again", and never called "No snapshot yet";
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
@@ -133,7 +134,7 @@ let H = null;
   ok('no text under 12 px', !(await ev(small)).length, await ev(small));
 
   console.log('== (e) narrower, dark, a phone ==');
-  const wide = () => ev(`(() => { const W = document.documentElement.clientWidth; return { page: document.documentElement.scrollWidth - W, out: [...document.querySelectorAll('#paneAge .sx-bar *, #paneAge .sx-under *, #ageKpis *, #ageMix *, #paneAge .ag-thead *')].filter(e => e.getClientRects().length && getComputedStyle(e).clipPath === 'none' && e.getBoundingClientRect().right > W + 1).map(e => e.id || e.className).slice(0, 5),
+  const wide = () => ev(`(() => { const W = document.documentElement.clientWidth; return { page: document.documentElement.scrollWidth - W, out: [...document.querySelectorAll('#paneAge .sx-bar *, #paneAge .sx-under *, #ageSay *, #ageFirst *, #ageKpis *, #ageMix *, #paneAge .ag-thead *')].filter(e => e.getClientRects().length && getComputedStyle(e).clipPath === 'none' && e.getBoundingClientRect().right > W + 1).map(e => e.id || e.className).slice(0, 5),
     cut: [...document.querySelectorAll('#ageKpis .ag-l, #ageKpis .ag-v, #ageMix .ag-lg small')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
   for (const [w, hgt, mob] of [[1280, 800, false], [1100, 800, false], [820, 1100, false], [390, 844, true]]) {
     await size(w, hgt, mob);
@@ -192,6 +193,31 @@ let H = null;
     && /^Sellora_InventoryAge_Ridhi/.test(xl.file) && xl.src.length === 2, xl);
   await Hm(`PK_VIEW_PAGES.age && pkViewDel('age', 'Old pillows')`);
 
+  console.log('== (j) the first sentence, and Actions at a Glance ==');
+  await ev('scrollTo(0, 0)');
+  const SAY = `(() => { ${VIS} const g = id => document.getElementById(id), t = e => e.innerText.replace(/\\s+/g, ' ').trim(), T = g('ageTable').tFoot; return { h: t(g('ageSay').querySelector('h2')), p: t(g('ageSay').querySelector('p')), on: vis(g('ageSay')) && vis(g('ageFirst')),
+    first: g('ageSay').getBoundingClientRect().bottom <= g('ageFirst').getBoundingClientRect().top && g('ageFirst').getBoundingClientRect().bottom <= g('ageKpis').getBoundingClientRect().top, aged: t(document.querySelector('#ageKpis [data-f="aged"] .ag-v b')), year: t(document.querySelector('#ageKpis [data-f="year"] .ag-v b')), card: t(g('ageFirst').querySelector('h3')),
+    lines: [...g('ageFirst').querySelectorAll('a.ovf-a')].map(a => ({ t: t(a), href: a.getAttribute('href'), cut: [...a.querySelectorAll('b, small')].some(x => x.scrollWidth > x.clientWidth + 1) })), more: g('ageFirst').querySelector('.ovf-f a').getAttribute('href') }; })()`;
+  const s1 = await ev(SAY);
+  ok('over the boxes: the sentence, with the figure of the box "Aged 181+ days", and two lines of Actions at a Glance', s1.on && s1.first && s1.h === `${s1.aged} units have sat at Amazon for over six months.` && /^That is \d+% of the [\d,]+ units there\. Storage for all the stock, old and new, is about \$[\d,]+ a month\./.test(s1.p)
+    && s1.card === 'Actions at a Glance' && s1.lines.length === 2 && s1.lines[0].t.startsWith(`${s1.year} units are over a year old`) && /costs the most storage/.test(s1.lines[1].t) && / a month$/.test(s1.lines[1].t) && s1.more === '#age?show=aged', s1);
+  await shot('inventory-age-first');
+  await click('#ageFirst .ovf li:nth-child(1) a');
+  await sleep(700);
+  const TOP = `(() => { const c = document.getElementById('ageCard').getBoundingClientRect().top, b = document.querySelector('#paneAge .sx-bar').getBoundingClientRect().bottom; return { hash: location.hash, rows: document.querySelectorAll('#ageTable tr.ag-prow').length, kids: document.querySelectorAll('#ageTable tr.ag-kid').length, clear: Math.round(c - b), q: document.getElementById('ageFilter').value }; })()`;
+  const g1 = await ev(TOP);
+  ok('the first line: its parents alone, in the address too, and the table\'s card under the bar', g1.hash === s1.lines[0].href && g1.hash === '#age?show=year' && g1.rows === 10 && g1.clear >= 0 && g1.clear < 90, g1);
+  await ev('history.back()');
+  await sleep(600);
+  ok('Back: every parent again', (await ev(TOP)).rows === 25, await ev(TOP));
+  await ev('scrollTo(0, 0)');
+  await click('#ageFirst .ovf li:nth-child(2) a');
+  await sleep(700);
+  const g2 = await ev(TOP), s2 = await ev(SAY);
+  ok('the second line: that parent, already open to its SKUs; the sentence speaks of what is searched, the two lines still of all the stock', /q=B0PAR/.test(g2.hash) && g2.rows === 1 && g2.kids === 2 && g2.clear >= 0 && s2.h.startsWith(`“${g2.q}”: `) && s2.lines[0].t === s1.lines[0].t, { g2, s2 });
+  await ev(`location.hash = '#age'`);
+  await sleep(600);
+
   console.log('== (h) a kept report that cannot be read ==');
   const seen = `(() => { ${VIS} const g = id => document.getElementById(id); return { say: vis(g('ageUnread')) ? g('ageUnread').innerText.replace(/\\s+/g, ' ').trim() : '', none: /No snapshot yet/.test(g('ageKpis').textContent), table: vis(g('ageCard')),
     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`;
@@ -230,8 +256,8 @@ let H = null;
   await H.send('Page.reload');
   await H.signedIn();
   await page();
-  const c = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'); return { bar: !!P.querySelector('.sx-bar'), old: vis(P.querySelector('.ag-toolbar')), meta: vis(P.querySelector('.ag-meta')), when: !!document.getElementById('ageWhen').closest('.ag-meta'), rows: document.querySelectorAll('#ageTable tbody tr').length }; })()`);
-  ok('classic: the card, the line above it and the table, as before', !c.bar && c.old && c.meta && c.when && c.rows === 25, c);
+  const c = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'); return { bar: !!P.querySelector('.sx-bar'), old: vis(P.querySelector('.ag-toolbar')), meta: vis(P.querySelector('.ag-meta')), when: !!document.getElementById('ageWhen').closest('.ag-meta'), first: vis(document.getElementById('ageSay')) || vis(document.getElementById('ageFirst')), rows: document.querySelectorAll('#ageTable tbody tr').length }; })()`);
+  ok('classic: the card, the line above it and the table, as before', !c.bar && c.old && c.meta && c.when && !c.first && c.rows === 25, c);
   await ev(`localStorage.removeItem('sellora.layout')`);
   console.log('  (screenshots in ' + H.OUT + ')');
 

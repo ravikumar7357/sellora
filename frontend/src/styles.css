@@ -7986,6 +7986,8 @@
   #paneAge .ag-btn.ag-dark:hover{background:color-mix(in srgb,var(--ink) 86%,var(--card))}
   #paneAge .ag-btn.ag-dark:disabled{opacity:.6;cursor:default}
   #paneAge .ag-btn .spin{border-color:color-mix(in srgb,var(--card) 35%,transparent);border-top-color:var(--card)}
+  /* The first sentence and the two lines under it are the Ad Console layout's (runtime/ppc-layout.css, 21.); without it the page is as it was. */
+  html:not(.sx-on) #paneAge :is(.ag-say,.ag-firstcard){display:none}
   /* Five number boxes, like .adx-box: icon, label, big number, two small lines, the soft corner circle. A box is a button;
      the one whose focus is on wears the ring. */
   #paneAge .ag-boxes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 12px}

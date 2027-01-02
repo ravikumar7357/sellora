@@ -2,7 +2,8 @@
  * Screens: Inventory Age (tab 'age'; core/nav.js calls ensureAge when it opens), in the Ad Console look (.ag-* in
  * styles.css). A meta line with each brand's snapshot time (ageWhen); the toolbar card with the Parent ASINs / Child ASINs
  * view pills (ageViewParent, ageViewChild), the brand picker (ageBrandView: Ridhi, CPC or both), the search box
- * (ageFilter), Export (ageCsv) and Refresh both brands (ageGo); ageMsg is its message line. Below it: five number boxes
+ * (ageFilter), Export (ageCsv) and Refresh both brands (ageGo); ageMsg is its message line. Below it: a sentence
+ * and two lines to begin with (ageSay, ageFirst; in Advertising's look only), five number boxes
  * that also set the table's focus (ageKpis), the age mix bars (ageMix), and the table card — its title (ageTitle,
  * ageSub), the focus pills (ageFocusSeg: all / aged 181+ / over a year / healthy) and the table (ageTable, 25 rows a page:
  * ageTablePg), whose parent rows open to their SKUs.
@@ -15,7 +16,7 @@
  * and the clicked sort, the focus and the opened parents; renderAgeKpis and renderAgeMix build the boxes and the mix
  * from the same rows; Export downloads exactly what is on screen as a CSV.
  * Main functions: ageMsg, ageRange, totalCols, loadAgeCache, saveAgeCache, ensureAge, renderAge, renderAgeWhen,
- * renderAgeKpis, renderAgeMix, ageBucketCls, prettyAge, and the Refresh both brands (ageGo) and Export (ageCsv) handlers. */
+ * renderAgeFirst, renderAgeKpis, renderAgeMix, ageBucketCls, prettyAge, and the Refresh both brands (ageGo) and Export (ageCsv) handlers. */
 
 /* ---------- FBA inventory age ---------- */
 // Snapshots are CACHED in Firestore (age/SP, age/CPC) so the tab opens already populated; the
@@ -303,6 +304,88 @@ function renderAgeWhen(pick) {
   }).join('  ·  ');
 }
 
+// The SKUs (each with its brand) rolled up into their parents.
+function ageParents(rows, cols) {
+  const g = {};
+  rows.forEach(r => {
+    const key = (r.parent || r.asin || r.sku) + '|' + r.brand;
+    const o = g[key] || (g[key] = {
+      key,
+      parent: r.parent || r.asin || '—',
+      brand: r.brand,
+      product: r.product,
+      children: 0,
+      available: 0,
+      storage: 0,
+      age: {},
+      kids: [],
+    });
+    o.children++;
+    o.available += r.available || 0;
+    o.storage += r.storage || 0;
+    o.kids.push(r);
+    cols.forEach(c => { o.age[c] = (o.age[c] || 0) + (r.age[c] || 0); });
+  });
+  // Show the hand-corrected parent name (from Listing audit) in the Product column when there is
+  // one; otherwise keep the Amazon product string this snapshot already holds.
+  Object.values(g).forEach(o => {
+    const fixed = PNAME[o.brand]?.[o.parent]?.v || AUDIT_MANUAL?.[o.brand]?.[o.parent]?.name;
+    if (fixed) o.product = fixed;
+  });
+  return Object.values(g);
+}
+
+/* WHAT THE PAGE SAYS FIRST, in Advertising's look (2 Jan 2027). One sentence with the boxes' own figures (the search counts, the focus does not), and two lines
+ * to begin with in "Actions at a Glance", the card of the Overview (core/page-kit.js pkGlance). The lines look at all the stock of the brands on screen,
+ * whatever is searched, and each is a link to its own rows. */
+const AGE_IC = {
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.01"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11"/>',
+  leaf: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19 13 11"/>',
+};
+const ageUsd0 = v => '$' + ageNf(Math.round(v || 0));
+// "1 unit has", "12 units have"
+const ageUnits = (n, one, many) => `${ageNf(n)} unit${n === 1 ? ' ' + one : 's ' + many}`;
+// t: the boxes' sums (ageTally). Storage is Amazon's estimate for the whole of the stock, so the words say so: it is never the cost of the old units.
+function ageSay(t, q) {
+  if (!t.n || !(t.avail || t.units)) return '';
+  const p = t.avail ? t.aged / t.avail * 100 : 0, all = `the ${ageUnits(t.avail, q ? 'found' : 'there', q ? 'found' : 'there')}`;
+  const head = t.aged ? `${ageUnits(t.aged, 'has', 'have')} sat at Amazon for over six months.` : 'Nothing has sat at Amazon for over six months.';
+  const lines = [t.aged && t.avail ? `That is ${p < 1 ? 'under 1' : Math.round(p)}% of ${all}.` : t.avail ? `${ageUnits(t.avail, 'is', 'are')} there.` : '',
+    t.storage >= 0.5 ? `Storage for all ${q ? 'of these' : 'the stock'}, old and new, is about ${ageUsd0(t.storage)} a month.` : '', 'Press a box to see only those products.'];
+  return `<h2>${ageEsc((q ? `“${q}”: ` : '') + head)}</h2><p>${ageEsc(lines.filter(Boolean).join(' '))}</p>`;
+}
+// The lines: { href, open (the parent to open), … } for pkGlance. ps: the parents, stamped.
+function ageFirstList(ps, pick) {
+  const L = [], at = pick === 'ALL' ? {} : { brand: pick }, old = ps.filter(r => r._y > 0), year = old.reduce((s, r) => s + r._y, 0);
+  const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${AGE_IC[k]}</svg>`;
+  if (year) {
+    L.push({ href: pkHref('age', { ...at, show: 'year' }), tip: 'Show the parents that hold them', tone: 'down', icon: ic('alert'),
+      name: `${ageUnits(year, 'is', 'are')} over a year old`, sub: `In ${ageNf(old.length)} of ${ageNf(ps.length)} parent${ps.length === 1 ? '' : 's'}`, v: '' });
+  }
+  const top = ps.reduce((a, r) => (r.storage > (a ? a.storage : 0) ? r : a), null);
+  if (top && top.storage >= 0.5) {
+    L.push({ href: pkHref('age', { ...at, q: top.parent }), open: top.key, tip: `${top.product || top.parent}: see its SKUs`, tone: 'join', icon: ic('coin'),
+      name: `${top.product || top.parent} costs the most storage`, sub: `${ageUnits(top.available, 'at Amazon', 'at Amazon')} in ${ageNf(top.children)} SKU${top.children === 1 ? '' : 's'}, ${ageNf(top._t)} of them over six months old`, v: `${ageUsd0(top.storage)} a month` });
+  }
+  return L;
+}
+function renderAgeFirst(ps, pick) {
+  const el = $('ageFirst'), list = ageFirstList(ps, pick), at = pick === 'ALL' ? {} : { brand: pick };
+  el.innerHTML = pkGlance({ title: 'Actions at a Glance', list, of: list.length, none: 'Nothing is over a year old, and the report has no storage cost.',
+    more: { href: pkHref('age', { ...at, show: 'aged' }), t: 'All stock over six months old', tip: 'Show the parents that hold it' } });
+  // A line followed: its parent is open, and the table comes into view once it is drawn (the address is the link's own).
+  el.onclick = e => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    const x = list.find(l => l.href === a.getAttribute('href'));
+    if (x && x.open) AGE_OPEN.add(x.open);
+    setTimeout(() => $('ageCard').scrollIntoView({ block: 'start' }), 60);
+  };
+}
+
 // Draw the whole screen from AGE: the meta line, the number boxes, the age mix and the table for the chosen brands, view,
 // search, focus and sort.
 function renderAge() {
@@ -328,6 +411,7 @@ function renderAge() {
     $('ageResult').classList.remove('hide');
     $('ageKpis').innerHTML = lost.length === (pick === 'ALL' ? 2 : 1) ? '' : '<div class="ag-first"><b>No snapshot yet</b>Hit “Refresh both brands” to pull the FBA '
       + 'inventory age report from Amazon. It takes a few minutes per brand; after that the tab opens straight away.</div>';
+    $('ageSay').innerHTML = $('ageFirst').innerHTML = '';
     $('ageMix').classList.add('hide');
     $('ageMix').innerHTML = '';
     $('ageTitle').textContent = '';
@@ -358,35 +442,9 @@ function renderAge() {
   // --- rows: one per SKU, each tagged with its brand ---
   let rows = brands.flatMap(b => AGE[b].rows.map(r => ({ ...r, brand: b })));
 
-  if (AGE_VIEW === 'parent') {                                   // roll children up into their parent
-    const g = {};
-    rows.forEach(r => {
-      const key = (r.parent || r.asin || r.sku) + '|' + r.brand;
-      const o = g[key] || (g[key] = {
-        key,
-        parent: r.parent || r.asin || '—',
-        brand: r.brand,
-        product: r.product,
-        children: 0,
-        available: 0,
-        storage: 0,
-        age: {},
-        kids: [],
-      });
-      o.children++;
-      o.available += r.available || 0;
-      o.storage += r.storage || 0;
-      o.kids.push(r);
-      cols.forEach(c => { o.age[c] = (o.age[c] || 0) + (r.age[c] || 0); });
-    });
-    // Show the hand-corrected parent name (from Listing audit) in the Product column when there is
-    // one; otherwise keep the Amazon product string this snapshot already holds.
-    Object.values(g).forEach(o => {
-      const fixed = PNAME[o.brand]?.[o.parent]?.v || AUDIT_MANUAL?.[o.brand]?.[o.parent]?.name;
-      if (fixed) o.product = fixed;
-    });
-    rows = Object.values(g);
-  }
+  const parents = ageParents(rows, cols);
+  renderAgeFirst(parents.map(stamp), pick);
+  if (AGE_VIEW === 'parent') rows = parents;
 
   // --- search, then the totals per row ---
   // The boxes and the age mix are built from these rows (search applied, focus not), so clicking a box never moves the boxes.
@@ -588,43 +646,41 @@ function renderAge() {
   });
 }
 
-/**
- * Five number boxes, built from the SAME rows the table is drawn from (search included, focus not — so clicking a box
- * never moves the boxes). With both brands on screen each box says how the figure splits between them. A box is a button:
- * four of them set the focus, Est. storage sorts by storage.
- */
-function renderAgeKpis(rows, brands, unit, cols) {
-  const startOf = c => { const r = ageRange(c); return r ? r[0] : 0; };
-  // --- add up one set of rows ---
-  const tally = rs => rs.reduce((a, r) => {
+// One set of rows added up: what the boxes and the sentence over them say.
+function ageTally(rs, cols) {
+  const fresh = cols.filter(c => (ageRange(c) || [0])[0] < AGED_FROM);
+  return rs.reduce((a, r) => {
     a.n++;
     a.avail += r.available || 0;
     a.aged += r._t || 0;
     a.year += r._y || 0;
     a.storage += r.storage || 0;
     a.units += r._b || 0;
-    a.fresh += cols.filter(c => startOf(c) < AGED_FROM).reduce((s, c) => s + (r.age[c] || 0), 0);
+    a.fresh += fresh.reduce((s, c) => s + (r.age[c] || 0), 0);
     if (r._t > 0) a.agedRows++;
     if (r._y > 0) a.yearRows++;
     if (r._t === 0 && r._b > 0) a.okRows++;
     return a;
   }, { n: 0, avail: 0, aged: 0, year: 0, storage: 0, units: 0, fresh: 0, agedRows: 0, yearRows: 0, okRows: 0 });
+}
+
+/**
+ * Five number boxes, built from the SAME rows the table is drawn from (search included, focus not — so clicking a box
+ * never moves the boxes). With both brands on screen each box says how the figure splits between them. A box is a button:
+ * four of them set the focus, Est. storage sorts by storage.
+ */
+function renderAgeKpis(rows, brands, unit, cols) {
+  const tally = rs => ageTally(rs, cols);
   const t = tally(rows);
+  $('ageSay').innerHTML = ageSay(t, $('ageFilter').value.trim());
   const per = brands.map(b => ({ b, t: tally(rows.filter(r => r.brand === b)) }));
   // "Ridhi 15,941 · CPC 10,283" when both brands are on screen; otherwise the fallback line.
   const split = (f, fmt, fallback) => brands.length > 1
     ? per.map(p => `<b>${BRAND_NAME[p.b]}</b> ${fmt(f(p.t))}`).join(' · ')
     : fallback;
 
-  const IC = {
-    box: '<path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.01"/>',
-    coin: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11"/>',
-    leaf: '<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19 13 11"/>',
-  };
   const box = (o) => `<button type="button" class="ag-box ${o.cls}${o.on ? ' on' : ''}" ${o.attr}>
-      <div class="ag-l"><span class="ag-ic"><svg viewBox="0 0 24 24">${IC[o.ic]}</svg></span>${o.label}</div>
+      <div class="ag-l"><span class="ag-ic"><svg viewBox="0 0 24 24">${AGE_IC[o.ic]}</svg></span>${o.label}</div>
       <div class="ag-v"><b>${o.v}</b>${o.chip ? `<span>${o.chip}</span>` : ''}</div>
       <div class="ag-note">${o.note}</div>
       <div class="ag-go">${o.go}</div>
