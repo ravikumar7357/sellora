@@ -12,8 +12,8 @@ empty there. If they differ, the page's saves are refused after the switch. The 
 (`lads:put`, "By product") sends the read key and no sign-in, so it only works where `WRITE_KEY` is empty (or equal to
 `API_KEY`) and `REQUIRE_SIGNIN` is not 1 — as on Apps Script today. Every other save checks the same two settings.
 
-**`AMAZON_WRITES` stays `0` on the test server** (and on every PC; on the shared droplet all three switches are forced
-to `0` in `infra/server/docker-compose.yml`, so `.env` cannot turn them on). Batch 10's listing writes (`limg:patch`,
+**`AMAZON_WRITES` stays `0` on the test server** (and on every PC; on the shared droplet `AMAZON_WRITES` and `MAIL_OUT` are forced
+to `0` in `infra/server/docker-compose.yml`, and `TIMERS` to `1`, so `.env` cannot change them). Batch 10's listing writes (`limg:patch`,
 `lfix:patch`, `lcreate:put`, `lfeed:send`) then run Amazon's check only and answer "Amazon writes are off on this server
 … was not sent." `AMAZON_WRITES=1` is set on live only, on the day those routes go live, by the rule in
 docs/ownership.md ("Batch 10 — the go-live rule"): ONE agreed test SKU through each route once, checked on Amazon,
@@ -736,15 +736,15 @@ match the key in `~deploy-sellora/.ssh/authorized_keys` on the droplet. **How to
 **No new droplet and no Caddy** (the team's decision, 9 Dec 2026). Sellora runs on the shared Ridhi droplet
 (`143.244.134.189`, 4 GB) in `/opt/sellora`, added exactly the way Flowmerce and Creator Setu were: two containers
 (`sellora-backend`, `sellora-frontend`) with no published port, on the shared `edge` network, behind the shared front
-door (nginx in `/opt/edge`). Sellora has its **own subdomain** and its own front-door file (`conf.d/sellora.conf`):
-the page at `/`, the backend at `/backend/` (`/backend/health`, `/backend/exec?…`), request bodies up to **16 MB**
-(`limg:upload`: a 10 MB picture is ≈ 13.4 MB of base64; the backend's own limit is 16 MB), `/backend/events` never
-buffered, and no query values in the access log.
+door (nginx in `/opt/edge`). Sellora lives **under the ERP's own address**: the page at
+`https://erp.ridhiblockprint.info/sellora/`, the backend at `https://erp.ridhiblockprint.info/sellora/backend/` (`…/health`,
+`…/exec?…`). The front door needs request bodies up to **16 MB** (`limg:upload`: a 10 MB picture is ≈ 13.4 MB of base64; the
+backend's own limit is 16 MB), `…/events` never buffered, and no query values in the access log.
 
 Everything — the files, who does what and in which order, going back — is in **`infra/server/README.md`** (the setup
 guide). In short: `deploy-sellora.sh <test-|live-commit>` pulls both images from ghcr.io, starts them, waits until both
 are healthy and goes back to the last good tag if not; the `deploy-sellora` login's key can run only that script; the
-three switches are forced to 0 and the ERP's database keys forced empty in `infra/server/docker-compose.yml`.
+three switches are forced in `infra/server/docker-compose.yml` (`AMAZON_WRITES` and `MAIL_OUT` to 0, `TIMERS` to 1).
 Nothing of Sellora's ever installs software, touches the firewall or certificates, reboots, or touches another
 project's folder.
 
