@@ -408,7 +408,7 @@ Profit ÷ COGS.
 Units in FBA that are 181 days old or more.
 
 - **Screens:** Inventory Age, Dashboard (Aged 181+ tile, ticker)
-- **Data source:** Firestore age/SP, age/CPC — Amazon's FBA inventory planning report, saved on "Refresh both brands" (at most 1,500 rows each).
+- **Data source:** Firestore age/SP, age/CPC — Amazon's FBA inventory planning report, saved on "Refresh both brands" (every SKU, up to 1 MB a brand; the page says when some did not fit).
 - **Formula:** Keep the coarsest age buckets that do not overlap (totalCols); add every bucket STARTING at 181 days or later.
 - **Day cut-off:** The snapshot's time.
 - **Included / excluded:** FBA only; the snapshot's rows.
@@ -730,8 +730,8 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     and "to" from the PT date: on 1 Dec 09:00 IST it fills 2026-12-01 → 2026-11-30.
 16. **Parent Performance's 6-week average includes last week** and divides sales by 6 always but sessions by the weeks that have
     them. Five weeks at $1,000 and last week $400: average $900, "−55.6 %" (without last week: $1,000, −60 %).
-17. **Inventory Age keeps 1,500 rows per brand when it saves** (`saveAgeCache`); straight after "Refresh both brands" the screen
-    can count more SKUs than after a reload, and the Dashboard tile always counts the saved 1,500.
+17. ~~Inventory Age keeps 1,500 rows per brand when it saves.~~ Since 2 Jan 2027 every SKU is saved while the document has room
+    (1 MB, about 4,000 SKUs); when some do not fit, Inventory Age says how many. The totals after a reload are those of the Refresh.
 18. **Inventory Age "% of available" and "Healthy %" use different bases** (aged ÷ available vs fresh ÷ units in buckets), so
     they need not add to 100 % and the first can pass 100 %.
 19. **Placement shows ACoS / CPC / CVR on two windows on one screen** — the cards use settled 7-day data, the table nightly

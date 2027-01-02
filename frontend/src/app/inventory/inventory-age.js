@@ -20,7 +20,7 @@
 /* ---------- FBA inventory age ---------- */
 // Snapshots are CACHED in Firestore (age/SP, age/CPC) so the tab opens already populated; the
 // Refresh button is the only thing that goes back to Amazon, and it does BOTH brands in one go.
-// The snapshot per brand: { cols, rows, at } — null until loaded.
+// The snapshot per brand: { cols, rows, at, left } — null until loaded.
 const AGE = { SP: null, CPC: null };
 // Brand key → the name shown on screen.
 const BRAND_NAME = { SP: 'Ridhi', CPC: 'CPC' };
@@ -85,6 +85,7 @@ async function loadAgeCache(only) {
       AGE[b] = {
         cols,
         at: d.at && d.at.toDate ? d.at.toDate() : null,
+        left: Math.max(0, (d.all || 0) - (d.rows || []).length),     // SKUs of Amazon's report that are not in these rows
         rows: (d.rows || []).map(r => ({
           sku: r.s,
           asin: r.i,
@@ -108,22 +109,33 @@ async function ageAgain() {
   await loadAgeCache(Object.keys(AGE_UNREAD));
   renderAge();
 }
-// Write one brand's snapshot to Firestore age/{brand} with compact keys and at most 1500 rows. at: when Amazon was asked for
-// the report, as the backend says it; left out = now.
-async function saveAgeCache(brand, cols, rows, at) {
-  await setDoc(doc(db, 'age', brand), {
-    cols,
-    rows: rows.slice(0, 1500).map(r => ({                 // compact keys + capped, to stay under 1 MB
-      s: r.sku,
-      i: r.asin || '',
-      p: r.parent || '',
-      n: (r.product || '').slice(0, 40),
-      v: r.available || 0,
-      g: r.storage || 0,
-      a: cols.map(c => (r.age && r.age[c]) || 0),
-    })),
-    at: at || serverTimestamp(),
-  });
+/* NOTHING LEFT OUT WITHOUT A WORD (2 Jan 2027). One document holds at most 1 MB. The page kept the first 1,500 SKUs and told nobody, so after a reload the
+ * totals could be lower than just after a Refresh. Now every SKU is kept while there is room (about 4,000 of them). Past that the product names go first,
+ * from the SKUs with the fewest units (the report comes sorted by units); only then whole SKUs, and the page says how many (left). */
+const AGE_DOC_MAX = 1000000;
+const ageUtf8 = s => { let n = 1; for (const c of String(s)) { const p = c.codePointAt(0); n += p < 128 ? 1 : p < 2048 ? 2 : p < 65536 ? 3 : 4; } return n; };
+// What one row weighs in the document, counted as Firestore does: the keys, the words, 8 for a number, 32 for the row itself.
+const ageRowSize = r => 32 + 14 + ageUtf8(r.s) + ageUtf8(r.i) + ageUtf8(r.p) + ageUtf8(r.n) + 8 * (2 + r.a.length);
+function ageFit(list, max = AGE_DOC_MAX) {
+  const rows = list.slice();
+  let size = rows.reduce((t, r) => t + ageRowSize(r), 0);
+  for (let i = rows.length - 1; i >= 0 && size > max; i--) if (rows[i].n) { size -= ageUtf8(rows[i].n) - 1; rows[i] = { ...rows[i], n: '' }; }
+  while (rows.length && size > max) size -= ageRowSize(rows.pop());
+  return rows;
+}
+// Write one brand's snapshot to Firestore age/{brand} with compact keys. at: when Amazon was asked for the report, as the backend says it;
+// left out = now. all: how many SKUs Amazon's report had; kept in the document only when some are left out.
+async function saveAgeCache(brand, cols, rows, at, all) {
+  const keep = ageFit(rows.map(r => ({
+    s: r.sku,
+    i: r.asin || '',
+    p: r.parent || '',
+    n: (r.product || '').slice(0, 40),
+    v: r.available || 0,
+    g: r.storage || 0,
+    a: cols.map(c => (r.age && r.age[c]) || 0),
+  }))), of = Math.max(all || 0, rows.length);
+  await setDoc(doc(db, 'age', brand), Object.assign({ cols, rows: keep, at: at || serverTimestamp() }, of > keep.length ? { all: of } : {}));
 }
 // Called when the tab opens: load the parent names, then the cached snapshots (first time only), and draw.
 // The first time, the loading card of the Advertising pages (ads/ads-loading.js) stands in the page's place, with this page's words;
@@ -191,11 +203,11 @@ $('ageGo').onclick = async () => {
       const cols = done.ageCols || [], rows = done.rows || [];
       if (!rows.length) throw new Error(ageEmptyWhy(brand));          // the last good figures and their time stay, here and as saved
       const asked = c.at && !isNaN(Date.parse(c.at)) ? new Date(c.at) : null;
-      AGE[brand] = { cols, rows, at: asked || new Date() };
+      AGE[brand] = { cols, rows, at: asked || new Date(), left: Math.max(0, (Number(done.total) || 0) - rows.length) };
       delete AGE_UNREAD[brand];
       if (asked && c.shared) shared.push(`${asked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${BRAND_NAME[brand]})`);
       renderAge();                                                  // drawn first: a save that fails does not hide new figures
-      try { await saveAgeCache(brand, cols, rows, asked); } catch (e) {
+      try { await saveAgeCache(brand, cols, rows, asked, Number(done.total) || 0); } catch (e) {
         failed.push(`${BRAND_NAME[brand]}: the new figures are on this screen but were not saved, so the next visit shows the ones before (${saveErrWhy(e)})`);
       }
     } catch (e) { failed.push(`${BRAND_NAME[brand]}: ${e.message || e}`); }
@@ -414,10 +426,12 @@ function renderAge() {
     year: `${AGE_VIEW === 'parent' ? 'Parents' : 'SKUs'} holding stock over a year old`,
     healthy: `${AGE_VIEW === 'parent' ? 'Parents' : 'SKUs'} with nothing past 180 days`,
   };
+  const left = brands.reduce((t, b) => t + (AGE[b].left || 0), 0);
   $('ageTitle').textContent = TITLES[AGE_FOCUS] || TITLES.all;
   $('ageSub').textContent = `${ageNf(shown.length)} of ${ageNf(rows.length)} ${unit} · sorted by ${sd.t}`
     + `${(sd.k === AGE_SORT.k ? AGE_SORT.dir : -1) < 0 ? ', largest first' : ', smallest first'}`
-    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs' : '');
+    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs' : '')
+    + (left ? ` · ${ageNf(left)} SKU${left === 1 ? '' : 's'} with the fewest units did not fit and ${left === 1 ? 'is' : 'are'} not in these figures` : '');
 
   // --- build table: cell pieces ---
   const dash = '<span class="ag-dash">—</span>';

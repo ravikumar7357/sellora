@@ -178,6 +178,10 @@ let H = null;
   await click('#ageUnread [data-pkretry]');
   await until(`document.getElementById('ageUnread').classList.contains('hide')`, 8000, 'read again');
   ok('Try again, and it can be read: the words go', (await ev(seen)).say === '');
+  await Hm(`AGE.SP = { cols: ${J(COLS)}, rows: ${J(rowsOf('SP', 24))}, at: new Date(), left: 12 }; renderAge()`);
+  const lf = await H.txt('#ageSub');
+  await Hm(`AGE.SP.left = 0; renderAge()`);
+  ok('SKUs that did not fit when the report was saved are counted beside the table; none, and nothing is said', /12 SKUs with the fewest units did not fit and are not in these figures/.test(lf) && !/did not fit/.test(await H.txt('#ageSub')), lf);
 
   console.log('== (f) the page after it, and the off switch ==');
   await Hm(`showTab('dash')`);

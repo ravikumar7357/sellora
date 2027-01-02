@@ -3,6 +3,7 @@
  *   the snapshot wears the time Amazon was asked, on the page and as saved; a shared report is named in the message line; an answer
  *   without a time (old Apps Script) is stamped now, as before; a brand that fails is said, and the other one still lands;
  *   new figures that could not be saved stay on the page, and it says so; a kept snapshot that could not be read is told apart from none (2 Jan 2027);
+ *   every SKU is saved while there is room, and when some do not fit the page knows how many (2 Jan 2027);
  *   a report with no rows is never drawn or saved: the last good figures and their time stay, and the page says why (2 Jan 2027).
  * And the other four pages: Listing Health, Forecast and Parent Performance get their report through pollReport and save it with
  * saveStockDoc (core/stock-doc.js); Variation Insights keeps it in memory (vinsStockFresh). Each wears the time Amazon was asked.
@@ -121,6 +122,25 @@ const near = (r, d) => d instanceof Date && d.getTime() >= r.t0 && d.getTime() <
   ok('…no right to read it: said so, not "no snapshot"', q.ageLost('ALL')[0].why === 'your account is not allowed to read it');
   q = await read({ SP: new Error('offline'), CPC: DOC }, { SP: good() });
   ok('…figures already on the page stay, and nothing is called lost', q.AGE.SP.rows.length === 1 && !q.ageLost('ALL').length);
+
+  /* ---- every SKU is saved ---- */
+  const many = (n, k) => Array.from({ length: n }, (_, i) => ({ sku: 'RIDHI-TABLECLOTH-' + String(i).padStart(5, '0'), asin: 'B0' + String(i).padStart(8, '0'), parent: 'B0PARENT' + (i % 90),
+    product: 'RIDHI Hand Block Print Tablecloth, number ' + i, available: 5, storage: 1.25, age: Object.fromEntries(Array.from({ length: k }, (_, c) => ['c' + c, c ? 0 : n - i])) }));
+  const COL = k => Array.from({ length: k }, (_, c) => 'c' + c), sum = L => L.reduce((t, x) => t + x.v, 0);
+  r = await press(both, { done: { SP: { status: 'done', ageCols: COL(12), rows: many(3200, 12), total: 3200 } } });
+  let kept = r.saved['age/SP'];
+  ok('3,200 SKUs: every one is saved, with its name, so the totals after a reload are those of the Refresh', kept.rows.length === 3200 && kept.rows.every(x => x.n) && !('all' in kept) && sum(kept.rows) === 16000 && r.AGE.SP.left === 0, kept.rows.length);
+  const size = d => Buffer.byteLength(JSON.stringify(d.rows));
+  r = await press(both, { done: { SP: { status: 'done', ageCols: COL(12), rows: many(4600, 12), total: 4600 } } });
+  kept = r.saved['age/SP'];
+  ok('4,600: still every SKU; the names of the last ones are left out to make room', kept.rows.length === 4600 && kept.rows[0].n && !kept.rows[4599].n && !('all' in kept), [kept.rows.length, size(kept)]);
+  r = await press(both, { done: { SP: { status: 'done', ageCols: COL(12), rows: many(9000, 12), total: 9000 } } });
+  kept = r.saved['age/SP'];
+  ok('9,000: as many as fit, those with the most units, and the document says how many there were', kept.rows.length > 4600 && kept.rows.length < 9000 && kept.rows[0].a[0] === 9000 && kept.all === 9000 && r.AGE.SP.rows.length === 9000 && r.AGE.SP.left === 0, [kept.rows.length, kept.all]);
+  q = await read({ SP: kept, CPC: DOC });
+  ok('…read back: the page knows how many are missing', q.AGE.SP.left === 9000 - kept.rows.length && q.AGE.CPC.left === 0, q.AGE.SP.left);
+  r = await press(both, { done: { SP: { status: 'done', ageCols: COL(2), rows: many(3000, 2), total: 3100 } } });
+  ok('a backend that sent fewer than the report has (Apps Script: 3,000): the page knows, and keeps the number', r.AGE.SP.left === 100 && r.saved['age/SP'].all === 3100 && r.saved['age/SP'].rows.length === 3000, [r.AGE.SP.left, r.saved['age/SP'].all]);
 
   /* ---- the other four pages ---- */
   const APP = path.join(__dirname, '..', 'src', 'app'), file = f => fs.readFileSync(path.join(APP, f), 'utf8').replace(/\r\n/g, '\n');
