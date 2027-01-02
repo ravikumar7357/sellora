@@ -5,7 +5,10 @@
  * applyPerms then shows and hides the tab buttons and menu groups, trims the ad brand pickers and opens
  * the first tab the account may see. myBrands / adBrands answer "which brands?" for the catalogue tabs
  * (always both) and for the advertising tabs (only the ticked ones).
- * Main functions: myBrands, adBrands, applyBrandPicker, loadMyPerms, applyPerms. */
+ * A READ THAT FAILED IS NOT "NO ACCESS" (2 Jan 2027, after an hour in which the database refused every read and people with access were
+ * told to ask for it): permsAsk asks again by itself, permsNotRead says what happened, with Try again. Until there is a real
+ * answer this account may open nothing, and nothing is taken from an earlier visit.
+ * Main functions: myBrands, adBrands, applyBrandPicker, permsAsk, permsWhy, permsNotRead, loadMyPerms, applyPerms. */
 
 /* ---------- who is signed in, and what may they see ---------- */
 /*
@@ -68,11 +71,64 @@ function applyBrandPicker(id) {
   el.value = allowed[0];
 }
 
-// Read perms/{email} into ME. No document, or one this account may not read, means no access at all.
+/* ---------- asking the database who may open what ---------- */
+const PERMS_WAIT = [1000, 3000, 8000];   // the pauses before it is asked again: four times in all
+const PERMS_LONG = 15000;                // no answer after this long counts as a failed one
+const PERMS_SLOW = 2500;                 // the first answer is still not here: the page says what it waits for
+// Was the signed-in account's own record read? Until then the menu is empty and the notice never says "No access yet" (applyPerms).
+let PERMS_READ = false;
+let PERMS_RUN = 0;                       // which sign-in the answer is for: an older one that is still asking stops
+// The database answered, and refused: this is no outage, so one more try is enough (a sign-in that had just run out).
+const permsRefused = e => !!e && (e.code === 'permission-denied' || e.code === 'unauthenticated' || /permission denied|insufficient permissions|not an ERP sign-in/i.test(String(e.message || '')));
+/**
+ * Ask until there is an answer: ask() is the read. still() false: nobody waits for it any more, so it stops (and throws).
+ * again(e): called before each pause, to say that it is being tried again. Throws the last error when every try failed.
+ */
+async function permsAsk(ask, still, again) {
+  for (let n = 0; ; n++) {
+    let t = 0;
+    try {
+      const got = await Promise.race([ask(), new Promise((res, rej) => { t = setTimeout(() => rej(Object.assign(new Error('no answer'), { code: 'deadline-exceeded' })), PERMS_LONG); })]);
+      clearTimeout(t);
+      return got;
+    } catch (e) {
+      clearTimeout(t);
+      if (!still() || n >= (permsRefused(e) ? 1 : PERMS_WAIT.length)) throw e;
+      again(e);
+      await new Promise(res => setTimeout(res, PERMS_WAIT[n]));
+      if (!still()) throw e;
+    }
+  }
+}
+/** What happened, in words: { head, text }. The same on the start of a session and on the Access page. */
+function permsWhy(e) {
+  return permsRefused(e)
+    ? { head: 'Sellora could not check your access', text: 'Nobody’s access has changed. Sellora’s database did not accept this sign-in. Sign out and in again; if that does not help, tell your Sellora admin.' }
+    : { head: 'Sellora can’t reach its database right now', text: 'Nobody’s access has changed, and your sign-in works as before. Try again in a minute.' };
+}
+// The notice in place of every screen: still trying (e is the last error; none yet: the first answer is slow), or given up, with Try again.
+function permsNotRead(e, trying) {
+  const why = e ? permsWhy(e) : { head: 'Checking what you may open…' };
+  $('permsHead').textContent = why.head;
+  $('permsText').textContent = !trying ? why.text : e ? 'Nobody’s access has changed. Trying again…' : '';
+  $('permsAgain').classList.toggle('hide', !!trying);
+  applyPerms();
+}
+
+// Read perms/{email} into ME: true when the database answered (no document: an account granted nothing), false when it did not, even
+// after a few tries, or when somebody else has signed in meanwhile.
 async function loadMyPerms(user) {
+  const run = ++PERMS_RUN, still = () => run === PERMS_RUN;
+  PERMS_READ = false;
   ME = { email: (user.email || '').toLowerCase(), admin: false, approve: false, tabs: [], brands: [], accessView: false };
+  // The owner is always an admin so the account can never lock itself out. Keep this in step with
+  // OWNER_EMAIL in firestore.rules — the rules are what actually grant it.
+  const owner = ME.email === 'ravi@thefabricrush.com';
+  const slow = owner ? 0 : setTimeout(() => { if (still()) permsNotRead(null, true); }, PERMS_SLOW);
   try {
-    const snap = await getDoc(doc(db, 'perms', ME.email));
+    const snap = await permsAsk(() => getDoc(doc(db, 'perms', ME.email)), () => still() && !owner, e => { clearTimeout(slow); permsNotRead(e, true); });
+    clearTimeout(slow);
+    if (!still()) return false;
     if (snap.exists()) {
       const data = snap.data();
       ME.admin = data.admin === true;
@@ -85,16 +141,20 @@ async function loadMyPerms(user) {
          tab; an admin has it. The backend checks the same field before any change (perms/<email>.adsApply). */
       ME.adsApply = data.adsApply === true;
     }
-  } catch (e) { /* unreadable perms = no perms; the notice below explains it */ }
-  // The owner is always an admin so the account can never lock itself out. Keep this in step with
-  // OWNER_EMAIL in firestore.rules — the rules are what actually grant it.
-  if (ME.email === 'ravi@thefabricrush.com') ME.admin = true;
+  } catch (e) {
+    clearTimeout(slow);
+    if (!still()) return false;
+    if (!owner) { permsNotRead(e, false); return false; }
+  }
+  PERMS_READ = true;
+  if (owner) ME.admin = true;
   // An admin can always approve; otherwise it is granted explicitly.
   if (ME.admin) {
     ME.tabs = TABS.slice();
     ME.approve = true;
     ME.adsApply = true;
   }
+  return true;
 }
 
 /* THE REIMBURSEMENT MENU ON A LOCAL TEST COPY ONLY (24 Nov 2026). While the module is built on sample data, a copy of Sellora
@@ -115,9 +175,9 @@ const accLocalOpen = (t, loc) => accLocalHost(loc) && accReimbTabs().includes(t)
 // Build the menu from ME: show the granted tab buttons, trim the ad brand pickers, drop menu groups with
 // nothing left in them, and open the first tab allowed — or the "no access" notice when there is none.
 function applyPerms() {
-  // May this account open tab t? An admin may; so may anyone granted it, or granted the tab it comes with — and, on a local
+  // May this account open tab t? Nobody, until the database said what they may (PERMS_READ). An admin may; so may anyone granted it, or granted the tab it comes with — and, on a local
   // test copy only, anyone for the Reimbursement menu (accLocalOpen above).
-  const allowedOwn = t => ME.admin || ME.tabs.includes(t) || [].concat(TAB_INHERIT[t] || []).some(p => ME.tabs.includes(p)) || accLocalOpen(t);
+  const allowedOwn = t => PERMS_READ && (ME.admin || ME.tabs.includes(t) || [].concat(TAB_INHERIT[t] || []).some(p => ME.tabs.includes(p)) || accLocalOpen(t));
   // The Dashboard (core/dashboard.js, 20 Nov 2026) comes with any screen: each of its cards shows only what that screen may show.
   const allowed = t => (t === 'dash' ? TABS.some(x => x !== 'dash' && !HIDDEN_TABS.includes(x) && allowedOwn(x)) : allowedOwn(t));
   // --- tab buttons ---
@@ -147,10 +207,13 @@ function applyPerms() {
     if (setAsk) { TAB_HASH = 'replace'; openSetPage(setAsk, 'replace'); }
     TAB_HASH = 'push';                            // from now on each screen opened is a Back / Forward step
   } else {
-    // Signed in but granted nothing. Say so plainly instead of showing an empty shell that looks broken.
+    // Signed in but granted nothing: say so plainly instead of showing an empty shell that looks broken. Not known yet, because the
+    // read failed: the other notice (permsNotRead).
     TABS.forEach(t => $('pane' + capId(t)).classList.add('hide'));
     $('settingsCard').classList.add('hide');
     $('noAccess').classList.remove('hide');
+    $('noAccessNone').classList.toggle('hide', !PERMS_READ);
+    $('noAccessWait').classList.toggle('hide', PERMS_READ);
     $('noAccessWho').textContent = ME.email;
     $('pageTitle').textContent = '';
   }

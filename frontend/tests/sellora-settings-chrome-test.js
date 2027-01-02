@@ -238,6 +238,27 @@ async function adminRun() {
     await size(1440, 900);
     await sleep(300);
 
+    /* ---------- the access list cannot be read (2 Jan 2027; every case: tests/sellora-access-read-test.js) ---------- */
+    const unread = () => ev(`(e => e.hidden ? '' : e.innerText.replace(/\\s+/g, ' ').trim())(document.getElementById('acx-unread'))`);
+    const canAdd = () => ev(visible('#acx-addBtn'));
+    ok('Access, read: no notice, and Add user is there', (await unread()) === '' && (await canAdd()), await unread());
+    await ev(`window.__FB.down = ['perms']`);
+    await Hm(`loadAccessList(); 1`);
+    await sleep(500);
+    ok('Access: the database does not answer: it says so at once, tries again, and Add user is gone', /^Sellora can’t reach its database right now .*Trying again…$/.test(await unread()) && !(await canAdd()), await unread());
+    await until(`!document.getElementById('acx-unreadAgain').hidden`, 20000, 'Try again');
+    ok('…and after a few tries: nobody\'s access has changed, Try again', /Nobody’s access has changed.*Try again$/.test(await unread()) && !(await canAdd()) && (await ev(visible('#acx-unreadAgain'))), await unread());
+    await shot('access-not-read');
+    await size(390, 844, true);
+    await sleep(300);
+    ok('…on a phone too, no wider than the screen', (await ev(visible('#acx-unreadAgain'))) && (await ev('document.documentElement.scrollWidth')) <= 391);
+    await shot('access-not-read-phone');
+    await size(1440, 900);
+    await ev(`window.__FB.down = []`);
+    await click('#acx-unreadAgain');
+    await until(`document.getElementById('acx-unread').hidden`, 5000, 'the list read again');
+    ok('Try again, and it is back: the notice gone, Add user there', await canAdd());
+
     /* ---------- dark ---------- */
     await theme('dark');
     for (const s of ['profile', 'ads', 'data', 'ai']) { await click(`#setxNav [data-sec="${s}"]`); await sleep(300); await shot(s + '-dark'); }

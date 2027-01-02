@@ -110,9 +110,10 @@ function backend(q, body) {
 const fbModule = (docs = {}) => `// Firebase stand-in: one admin account, Firestore in memory (config/api → this server's /exec, the saved stock)
 const USER = { email: 'tester@example.com', emailVerified: true, uid: 't1', getIdToken: async () => 'tok' };
 const STORE = new Map(Object.entries(Object.assign({ 'perms/tester@example.com': { admin: true }, 'config/api': { url: location.origin + '/exec', key: 'k', writeKey: '' } }, ${JSON.stringify(STOCK)}, ${JSON.stringify(docs)})));
-window.__FB = { STORE, writes: [], deny: [] };
+window.__FB = { STORE, writes: [], deny: [], down: [] };
 // window.__FB.deny: paths (or their start) the database refuses, as a missing Firebase rule does (off unless a check sets it)
-const refuse = path => { if (window.__FB.deny.some(p => String(path).startsWith(p))) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
+// window.__FB.down: the same for paths the database does not answer for, as in an outage
+const refuse = path => { if (window.__FB.down.some(p => String(path).startsWith(p))) throw new Error('ERP data 503: no connection to the server'); if (window.__FB.deny.some(p => String(path).startsWith(p))) throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); };
 const snapOf = (path, v) => ({ id: String(path).split('/').pop(), ref: { path }, exists: () => v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(JSON.stringify(v))), get: k => (v || {})[k] });
 const qsnap = () => ({ docs: [], empty: true, size: 0, forEach() {}, docChanges: () => [] });
 export const initializeApp = cfg => ({ cfg });
@@ -135,7 +136,7 @@ export const orderBy = () => ({});
 export const limit = () => ({});
 export const where = () => ({});
 export const getDocs = async () => qsnap();
-export const getDocsFromServer = async () => qsnap();
+export const getDocsFromServer = async c => { if (c) refuse(c.path); return qsnap(); };
 export const serverTimestamp = () => new Date();
 export const onSnapshot = (ref, cb) => { setTimeout(() => { try { cb(ref && ref.id !== undefined && String(ref.path).split('/').length % 2 === 0 ? snapOf(ref.path, STORE.get(ref.path)) : qsnap()); } catch { /* the page's own */ } }, 10); return () => {}; };
 export const runTransaction = async (db, fn) => fn({ get: getDoc, set: (r, v) => setDoc(r, v), update: (r, v) => setDoc(r, v, { merge: true }), delete: r => deleteDoc(r) });

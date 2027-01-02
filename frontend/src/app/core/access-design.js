@@ -813,10 +813,27 @@ function acxDepts() {
     return x;
   }) })) }));
 }
+/* NOTHING IS CHANGED ON A LIST THAT WAS NOT READ (2 Jan 2027): a save writes a person's whole record, or every role, from what this page holds.
+ * ACX_READ: the people and the saved roles, as they are now, are on the page. Set by acxUnread (not read) and by the page itself (read). */
+let ACX_READ = false;
+let ACX_RUN = 0;   // which reading of the list this is: an older one that is still asking stops
+/** The people or the roles could not be read: said above the page, with Try again; trying: it is being asked again by itself. */
+function acxUnread(head, text, trying) {
+  ACX_READ = false;
+  const at = id => document.getElementById('acx-' + id);
+  if (!at('root')) return;
+  at('root').classList.add('ro');
+  at('unread').hidden = false;
+  at('unreadHead').textContent = head;
+  at('unreadText').textContent = text;
+  at('unreadAgain').hidden = !!trying;
+  at('unreadAgain').onclick = () => loadAccessList();
+  at('source').textContent = trying ? 'Trying again…' : 'Not up to date';
+}
 function acxMount(rows) {
   if (!document.getElementById('acx-root')) return;
   if (!ACX_SET) ACX_SET = acxBoot();
-  ACX_SET(rows || []);
+  return ACX_SET(rows || []);
 }
 function acxBoot() {
 
@@ -1094,9 +1111,10 @@ function wireBrand(body, p) {
 }
 /** Nothing left anywhere: no screen in either app, no right, not admin. */
 const acxBare = rec => !rec.admin && !(rec.tabs || []).length && !(rec.replTabs || []).length && !rec.repl && !RIGHTS.some(([k]) => rec[k] === true);
-const acxCanEdit = () => !!(ME && ME.admin);
+const acxCanEdit = () => ACX_READ && !!(ME && ME.admin);
+const acxNoEdit = () => new Error(ACX_READ ? 'view only — only an admin can change access' : 'the access list could not be read, so nothing was changed — press Try again first');
 async function acxWrite(email, a, roleKey) {
-  if (!acxCanEdit()) throw new Error('view only — only an admin can change access');
+  if (!acxCanEdit()) throw acxNoEdit();
   if (SIDE === 'erp' && email === String(ME.email || '').toLowerCase() && !a.admin) throw new Error('you cannot take away your own admin rights');
   const rec = acxRecord(acxOld(email), a, roleKey);
   await setDoc(doc(db, 'perms', email), Object.assign({}, rec, { at: serverTimestamp(), by: ME.email }));
@@ -1104,7 +1122,7 @@ async function acxWrite(email, a, roleKey) {
 }
 /** Remove: this side's half only. When nothing is left anywhere, the record goes too. */
 async function acxRemoveSide(email) {
-  if (!acxCanEdit()) throw new Error('view only — only an admin can change access');
+  if (!acxCanEdit()) throw acxNoEdit();
   if (email === String(ME.email || '').toLowerCase()) throw new Error('you cannot remove your own access');
   const old = acxOld(email) || {};
   if (old.admin === true && SIDE !== 'erp') throw new Error(email + ' is an admin — that is changed in the ERP Access page');
@@ -1114,14 +1132,14 @@ async function acxRemoveSide(email) {
   try { await permMirror(email, rec); } catch (e) { throw new Error('saved, but NOT in the production database copy (' + saveErrWhy(e) + ') — do it again'); }
 }
 async function acxDel(email) {
-  if (!acxCanEdit()) throw new Error('view only — only an admin can change access');
+  if (!acxCanEdit()) throw acxNoEdit();
   if (email === String(ME.email || '').toLowerCase()) throw new Error('you cannot remove your own access');
   await deleteDoc(doc(db, 'perms', email));
   try { await permMirror(email, null); } catch (e) { throw new Error('removed, but their copy in the production database is still there (' + (e.message || e) + ') — remove again'); }
 }
 /** The roles as they stand — their boxes, and roles added here — into config/accessRoles. */
 async function acxSaveRoles() {
-  if (!acxCanEdit()) throw new Error('view only — only an admin can change access');
+  if (!acxCanEdit()) throw acxNoEdit();
   const out = {};
   ROLES.forEach(r => { out[r.key] = { access: S.roles[r.key] }; });
   (S.customRoles || []).forEach(r => { out[r.key] = Object.assign({}, out[r.key], { custom: { name: r.name, dept: r.dept, group: r.group, limit: r.limit || '', cannot: r.cannot || '' } }); });
@@ -1730,8 +1748,14 @@ $('search').addEventListener('input', () => {
 
 
   return async rows => {
-    try { const snap = await getDoc(doc(db, 'config', 'accessRoles')); ACX_ROLES_DOC = snap.exists() ? snap.data() : null; }
-    catch (e) { ACX_ROLES_DOC = null; toast('The saved roles could not be read (' + readErrWhy(e) + ') — showing the role plan.'); }
+    /* the roles not read: the people are shown in the role plan, and nothing can be changed (a save of the roles would put the plan over them) */
+    const run = ACX_RUN;
+    let roles = null;
+    try { roles = await permsAsk(() => getDoc(doc(db, 'config', 'accessRoles')), () => run === ACX_RUN, () => {}); } catch (e) { /* said below */ }
+    if (run !== ACX_RUN) return;
+    ACX_ROLES_DOC = roles && roles.exists() ? roles.data() : null;
+    if (roles) { ACX_READ = true; document.getElementById('acx-unread').hidden = true; }
+    else acxUnread('The saved roles could not be read', 'Nobody’s access has changed. People are shown by the role plan, and nothing can be changed until the roles are read.');
     /* an access viewer sees the page without one button that changes anything (styles .acx.ro) */
     $('root').classList.toggle('ro', !acxCanEdit());
     ACX_DEPTS.length = 0; acxDepts().forEach(d => ACX_DEPTS.push(d));
