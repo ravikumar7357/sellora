@@ -2774,9 +2774,10 @@ html.sx-on body.sx-ads #paneAge .card.ag-card{margin-bottom:var(--sx-gap);border
 html.sx-on body.sx-ads #paneAge .card.ag-mix{padding:var(--sx-pad)}
 html.sx-on body.sx-ads #paneAge :is(.ag-mixhead b,.ag-thead .tt b){font-size:var(--sx-card-h);line-height:1.35}
 html.sx-on body.sx-ads #paneAge :is(.ag-lg small,.ag-lg b span,.ag-tot small,.ag-prod+small,.ag-brand){font-size:12px}
-html.sx-on body.sx-ads #paneAge .ag-legend{grid-template-columns:repeat(auto-fit,minmax(166px,1fr))}
-html.sx-on body.sx-ads #paneAge .ag-lg small{gap:6px}
-html.sx-on body.sx-ads #paneAge .ag-lg.is-aged small::after{font-size:12px;letter-spacing:0;text-transform:none}
+/* ("aged" beside the units: beside the days there is no room for it in six tiles) */
+html.sx-on body.sx-ads #paneAge .ag-lg b{display:flex;align-items:center}
+html.sx-on body.sx-ads #paneAge .ag-lg.is-aged small::after{content:none}
+html.sx-on body.sx-ads #paneAge .ag-lg.is-aged b::after{content:"aged";margin-left:auto;padding:1px 7px;border-radius:var(--r-pill);font-size:12px;font-weight:600;letter-spacing:0;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--ink)}
 html.sx-on body.sx-ads #paneAge .ag-thead{padding:16px var(--sx-pad)}
 html.sx-on body.sx-ads #paneAge .ag-thead .ag-seg{border:0;border-radius:var(--r-ctl);background:var(--chip)}
 html.sx-on body.sx-ads #paneAge .ag-thead .ag-seg .segbtn{min-height:30px;border-radius:var(--r-sm);font-size:13px}
@@ -2791,10 +2792,10 @@ html.sx-on body.sx-ads #paneAge table.ag-tbl tbody tr.ag-kid td{height:46px}
 html.sx-on body.sx-ads #paneAge table.ag-tbl tfoot td{background:var(--brand-bg)}
 html.sx-on body.sx-ads #paneAge tr.ag-prow:focus-visible{outline-color:var(--brand)}
 html.sx-on body.sx-ads #paneAge .ag-first{padding:24px var(--sx-pad);border:var(--sx-edge) solid var(--card-line);border-radius:16px}
-@media (min-width:1241px) and (max-width:1560px){html.sx-on body.sx-ads #paneAge button.ag-box{padding:16px 14px}}
+@media (min-width:1241px) and (max-width:1560px){html.sx-on body.sx-ads #paneAge button.ag-box{padding:16px 14px}html.sx-on body.sx-ads #paneAge .ag-v>b{font-size:25px}}
+@media (min-width:1241px) and (max-width:1380px){html.sx-on body.sx-ads #paneAge .ag-v>b{font-size:22px}}
 @media (max-width:620px){
   html.sx-on body.sx-ads #paneAge .ag-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
-  html.sx-on body.sx-ads #paneAge .ag-lg small{flex-wrap:wrap;gap:2px 6px;white-space:normal}
   html.sx-on body.sx-ads #paneAge .sx-bar #ageGo::before{display:none}
   html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg{height:auto}
   html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg .segbtn{min-height:36px}
