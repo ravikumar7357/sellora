@@ -1,7 +1,8 @@
 /* OUR OWN TEST (never touched by the sync): ONE-BRAND ACCOUNTS (24 Dec 2026), the setting in Lists & settings that is switched off, in a real
  * browser (headless Chrome), over the made-up figures of sellora-ads-harness.js and made-up accounts. What it checks:
- *   1. off: an account of one brand opens the other brand's target from Campaigns and saves it, as before, and sees nothing of the setting
- *   2. on: the same way in is view only: seen, not changed, said why, readable in light and dark, whole on a phone; its own brand is saved
+ *   1. off: an account of one brand opens the other brand's target in Lists & settings and saves it, as before, and sees nothing of the setting
+ *      (Campaigns itself shows it its own brand only since 2 Jan 2027, also when a link asks for the other one)
+ *   2. on: the same window is view only: seen, not changed, said why, readable in light and dark, whole on a phone; its own brand is saved
  *   3. an admin's switch: asks once, goes on and off, with the keyboard staying on it; readable in light and dark, whole on a phone
  *   4. Settings → Brands & ad targets shows an account of one brand its own brand only
  * Every kind of account, and a switch pressed while a page is open: ads-brand-lock-test.js.
@@ -39,13 +40,15 @@ let H = null;
   // what a person reads in the window: not the words inside a shut field or on a Save that is off, which are grey on purpose, nor the found words' small labels (11 px on every page)
   const pale = async () => { const off = await ev(`document.getElementById('stSetOk').disabled`); return (await H.measure('#stSet')).filter(x => !/^(textarea|option|select)|\.ui-badge/.test(x.sel) && !(x.sel === 'button#stSetOk' && off) && (x.size < 12 || (x.ratio != null && x.ratio < x.need))).map(x => [x.text, x.sel, x.size, x.ratio, x.color, x.bg]).slice(0, 6); };
   const part = async (name, fn) => { console.log(`== ${name} ==`); try { await fn(); } catch (e) { fail++; console.log(`  FAIL ${name}: stopped — ` + String((e && e.stack) || e).slice(0, 500)); } };
-  // Campaigns, Cotton Print Club picked, and the button beside its target
+  // Campaigns, opened by a link for Cotton Print Club: this account's own brand, and the button beside its target
   // (Change opens the Targets box since 26 Dec 2026, sellora-ads-targets-box-chrome-test.js; Lists & settings opens here on that brand, the keyboard going back to Change)
   const lists = async () => { await ev(`document.querySelector('#campsTgt [data-settgt]').focus()`); await Hm(`staSetOpen('CPC', 'tgt')`); };
   const fromCampaigns = async () => {
     await open('camp', 9000);
-    await ev(`(() => { const s = document.getElementById('campsBrand'); s.value = 'CPC'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await until(`/Cotton Print Club 14%/.test((document.querySelector('#campsTgt') || {}).innerText || '') && !!document.querySelector('#campsTgt [data-settgt]')`, 15000, 'the target line of Campaigns');
+    await ev(`location.hash = 'camp?brand=CPC'`);
+    await until(`/Ridhi 18%/.test((document.querySelector('#campsTgt') || {}).innerText || '') && !!document.querySelector('#campsTgt [data-settgt]')`, 15000, 'the target line of Campaigns');
+    const c = await ev(`(s => ({ picks: [...s.options].map(o => o.value).join(), on: s.value, shut: s.disabled, other: /Cotton Print Club/.test(document.querySelector('#paneCamp').innerText) }))(document.getElementById('campsBrand'))`);
+    ok('Campaigns, opened by a link for the other brand: Ridhi only, and no other brand to pick', c.picks === 'SP' && c.on === 'SP' && c.shut && !c.other, c);
     await lists();
     await until(isOpen, 8000, 'Lists & settings open');
     await until(`window.__FB.reads.includes(${JSON.stringify(LOCK)})`, 8000, 'the setting read');
@@ -65,7 +68,7 @@ let H = null;
     await go(RIDHI);
     await fromCampaigns();
     const f = await fields();
-    ok('Cotton Print Club opens from Campaigns, every field open', await Hm('STS_B') === 'CPC' && f[0] > 8 && f[1] === 0 && !(await ev(`document.getElementById('stSetOk').disabled`)), f);
+    ok('Cotton Print Club opens in Lists & settings, every field open', await Hm('STS_B') === 'CPC' && f[0] > 8 && f[1] === 0 && !(await ev(`document.getElementById('stSetOk').disabled`)), f);
     ok('…the keyboard is on the target', await ev(`document.activeElement === document.getElementById('stSetTgt')`));
     ok('…and nothing in the window speaks of the setting', await text('#stSetNote') === 'Shared with everyone who has this tab.' && !(await ev(`/One-brand accounts|View only/i.test(document.getElementById('stSet').innerText)`)), await text('#stSetNote'));
     await pick(20);
