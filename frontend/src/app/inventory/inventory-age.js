@@ -226,13 +226,24 @@ const ageEsc = s => String(s == null ? '' : s)
   .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const agePct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
+// A snapshot older than this many days wears amber, here and in the dot beside the title (runtime/ppc-layout.js stockState).
+const AGE_OLD_DAYS = 7;
+// What the dot says of this page: each brand on screen, its report's day and time in words, and whether it is old. null until the kept ones are read.
+function ageReports() {
+  if (!AGE_LOADED) return null;
+  const pick = $('ageBrandView').value;
+  return (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).map(b => {
+    const at = AGE[b] && AGE[b].at;
+    return { name: BRAND_NAME[b], day: at ? at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', at: at ? ageStamp(at) : '', old: !!at && Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5 };
+  });
+}
 // The meta line's right side: when each brand on screen was last pulled; amber once older than a week.
 function renderAgeWhen(pick) {
   const list = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   $('ageWhen').innerHTML = list.map(b => {
     const at = AGE[b] && AGE[b].at;
     if (!at) return `<span>${BRAND_NAME[b]}: no snapshot yet</span>`;
-    const old = Date.now() - at.getTime() > 7 * 864e5;
+    const old = Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5;
     const t = ageStamp(at);
     return `<span class="${old ? 'is-old' : ''}" title="${ageEsc(at.toLocaleString())}">${BRAND_NAME[b]} updated <b>${t}</b></span>`;
   }).join('  ·  ');
