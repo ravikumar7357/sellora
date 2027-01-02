@@ -6,6 +6,7 @@
  *   (c) the help behind the ⓘ has the page's own words;
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
+ *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
 'use strict';
 const { canRun, start, sleep } = require('./sellora-ads-harness.js');
@@ -127,6 +128,24 @@ let H = null;
   ok('dark: the boxes, the cards and the rows are dark', d.every(x => x < 60), d);
   await shot('inventory-age-dark');
   await theme('light');
+
+  console.log('== (g) the loading card ==');
+  await H.send('Page.reload');
+  await H.signedIn();
+  await ev('window.__FB.wait = 1500');
+  await Hm(`AGE_LOADED = false; showTab('age')`);
+  await until(`!!document.querySelector('#paneAge .adl')`, 8000, 'the loading card');
+  const l1 = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'), c = P.querySelector('.adl'); return { t: c.querySelector('.adl-t').textContent, steps: [...c.querySelectorAll('.adl-steps li')].map(x => x.textContent), bar: vis(P.querySelector('.sx-bar')), under: vis(document.getElementById('ageResult')), n: P.querySelectorAll('.adl').length }; })()`);
+  ok('while the kept reports are read: one card under the bar, with this page\'s words and its two reads; the page\'s own blocks wait', l1.t === 'Opening your inventory age' && l1.steps.join() === 'Product names,The last stock reports' && l1.bar && !l1.under && l1.n === 1, l1);
+  await shot('inventory-age-loading');
+  await until(`!document.querySelector('#paneAge .adl')`, 20000, 'the card gone');
+  ok('…gone when they are in, and the page says there is no snapshot yet', await ev(`/No snapshot yet/.test(document.getElementById('ageKpis').textContent) && !document.getElementById('paneAge').classList.contains('adl-on')`));
+  await ev('window.__FB.wait = 0');
+  await Hm(`showTab('dash')`);
+  await sleep(300);
+  await Hm(`showTab('age')`);
+  await sleep(150);
+  ok('opened again: no card, the page is there at once', !(await ev(`!!document.querySelector('#paneAge .adl')`)));
 
   console.log('== (f) the page after it, and the off switch ==');
   await Hm(`showTab('dash')`);
