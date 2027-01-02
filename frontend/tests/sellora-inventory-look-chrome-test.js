@@ -113,12 +113,12 @@ let H = null;
 
   console.log('== (e) narrower, dark, a phone ==');
   const wide = () => ev(`(() => { const W = document.documentElement.clientWidth; return { page: document.documentElement.scrollWidth - W, out: [...document.querySelectorAll('#paneAge .sx-bar *, #paneAge .sx-under *, #ageKpis *, #ageMix *, #paneAge .ag-thead *')].filter(e => e.getClientRects().length && getComputedStyle(e).clipPath === 'none' && e.getBoundingClientRect().right > W + 1).map(e => e.id || e.className).slice(0, 5),
-    cut: [...document.querySelectorAll('#ageKpis .ag-l, #ageKpis .ag-v')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
+    cut: [...document.querySelectorAll('#ageKpis .ag-l, #ageKpis .ag-v, #ageMix .ag-lg small')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
   for (const [w, hgt, mob] of [[1280, 800, false], [1100, 800, false], [820, 1100, false], [390, 844, true]]) {
     await size(w, hgt, mob);
     await sleep(700);
     const x = await wide();
-    ok(`${w} px: nothing wider than the window, and no box's name or figure is cut`, x.page <= 1 && !x.out.length && !x.cut.length, x);
+    ok(`${w} px: nothing wider than the window, and no name or figure in the boxes or the age mix is cut`, x.page <= 1 && !x.out.length && !x.cut.length, x);
     if (w === 390) await shot('inventory-age-phone', true);
   }
   await size(1440, 900);
