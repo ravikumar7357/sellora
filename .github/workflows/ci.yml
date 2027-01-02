@@ -19,6 +19,8 @@ jobs:
       - run: node frontend/scripts/assemble.js
       - run: node frontend/tests/sellora-hov-chrome-test.js
         env: { ADS_SHOTS: '${{ runner.temp }}/shots', CI: 'true' }
-      - uses: actions/upload-artifact@v4
+      - name: The pictures, as text in the log
         if: always()
-        with: { name: overview-pictures, path: '${{ runner.temp }}/shots', retention-days: 3 }
+        run: |
+          node -e "const fs=require('fs'),d=process.env.D;for(const f of fs.readdirSync(d)){const b=fs.readFileSync(d+'/'+f).toString('base64');for(let i=0,n=0;i<b.length;i+=60000,n++)console.log('@@PIC '+f+' '+n+' '+b.slice(i,i+60000));}"
+        env: { D: '${{ runner.temp }}/shots' }
