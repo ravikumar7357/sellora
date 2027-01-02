@@ -107,6 +107,17 @@ test('hov: with no uploaded report, a month wholly inside Sellora\'s own nightly
   assert.deepEqual(build({ adDays: null, adFrom: '', cur: '2027-01' }).ads, {});
 });
 
+test('hov: a month kept for good (adsAsinMonth) gives its ad figures when there is neither an uploaded report nor the days themselves', () => {
+  const adKept = { '2026-11': { from: '2026-11-01', to: '2026-11-30', rows: [['A1', 12.5, 40, 2, 9, 99], ['a2', 2.5, 0, 0, 1, 9]] }, '2026-12': { rows: [['A1', 99, 99, 1, 1, 1]] }, junk: { rows: [['A1', 1, 1]] } };
+  const adDays = { A1: { '2026-12-01': [1, 1, 2, 1, 10], '2026-12-31': [1, 1, 3, 0, 0] } };
+  const r = build({ adKept, adDays, adFrom: '2026-11-17', cur: '2027-01' }), P = r.parents.map((p: { k: string }) => p.k);
+  assert.deepEqual(r.ads, { '2026-11': ['kept'], '2026-12': ['auto'] }, 'December still has its days: they win over the kept copy');
+  assert.deepEqual(r.m['2026-11'].find((x: number[]) => x[0] === P.indexOf('P1')).slice(5), [15, 40]);
+  assert.deepEqual(r.m['2026-12'].find((x: number[]) => x[0] === P.indexOf('P1')).slice(5), [5, 10]);
+  const up = build({ adKept, ads: { '2026-11': { sp: [['A1', 'a1', 7, 21, 1, 1, 1, 1]] } } });
+  assert.deepEqual(up.ads['2026-11'], ['sp'], 'an uploaded report wins over a kept month');
+});
+
 test('hov: My Whimsical Corner is told by the brand or the title, in CPC\'s account only; a parent by most of its listings', () => {
   const c: HovCatLine[] = [
     cat('w1', 'W1', 'PW', 'The Whimsical Corner Quilt'), cat('w2', 'W2', 'PW', 'Quilt', 'THE WHIMSICAL CORNER'), cat('w3', 'W3', 'PW', 'Quilt plain'),

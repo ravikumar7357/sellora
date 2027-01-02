@@ -681,3 +681,28 @@ triggers of every timer already live here from the sales and PPC steps (for exam
 `decStart` / `decTick`). The other sales and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's
 split is in. `aiLearnStyleTick` (style)
 moves on its own when someone adds its caches to `MIRROR_SKIP` (it costs money).
+
+## Every finished month's ad figures per product, kept for good (`admonths`, 2 Jan 2027)
+
+Dashboard › Overview shows calendar months. The nightly run keeps the ad figures per product by day for 45 days only (`adsAsinDay`), so a month's
+figures would be gone two weeks after it ends. The timer `admonths` (`backend/src/modules/ads/timers/ad-months.ts`) adds up every finished month
+that lies wholly inside those days, once a day from 12:00 in India, and keeps it in the cache `adsAsinMonth`. **It makes no Amazon call.** A month only
+partly inside the 45 days is never written. A kept month is not replaced by a smaller sum (a night whose report came in short): the state says so.
+
+**December 2026 leaves the 45 days around 15 January 2027.** Switched on before then, December is kept; after that, December's ad figures per
+product need the Ads console's Advertised product report, uploaded.
+
+To switch it on (the test server; only its own cache name, which Apps Script never wrote):
+
+1. **A look first:** `sudo /opt/sellora/sellora adsjobs admonths --reset`. Its first line says `SIDE RUN`. Its last one names the months it added up,
+   such as `SP 2026-12, CPC 2026-12`, and how many months are kept.
+2. The switch:
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*adsAsinMonth' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,adsAsinMonth/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **`adsAsinMonth` must be at its end**.
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `admonths` says `LIVE`, and after its first look of the day the months it kept.
+
+**Kill switch:** take the name out again (`sudo sed -i 's/,adsAsinMonth//' /opt/sellora/.env`), look, and restart as in step 3. The months already kept stay.
