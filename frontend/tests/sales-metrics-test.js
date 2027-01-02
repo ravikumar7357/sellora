@@ -183,6 +183,12 @@ console.log('== 2. Sales Dashboard: the cards, tables and range on the fixture (
   ok('monthly: Jan $600 vs $500 ▲20.0%', /Jan \$600 \$500 ▲20\.0%/.test(monthly), monthly);
   ok('monthly: Oct $421 vs $250 ▲68.2%', /Oct \$421 \$250 ▲68\.2%/.test(monthly), monthly);
   ok('monthly: Nov $50 vs $80 ▼37.5% (a part month against a whole one)', /Nov \$50 \$80 ▼37\.5%/.test(monthly), monthly);
+  const inJan = app(NOW_A);
+  inJan.run(`SD = { at: 'x', d: { SP: { '2026-12-05': [70, 2, 2], '2026-02-03': [40, 1, 1], '2027-01-01': [30, 1, 1], '2026-01-01': [25, 1, 1] } } }; SD_CH = 'SP'; sdToday = () => '2027-01-02'; renderSales();`);
+  inJan.run(`$('sdFrom').value = ''; sdToday = () => '2026-12-31'; sdDefaults();`);
+  eq('the date range on 1 January in India, still 31 December in the US: 1 to 31 December, not a range that ends before it starts', [inJan.$('sdFrom').value, inJan.$('sdTo').value], ['2026-12-01', '2026-12-31']);
+  const jan = T(inJan, 'sdMonthlyBody');
+  ok('monthly, in January: the months to come have last year and a dash, not $0 ▼100%', /Jan \$30 \$25 ▲20\.0% Feb — \$40 — Dec — \$70 —$/.test(jan.trim()), jan);
   eq('Custom Range 30 Oct–1 Nov: Sales $351', T(C, 'sdrSales'), '$351');
   eq('…Quantity 7', T(C, 'sdrQty'), '7');
   eq('…Order items 6', T(C, 'sdrItems'), '6');
