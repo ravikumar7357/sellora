@@ -72,7 +72,7 @@ function app(o) {
       auth: { currentUser: { uid: 'u1', getIdToken: async () => 't' } }, db: {}, doc: ref, collection: ref,
       getDoc: async r => { reads.push(r.path); return snap(r.path); }, getDocs: async () => { throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }); },
       setDoc: async (r, v, opt) => put(r, v, opt), deleteDoc: async () => {}, onSnapshot: () => () => {}, query: () => ({}), where: () => ({}), orderBy: () => ({}), serverTimestamp: () => 0,
-      runTransaction: async (d, fn) => { const later = []; await fn({ get: async r => snap(r.path), set: (r, v, opt) => { later.push([r, v, opt]); } }); later.forEach(x => put(...x)); },
+      runTransaction: async (d, fn) => { const later = []; await fn({ get: async r => snap(r.path), set: (r, v, opt) => { later.push([r, v, opt]); }, update: (r, v) => { later.push([r, v, { merge: true }]); } }); later.forEach(x => put(...x)); },
       stockSnap: async b => snap('stock/' + b), loadHealth: async () => {}, saveErrWhy: e => e.message,
       baCall: async p => { if (o.fail) throw new Error('Script timed out'); asked.push(p.cache || Object.keys(p)[0]); const C = o.cache || CACHE; if (p.cache && C[p.cache]) return { ok: true, data: clone(C[p.cache]) }; throw new Error('nothing cached'); },
       sbBadge: (el, n, words) => { badge.n = n; badge.words = words; }, adsLoadOn() {}, adsLoadOff() {}, adsSettled: async () => {}, adsLeft: () => false, showTab() {}, navClick: (e, f) => f(), applyBrandPicker() {},

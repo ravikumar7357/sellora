@@ -264,7 +264,8 @@ async function setxAdsSave(b, btn) {
   btn.textContent = 'Saving…';
   say('', '');
   try {
-    const r = await adtSave(b, tgtEl.value, beEl.value);
+    // (what the page read from the database: only a target changed here is written. This browser's copy is no such reading)
+    const r = await adtSave(b, tgtEl.value, beEl.value, SETX.ads && SETX.ads.where === 'fs' ? SETX.ads[b] || {} : undefined);
     if (SETX.ads && !SETX.ads.fail) SETX.ads[b] = r;
     tgtEl.value = r.tgt != null ? r.tgt : '';
     beEl.value = r.be != null ? r.be : '';
