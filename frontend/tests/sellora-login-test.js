@@ -133,6 +133,18 @@ function screen(o = {}) {
     }
   }
 
+  console.log('== who must confirm an e-mail address (vfNeeded) ==');
+  {
+    const from = AUTH.indexOf("const VF_MADE_UP"), to = AUTH.indexOf('// Wire the confirm-email box');
+    const { vfInvented, vfNeeded } = new Function(AUTH.slice(from, to) + '\nreturn { vfInvented, vfNeeded };')();
+    const need = (email, emailVerified) => vfNeeded({ email, emailVerified: !!emailVerified });
+    eq('p + ten digits, made by the app from a phone number (no mailbox): never asked, at either domain, in any case',
+      ['p9876543210@thefabricrush.com', 'p9876543210@vendors-tfr.app', ' P9876543210@TheFabricRush.com '].map(e => need(e)), [false, false, false]);
+    eq('a real address is still asked until it is confirmed', [need('asha@example.com'), need('asha@example.com', true)], [true, false]);
+    eq('nine or eleven digits, letters among them, or something before the p: a real address, asked',
+      ['p987654321@example.com', 'p98765432100@example.com', 'p98765a3210@example.com', 'xp9876543210@example.com', 'pdddddddddd@example.com'].map(e => [vfInvented(e), need(e)]), Array(5).fill([false, true]));
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
