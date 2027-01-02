@@ -5,6 +5,7 @@
  *   2. on: the same window is view only: seen, not changed, said why, readable in light and dark, whole on a phone; its own brand is saved
  *   3. an admin's switch: asks once, goes on and off, with the keyboard staying on it; readable in light and dark, whole on a phone
  *   4. Settings → Brands & ad targets shows an account of one brand its own brand only
+ *   5. Inventory Guard shows an account of one brand its own brand only, also when a link asks for the other one
  * Every kind of account, and a switch pressed while a page is open: ads-brand-lock-test.js.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-brand-lock-chrome-test.js */
@@ -75,6 +76,27 @@ let H = null;
     await click('#stSetOk');
     await until(isShut, 8000, 'closed after Save');
     ok('…20% is saved for Cotton Print Club', (await kept('adsSettings/CPC')).fallbackTgt === 20, await kept('adsSettings/CPC'));
+  });
+
+  await part('Inventory Guard: an account of one brand', async () => {
+    // Stock of both brands, and the right to read it (Listing Health's)
+    const at = new Date().toISOString(), none = (...k) => Object.fromEntries(k.map(x => [x, [0, 0]]));
+    const STOCK = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: none('RUN-01', 'NAP-01', 'MAT-01'), a: { 'RUN-01': 'B0RUNNER01', 'NAP-01': 'B0NAPKIN01', 'MAT-01': 'B0MAT00001' }, n: 3, at },
+      'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: none('CPC-NAVY-18', 'CPC-OLIVE-18'), a: { 'CPC-NAVY-18': 'B0CPCNAVY1', 'CPC-OLIVE-18': 'B0CPCOLIV1' }, n: 2, at } };
+    const guard = async brands => { await go({ 'perms/tester@example.com': { admin: false, tabs: ['trends', 'st', 'health'], brands } }, STOCK); await open('invguard', 15000);
+      await until(`!!document.querySelector('#igMain [data-igbox]')`, 30000, 'the boxes of Inventory Guard'); };
+    await guard(['SP']);
+    const look = () => ev(`(s => ({ picks: [...s.options].map(o => o.value).join(), on: s.value, shut: s.disabled, parts: document.querySelectorAll('#igMain [data-igb]').length, other: /Cotton Print Club/.test(document.getElementById('paneInvguard').innerText) }))(document.getElementById('igBrand'))`);
+    const mine = x => x.picks === 'SP' && x.on === 'SP' && x.shut && x.parts === 0 && !x.other;
+    const plain = await look();
+    ok('opened: Ridhi only, and no other brand to pick', mine(plain), plain);
+    await ev(`location.hash = 'invguard?brand=CPC'`);
+    await sleep(1200);
+    const link = await look();
+    ok('…the same by a link for the other brand', mine(link), link);
+    await guard([]);
+    const both = await look();
+    ok('…an account with no brand picked: both, as before', both.picks === 'ALL,SP,CPC' && both.on === 'ALL' && !both.shut && both.parts > 1 && both.other, both);
   });
 
   await part('on: the other brand is view only', async () => {
