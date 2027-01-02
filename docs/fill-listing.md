@@ -69,7 +69,7 @@ reimbursement jobs (they did not name their caches before this change).
 - `sudo /opt/sellora/sellora health`:
   - `switches    AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=1`
   - `from Amazon lmMeta, lmAplus_SP, lmAplus_CPC, lmAplus_Mods_SP, lmAplus_Mods_CPC, kwScout (the mirror skips these; …)`
-  - **no** `WARNING` line (a warning names a `MIRROR_SKIP` entry outside the listing caches: take it out).
+  - **no** `WARNING` line (a warning names a `MIRROR_SKIP` entry that the rules do not allow, CLAUDE.md rule 4: take it out).
 - `sudo /opt/sellora/sellora adsjobs status`: `lm: LIVE`, `apm: LIVE`, `kws: LIVE`; nightly, v2, match, ent, dec, live,
   style: `WAITING … not in MIRROR_SKIP: …`. Under each, the `real` line shows the timer's progress (lm: listings n/m,
   catalog n/m).
@@ -179,8 +179,8 @@ on the ads `nightly`, `LIVE_PAGE_READS_SELLORA` (live.html's published sheet) on
 step 2. The sales timers go back to WAITING and the mirror copies those caches again at its next pass. `liveSales` needs
 `--reset` when it is turned on again.
 
-Until the health check learns the sales names, `sellora health` prints a `WARNING` for them. It only prints; nothing is
-blocked.
+`sellora health` knows the names that may go live now, because it asks the running version for them
+(`backend/src/modules/ads/timers/agreed-names.ts`). It prints a `WARNING` for any other name. It only prints; nothing is blocked.
 
 ## PPC from Amazon, one timer at a time (from 21 Dec 2026, Vishesh)
 
@@ -251,9 +251,6 @@ Good to know:
 **Kill switch for PPC:** take that step's names out of `MIRROR_SKIP` (keep all the others) and restart as in step 4. The
 timer goes back to `WAITING`, and the mirror copies its caches from old Sellora again at its next pass (within 15
 minutes). Its state stays, so turning it on again carries on from there.
-
-Until the health check learns these names, `sellora health` prints a `WARNING` for them too (the check lives in
-`infra/server/sellora`, Vansh's). It only prints; nothing is blocked.
 
 ## 14 and 60 days on the Advertising pages (from 22 Dec 2026, Vishesh)
 

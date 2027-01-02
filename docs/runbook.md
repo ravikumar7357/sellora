@@ -699,6 +699,15 @@ sudo ls -lh /opt/sellora/logs
 `df` must show at least 3 GB under "Avail". `diff` shows what will change: if it shows anything besides the known changes of the file, stop and ask. The
 deploy ends with `deployed …`, and the last line lists two files. To go back: put the two `.before` files in place and run the deploy line again.
 
+**The `sellora` command** is copied in the same way, on its own, and needs no deploy: `scp infra/server/sellora <user>@<droplet>:/tmp/`, then
+
+```
+sudo cp /opt/sellora/sellora /opt/sellora/sellora.before
+sudo install -m 755 -o root -g root /tmp/sellora /opt/sellora/sellora
+sudo sed -i 's/\r$//' /opt/sellora/sellora
+sudo /opt/sellora/sellora health
+```
+
 ## Secrets — names only (values never in git, chat or logs)
 
 **On the droplet only**, in `/opt/sellora/.env` (mode 600, root only), typed on the server (infra/server/README.md, step 8). No PC has these values. The names are
