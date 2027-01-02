@@ -16,7 +16,7 @@
  * and the clicked sort, the focus and the opened parents; renderAgeKpis and renderAgeMix build the boxes and the mix
  * from the same rows; Export downloads exactly what is on screen as a CSV.
  * Main functions: ageMsg, ageRange, totalCols, loadAgeCache, saveAgeCache, ensureAge, renderAge, renderAgeWhen,
- * renderAgeFirst, renderAgeKpis, renderAgeMix, ageBucketCls, prettyAge, and the Refresh both brands (ageGo) and Export (ageCsv) handlers. */
+ * renderAgeFirst, agePanel (one product's details), renderAgeKpis, renderAgeMix, ageBucketCls, prettyAge, and the Refresh both brands (ageGo) and Export (ageCsv) handlers. */
 
 /* ---------- FBA inventory age ---------- */
 // Snapshots are CACHED in Firestore (age/SP, age/CPC) so the tab opens already populated; the
@@ -411,6 +411,49 @@ function renderAgeFirst(ps, pick) {
   };
 }
 
+/* ONE PRODUCT'S DETAILS (2 Jan 2027), in the details panel of the Advertising pages (core/page-kit.js pkDrawerOpen: Esc closes it, the focus goes back). A
+ * product's name opens it: a parent's in the table, a SKU's under its parent or in Child ASINs; a click anywhere else on a parent still shows its SKUs.
+ * It says which SKUs hold the oldest stock, how old the units are, and what Sellora's own stock copy knows besides (unsellable, AWD, the months on
+ * the way). What that copy does not say is "not known", never 0. */
+const AGE_DR_TOP = 12;
+const ageKeyOf = r => (r.kids ? 'p|' + r.key : 's|' + r.brand + '|' + r.sku);
+// The parent or SKU a key names, among what the table shows.
+function ageFind(key) {
+  for (const r of AGE_RENDER.rows) {
+    if (ageKeyOf(r) === key) return r;
+    const k = (r.kids || []).find(x => ageKeyOf(x) === key);
+    if (k) return AGE_RENDER.stamp({ ...k });
+  }
+  return null;
+}
+// The stock copy's facts for some SKUs added up: { u, in, to, r: { month: units } }; each null when the copy does not know it.
+function ageMoreSum(skus) {
+  const on = (((skus[0] && AGE_MORE[skus[0].brand]) || {}).on) || {}, M = skus.map(ageMoreOf), add = f => M.reduce((t, m) => t + (f(m) || 0), 0), now = new Date().toISOString().slice(0, 7);
+  const r = {};
+  M.forEach(m => Object.entries(m.r || {}).forEach(([ym, n]) => { if (ym >= now) r[ym] = (r[ym] || 0) + n; }));
+  return { u: on.unsellable ? add(m => m.u) : null, in: on.awd ? add(m => m.w && m.w[0]) : null, to: on.awd ? add(m => m.w && m.w[1]) : null, r: on.months ? r : null };
+}
+const ageMonth = ym => new Date(ym + '-01T12:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+function agePanel(r) {
+  const S = AGE_RENDER.stamp, skus = (r.kids || [r]).map(k => S({ ...k })).sort((a, b) => b._y - a._y || b._t - a._t || b.available - a.available), all = S({ ...r }), m = ageMoreSum(skus);
+  const fig = (t, v) => `<div><small>${t}</small><b>${v == null ? 'not known' : v}</b></div>`, n = v => (v == null ? null : ageNf(v));
+  const row = k => `<tr><td><b>${ageEsc(ageLook(k) || k.product || k.sku)}</b><small>${ageEsc(k.sku)}</small></td><td class="num">${ageNf(k.available)}</td><td class="num">${ageNf(k._t)}</td><td class="num">${ageNf(k._y)}</td><td class="num">${k.storage ? ageUsd(k.storage) : '—'}</td></tr>`;
+  const more = skus.length - AGE_DR_TOP, months = m.r && Object.keys(m.r).sort();
+  return { key: 'age:' + ageKeyOf(r), title: r.name || r.product || r.parent,
+    sub: `${BRAND_NAME[r.brand]} · ${ageUnits(r.available, 'at Amazon', 'at Amazon')} · ${ageNf(all._t)} over six months old`,
+    head: pkProduct(r.kids ? r.parent : r.asin, skus.map(k => k.sku), r.product || r.name, '', r.kids ? {} : { parent: r.parent }),
+    titles: { why: r.kids ? 'Its SKUs, the oldest stock first' : 'Its stock', numbers: 'How old the units are', product: 'Also known about its stock' },
+    why: `<div class="ag-dtw"><table class="ag-dt"><thead><tr><th>SKU</th><th class="num">Available</th><th class="num">Over six months</th><th class="num">Over a year</th><th class="num">Storage a month</th></tr></thead><tbody>${skus.slice(0, AGE_DR_TOP).map(row).join('')}</tbody></table></div>`
+      + (more > 0 ? `<p class="ag-dtn">and ${ageNf(more)} more SKU${more === 1 ? '' : 's'}. Click the product's row in the table to see every one.</p>` : ''),
+    numbers: `<div class="pk-figrow ag-dtf">${AGE_RENDER.cols.map(c => fig(prettyAge(c), `${ageNf(r.age[c] || 0)} <i>${agePct(r.age[c] || 0, all._b)}%</i>`)).join('')}</div>`,
+    product: `<div class="pk-figrow ag-dtf">${fig('Unsellable', n(m.u))}${fig('In AWD', n(m.in))}${fig('On the way to AWD', n(m.to))}${months && months.length ? months.map(ym => fig('Expected ' + ageMonth(ym), ageNf(m.r[ym]))).join('') : fig('Expected by month', m.r ? 'none' : null)}</div>`
+      + '<p class="ag-dtn">From Sellora’s own copy of Amazon’s stock. AWD is Amazon’s long-term warehouse.</p>' };
+}
+function ageOpen(key) {
+  const r = ageFind(key);
+  if (r) pkDrawerOpen(agePanel(r));
+}
+
 // Draw the whole screen from AGE: the meta line, the number boxes, the age mix and the table for the chosen brands, view,
 // search, focus and sort.
 function renderAge() {
@@ -542,7 +585,7 @@ function renderAge() {
   $('ageTitle').textContent = TITLES[AGE_FOCUS] || TITLES.all;
   $('ageSub').textContent = `${ageNf(shown.length)} of ${ageNf(rows.length)} ${unit} · sorted by ${sd.t}`
     + `${(sd.k === AGE_SORT.k ? AGE_SORT.dir : -1) < 0 ? ', largest first' : ', smallest first'}`
-    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs' : '')
+    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs, its name for the details' : ' · click a name for the details')
     + (left ? ` · ${ageNf(left)} SKU${left === 1 ? '' : 's'} with the fewest units did not fit and ${left === 1 ? 'is' : 'are'} not in these figures` : '');
 
   // --- build table: cell pieces ---
@@ -588,7 +631,7 @@ function renderAge() {
       // under an open parent the SKU's colour and size say which one it is (its name is the line above)
       const look = AGE_VIEW === 'parent' && !kid ? '' : ageLook(r), main = kid ? look || r.product : v, sub = kid ? r.asin : look;
       const as = (r.kids ? [r.parent].concat(r.kids.map(k => k.asin)) : [r.asin]).map(a => String(a || '').toUpperCase());
-      return `<td><div class="ag-prodc">${pxPic(as, v, true, r.product || v)}<div><span class="ag-prod" title="${ageEsc(r.product || v)}">${ageEsc(main) || dash}</span>${sub ? `<small>${ageEsc(sub)}</small>` : ''}</div></div></td>`;
+      return `<td><div class="ag-prodc">${pxPic(as, v, true, r.product || v)}<div><button type="button" class="ag-prod" data-ago="${ageEsc(ageKeyOf(r))}" aria-haspopup="dialog" title="${ageEsc(r.product || v)}">${ageEsc(main) || '—'}</button>${sub ? `<small>${ageEsc(sub)}</small>` : ''}</div></div></td>`;
     }
     if (d.mix) return `<td class="ag-mixc">${mini(r)}</td>`;
     if (d.age) return d.aged
@@ -662,14 +705,15 @@ function renderAge() {
       renderAge();
     };
   });
+  $('ageTable').querySelectorAll('[data-ago]').forEach(b => { b.onclick = () => ageOpen(b.dataset.ago); });      // a product's name: its details
   $('ageTable').querySelectorAll('tr.ag-prow').forEach(tr => {
     const flip = () => {
       const k = tr.dataset.key;
       AGE_OPEN.has(k) ? AGE_OPEN.delete(k) : AGE_OPEN.add(k);
       renderAge();
     };
-    tr.onclick = flip;
-    tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+    tr.onclick = e => { if (!e.target.closest('[data-ago]')) flip(); };
+    tr.onkeydown = e => { if (e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); flip(); } };
   });
 }
 

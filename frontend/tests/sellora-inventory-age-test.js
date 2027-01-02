@@ -3,6 +3,7 @@
  *   the sentence has the boxes' figures, and never lets the storage of the whole stock read as the cost of the old units;
  *   the two lines: the units over a year old, and the parent with the most storage cost, each with the address of its own rows;
  *   a product's name: the same order as everywhere, then the stock copy's sub-category, then Amazon's title; every SKU wears its parent's;
+ *   the details: what the stock copy knows of a product's SKUs added up, and "not known" (never 0) for what it does not;
  *   nothing to say, nothing said; a product's name is text, never HTML.
  *   node tests/sellora-inventory-age-test.js */
 'use strict';
@@ -14,13 +15,13 @@ const src = read('inventory/inventory-age.js'), kit = read('core/page-kit.js');
 const cut = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return s.slice(a, b); };
 const code = cut(kit, '\nfunction pkHref(', "\n/* A page's filters held")
   + cut(src, 'const AGED_FROM = 181;', 'let AGE_SORT') + cut(src, '// Parse one column header', '/* ----- Firestore cache ----- */') + cut(src, 'const AGE_YEAR_FROM', "$('ageFocusSeg')")
-  + cut(src, '// Shared formatters for this tab.', '// A snapshot older than') + cut(src, 'const AGE_MORE = {};', 'let AGE_KNOWN') + cut(src, '// What to call a parent', 'function renderAgeFirst(') + cut(src, '// One set of rows added up', '/**\n * Five number boxes');
+  + cut(src, '// Shared formatters for this tab.', '// A snapshot older than') + cut(src, 'const AGE_MORE = {};', 'let AGE_KNOWN') + cut(src, '// What to call a parent', 'function renderAgeFirst(') + cut(src, '// The stock copy\'s facts for some SKUs', 'function agePanel(') + cut(src, '// One set of rows added up', '/**\n * Five number boxes');
 const COLS = ['inv-age-0-to-90-days', 'inv-age-91-to-180-days', 'inv-age-181-to-330-days', 'inv-age-331-to-365-days', 'inv-age-366-to-455-days', 'inv-age-456-plus-days'];
 const TYPED = { SP: { PA: { v: 'Fern Curtain' } } }, CATS = { PD: 'Placemat' }, SIZES = { 'A-C1': 'Red · 18 in' };
 const A = new Function('PNAME', 'AUDIT_MANUAL', 'pkAddr', 'pxNameOf', 'pxCatOf', 'pxSize', code + `
   const COLS = ${JSON.stringify(COLS)}, sum = (r, from) => agedColsOf(COLS, from).reduce((t, c) => t + (r.age[c] || 0), 0);
   const stamp = r => Object.assign(r, { _t: sum(r, AGED_FROM), _y: sum(r, AGE_YEAR_FROM), _b: COLS.reduce((t, c) => t + (r.age[c] || 0), 0) });
-  return { say: (rows, q) => ageSay(ageTally(rows.map(stamp), COLS), q || ''), list: (rows, pick) => ageFirstList(ageParents(rows, COLS).map(stamp), pick || 'ALL'), parents: rows => ageParents(rows, COLS), look: ageLook, more: AGE_MORE };`)(
+  return { say: (rows, q) => ageSay(ageTally(rows.map(stamp), COLS), q || ''), list: (rows, pick) => ageFirstList(ageParents(rows, COLS).map(stamp), pick || 'ALL'), parents: rows => ageParents(rows, COLS), look: ageLook, more: AGE_MORE, sum: ageMoreSum, month: ageMonth };`)(
   TYPED, { CPC: { PC: { name: 'Pillow <b>' } } }, t => t, e => (TYPED[e.brand] && TYPED[e.brand][e.parent] || {}).v || '', e => CATS[e.parent] || '', a => SIZES[a] || '');
 const sku = (brand, parent, n, ages, storage, avail) => ({ sku: n, asin: 'A-' + n, parent, brand, product: 'Amazon ' + n, available: avail == null ? ages.reduce((a, b) => a + b, 0) : avail, storage,
   age: Object.fromEntries(COLS.map((c, i) => [c, ages[i] || 0])) });
@@ -51,6 +52,12 @@ ok('…and the sub-category of Sellora\'s stock copy before that, once it is in'
 const two = A.parents([sku('SP', 'PX', 'S7', [1], 0), sku('SP', 'PX', 'S8', [1], 0)])[0];
 ok('every SKU wears its parent\'s name; its title stays as Amazon gives it', two.kids.every(k => k.name === 'Ruffle Runner') && two.kids[0].product === 'Amazon S7');
 ok('a SKU\'s colour and size: the stock copy\'s, else the photo list\'s, else nothing', A.look(two.kids[1]) === 'Blue · 72 in' && A.look(two.kids[0]) === '90 in' && A.look(sku('CPC', 'PC', 'C1', [1], 0)) === 'Red · 18 in' && A.look(sku('SP', 'P', 'zz', [1], 0)) === '');
+
+A.more.SP = { on: { unsellable: true, awd: true, months: true }, v: { S7: { u: 2, w: [5, 1], r: { '2020-01': 9, '2099-03': 40 } }, S8: { u: 1, r: { '2099-03': 10, '2099-05': 4 } } } };
+ok('the details add up a product\'s SKUs; a month that is past is not on its way', JSON.stringify(A.sum(two.kids)) === JSON.stringify({ u: 3, in: 5, to: 1, r: { '2099-03': 50, '2099-05': 4 } }), A.sum(two.kids));
+A.more.SP.on = { unsellable: true, awd: false, months: false };
+ok('…what the copy does not have is not known; the same when there is no copy', JSON.stringify(A.sum(two.kids)) === JSON.stringify({ u: 3, in: null, to: null, r: null }) && JSON.stringify(A.sum([sku('CPC', 'PC', 'C1', [1], 0)])) === JSON.stringify({ u: null, in: null, to: null, r: null }));
+ok('a month in words', A.month('2099-03') === 'Mar 2099', A.month('2099-03'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
