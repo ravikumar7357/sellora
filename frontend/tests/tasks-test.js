@@ -35,7 +35,7 @@ function makeWorld(opt) {
   els.paneAtrack = new El('paneAtrack'); els.tkPane = new El('tkPane'); els.fsBell = new El('fsBell'); els.fsBell.badge = new El('b'); els.fsPanel = new El('fsPanel');
   const lstore = {};
   const ctx = {
-    console: { log() {}, table() {}, warn() {}, error() {}, info() {} }, Intl, Math, JSON, Number, String, Object, Array, Set, Map, WeakMap, Promise, Date, isFinite, setTimeout: () => 0, clearTimeout() {},
+    console: { log() {}, table() {}, warn() {}, error() {}, info() {} }, Intl, Math, JSON, Number, String, Object, Array, Set, Map, WeakMap, Promise, Date: opt.now ? class extends Date { constructor(...a) { super(...(a.length ? a : [opt.now])); } static now() { return opt.now; } } : Date, isFinite, setTimeout: () => 0, clearTimeout() {},
     setInterval: () => 0, clearInterval() {}, Error, RegExp, Symbol, Proxy, parseFloat, parseInt,
     localStorage: { getItem: k => (k in lstore ? lstore[k] : null), setItem: (k, v) => { lstore[k] = String(v); }, removeItem: k => { delete lstore[k]; } },
     document: doc0, addEventListener() {}, getComputedStyle: () => ({ position: 'static', getPropertyValue: () => '' }), CSS: { escape: s => s }, matchMedia: () => ({ matches: false }),
@@ -202,7 +202,7 @@ const fresh = opt => { const W = makeWorld(Object.assign({ store: { 'history/tas
 
   console.log('== 5. the bell: "My tasks" — also for a Sales-only user ==');
   {
-    const W = fresh();
+    const W = fresh({ now: Date.parse('2026-11-25T12:00:00Z') });   // its dates are around 25 Nov 2026: later, more of its tasks would be overdue
     await W.tkLoad();
     W.ctx.ME.email = 'bharat@ridhihome.com';
     const mk = (o) => W.tkCreate(Object.assign({ src: 'alert', brand: 'SP', name: 'P', kind: 'drop', action: 'Do it' }, o));

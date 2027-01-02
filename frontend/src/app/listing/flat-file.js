@@ -422,12 +422,18 @@ async function ffIndexPut(x) {
     await setDoc(doc(db, 'history', 'fftpl_index'), { kind: 'fftplindex', list, at: Date.now() });
   } catch (e) { /* the template itself is kept */ }
 }
-/** The kept template of a product type (shared), read once. */
+/** The kept template of a product type (shared), read once. FF.loading[pt]: the reading under way, which whoever asks meanwhile
+ *  waits for too (2 Jan 2027: a second caller got "none" at once, so a copied SKU could say "No saved template yet" when the saved
+ *  one was the other brand's). */
 async function ffTemplateLoad(pt) {
   pt = pt || ffPt();
   if (pt && !FF.tpl[pt]) ffTplSync(pt);                      // one read already (another brand chosen since)
-  if (!pt || FF.tpl[pt] || FF.loading[pt] || ffTest() || typeof getDoc !== 'function') return FF.tpl[pt] || null;
-  FF.loading[pt] = true;
+  if (!pt || FF.tpl[pt] || ffTest() || typeof getDoc !== 'function') return FF.tpl[pt] || null;
+  if (!FF.loading[pt]) FF.loading[pt] = ffTemplateRead(pt);
+  return FF.loading[pt];
+}
+async function ffTemplateRead(pt) {
+  await null;                                                // FF.loading[pt] is set by now, so it can be taken away at the end
   // every saved template of this product type not read yet: each account's (TABLECLOTH_CPC, TABLECLOTH_SP) and an older one with none
   const accts = [...new Set(['', 'CPC', 'SP'].concat(FF.index.filter(x => x.pt === pt).map(x => x.acct || '')))].filter(a => !FF.tplBy[pt + '|' + a]);
   for (const acct of accts) await ffTemplateLoadOne(pt, acct);
