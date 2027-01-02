@@ -128,7 +128,7 @@ const NC_RULES = [
     formula: 'sales × ref % + sales × fba %.', day: 'Profit & Margin\'s weeks.', incl: 'Gross ordered sales; no refunds.', brand: 'Ridhi / CPC / All (no ads-brand limit).',
     round: 'Whole $ (the sum rounded).', fresh: 'As PPC weekly sales.' },
   { name: 'COGS', line: 'Unit cost × units sold.', screens: 'Profit & Margin', source: 'Unit costs typed per ASIN × PPC & Organic\'s weekly units.',
-    formula: 'unit cost × units; a parent adds child by child (only children with a cost).', day: 'Profit & Margin\'s weeks.', incl: 'Rows with a cost only.',
+    formula: 'unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).', day: 'Profit & Margin\'s weeks.', incl: 'Rows with a cost only.',
     brand: 'As Profit & Margin.', round: 'Whole $.', fresh: 'Costs: when typed; units nightly.' },
   { name: 'Profit', line: 'Sales less estimated fees, ads, COGS, returns, overhead and salary.', screens: 'Profit & Margin',
     source: 'pfMoney(cell, unit cost).', formula: 'sales − referral − FBA − ad spend − COGS − returns (10 % of COGS) − overhead (10 % of sales) − salary (10 % of sales).',
