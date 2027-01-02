@@ -5,6 +5,7 @@
  *   2. on: the same window is view only: seen, not changed, said why, readable in light and dark, whole on a phone; its own brand is saved
  *   3. an admin's switch: asks once, goes on and off, with the keyboard staying on it; readable in light and dark, whole on a phone
  *   4. Settings → Brands & ad targets shows an account of one brand its own brand only
+ *   5. Inventory Guard shows an account of one brand its own brand only, also when a link asks for the other one
  * Every kind of account, and a switch pressed while a page is open: ads-brand-lock-test.js.
  * Without Chrome (or a Node without WebSocket): SKIP, exit 0 — except in CI (CI=true), where it is required.
  *   node tests/sellora-ads-brand-lock-chrome-test.js */
@@ -75,6 +76,20 @@ let H = null;
     await click('#stSetOk');
     await until(isShut, 8000, 'closed after Save');
     ok('…20% is saved for Cotton Print Club', (await kept('adsSettings/CPC')).fallbackTgt === 20, await kept('adsSettings/CPC'));
+  });
+
+  await part('Inventory Guard: an account of one brand', async () => {
+    await go(RIDHI);
+    await open('invguard', 15000);
+    const look = () => ev(`(s => ({ picks: [...s.options].map(o => o.value).join(), on: s.value, shut: s.disabled, parts: document.querySelectorAll('#igMain [data-igb]').length, other: /Cotton Print Club/.test(document.getElementById('paneInvguard').innerText) }))(document.getElementById('igBrand'))`);
+    const mine = x => x.picks === 'SP' && x.on === 'SP' && x.shut && x.parts === 0 && !x.other;
+    await until(`!!document.querySelector('#igMain .ig-first, #igMain [data-igbox]')`, 30000, 'the boxes of Inventory Guard');
+    const plain = await look();
+    ok('opened: Ridhi only, and no other brand to pick', mine(plain), plain);
+    await ev(`location.hash = 'invguard?brand=CPC'`);
+    await sleep(1200);
+    const link = await look();
+    ok('…the same by a link for the other brand', mine(link), link);
   });
 
   await part('on: the other brand is view only', async () => {
