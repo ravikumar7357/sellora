@@ -146,8 +146,10 @@ one-off container of the live image with the same settings, forced switches and 
 
 ## Going back
 
-- **A bad release:** the deploy goes back by itself. By hand: `sudo /opt/sellora/deploy-sellora.sh <an older tag>` (the
-  one before is kept on the droplet; the tags are in `/opt/sellora/deploy.log`).
+- **A bad release:** the deploy goes back by itself. By hand: `sudo /opt/sellora/deploy-sellora.sh <an older tag>`. The
+  version before this one is kept on the droplet, also when the same version is sent twice or a test version is made live;
+  the last line of `/opt/sellora/deploy.log` names it (`before: …`). A line there that starts with `clean-up failed` names
+  an older image that is still on the disk, and why. The next deploy tries again.
 - **The front door:** `sudo bash /opt/sellora/install-front-door.sh --remove` (tests nginx, reloads only if it passes;
   the file is kept in `/opt/sellora/`). Nothing of any other project changes.
 - **Stop Sellora only:** `cd /opt/sellora && sudo env IMAGE_TAG="$(cat .last_good)" docker compose down` (every other project
