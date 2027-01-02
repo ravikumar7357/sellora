@@ -38,7 +38,8 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
    `storageCol`, `availCol`, `inbCols` or `headers`. A report with lines gives all of them.
 3. **A failed download is read as a report.** The document URL is fetched with `muteHttpExceptions`, so an error page
    (say a 403 XML page) is parsed as TSV: no SKU column, so `rows: []`, `total: 0`, and its first line comes back as
-   `headers`. No error is shown.
+   `headers`. No error is shown. Since 2 Jan 2027 Inventory Age's page refuses a report
+   with no rows (2 and 3): the last good figures stay, and the page says so (`frontend/src/app/inventory/inventory-age.js`).
 4. **"GZIP" that is not gzip** is read as plain text (the unzip error is swallowed).
 5. **`available`** comes from `afn-fulfillable-quantity` first, then `sellable-quantity`, then `available`. When the
    preferred column exists but is blank for a row, the row's `available` is 0, even if the `available` column has a number.
