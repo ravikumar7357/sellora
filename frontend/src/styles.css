@@ -8149,11 +8149,12 @@
   #paneHov .hov-notes{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
   #paneHov .hov-note.is-miss{padding:9px 12px;border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn-ink)}
   #paneHov .hov-note.is-miss b{color:inherit}
-  #paneHov .hov-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  #paneHov .hov-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
   #paneHov .hov-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px 16px 12px;border-top:3px solid var(--line)}
   #paneHov .hov-card.hov-all{border-top-color:var(--brand)}
   #paneHov .hov-card.hov-neu{border-top-color:var(--warn)}
   #paneHov .hov-card.hov-old{border-top-color:var(--accent)}
+  #paneHov .hov-card.hov-grp{border-top-color:var(--series-3)}
   #paneHov .hov-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
   #paneHov .hov-count{margin:0;font-size:13px;color:var(--ink)}
   #paneHov .hov-count small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
@@ -8196,6 +8197,7 @@
   #paneHov table.hov-tbl tr.hov-kid .hov-prod{padding-left:40px}
   #paneHov table.hov-tbl tr.hov-kid .hov-name b{font-family:ui-monospace,monospace;font-weight:500}
   #paneHov .hov-new{display:inline-block;margin-left:6px;padding:0 7px;border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:12px;font-weight:700}
+  #paneHov .hov-new.hov-lg{background:var(--chip);color:var(--chip-ink)}
   #paneHov table.hov-tbl tfoot td{white-space:nowrap}
   @media (max-width:1100px){#paneHov .hov-cards{grid-template-columns:1fr}}
   @media (max-width:860px){

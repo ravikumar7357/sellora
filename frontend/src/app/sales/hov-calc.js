@@ -13,6 +13,9 @@
  * child's. NEW = launched in the 6 months that end with the month on view (that month and the five before it); everything
  * else is OLD. The orders start in `from`, so a first sale in that month means "then or earlier": always old. The listings
  * the catalog no longer has ("not in the catalog") are old.
+ * A KEPT LIST INSTEAD (2 Jan 2027): when the answer carries `launch` = { new: [parent ASINs], groups: { name: [parent ASINs] } }, the list decides:
+ * the listed parents are NEW, each named group ("Pillow Inserts") is a group of its own with its own card, everything else is OLD. The first sale
+ * is still shown as a date, and no longer decides.
  * A FIGURE THAT IS NOT THERE IS null, never 0: a month with no uploaded ad report has no ad spend, ACoS or TACoS.
  * THE CHANGE against the month before is at the SAME DAILY PACE: each month's figure divided by its days (the days so far,
  * for the month still running), so a month that is half over is not read as a fall. */
@@ -41,6 +44,15 @@ function hovIsNew(first, month, from) {
   if (!hovYmOk(first) || !hovYmOk(month)) return false;
   if (from && first <= from) return false;
   return first > hovYmAdd(month, -HOV_NEW_MONTHS) && first <= month;
+}
+// The kept list of the answer, ready to look up: { neu: Set, grp: Map(parent → group name), names: [group names] }, or null when there is none.
+function hovLaunchOf(A) {
+  const L = A && A.launch;
+  if (!L || typeof L !== 'object') return null;
+  const grp = new Map(), names = [];
+  Object.keys(L.groups || {}).forEach(n => { const l = (L.groups[n] || []).filter(a => !grp.has(a)); if (!l.length) return; names.push(n); l.forEach(a => grp.set(a, n)); });
+  const neu = new Set((L.new || []).filter(a => !grp.has(a)));
+  return neu.size || names.length ? { neu, grp, names } : null;
 }
 // Which of the page's groups a parent is in: '' (every parent of the brand), 'cpc' (CPC without My Whimsical Corner), 'mwc'.
 const hovInGroup = (p, grp) => (grp === 'mwc' ? p.g === 'mwc' : grp === 'cpc' ? p.g !== 'mwc' : true);
@@ -80,7 +92,10 @@ function hovView(A, o) {
   const P = (A && A.parents) || [], M = (A && A.m) || {}, from = (A && A.from) || '';
   const days = hovDays(month, A && A.cur, A && A.day), daysPrev = hovDaysIn(prev);
   const adNow = !!((A && A.ads) || {})[month], adPrev = !!((A && A.ads) || {})[prev];
-  const inG = P.map(p => hovInGroup(p, grp)), isNew = P.map(p => !p.gone && hovIsNew(p.f, month, from));
+  const L = hovLaunchOf(A);
+  // each parent's launch group: 'neu', 'old', or 'g:' + the name of a kept group
+  const kind = P.map(p => (p.gone ? 'old' : L ? (L.grp.has(p.k) ? 'g:' + L.grp.get(p.k) : L.neu.has(p.k) ? 'neu' : 'old') : hovIsNew(p.f, month, from) ? 'neu' : 'old'));
+  const inG = P.map(p => hovInGroup(p, grp)), isNew = kind.map(k => k === 'neu');
   const sum = ym => { const by = new Map(); (M[ym] || []).forEach(r => { if (inG[r[0]]) by.set(r[0], r); }); return by; };
   const now = sum(month), was = sum(prev);
   const rows = [];
@@ -88,7 +103,7 @@ function hovView(A, o) {
     if (!inG[i] || (!now.has(i) && !was.has(i))) return;
     const a = hovDone(now.has(i) ? hovAdd(hovZero(), now.get(i)) : Object.assign(hovZero(), adNow ? { sp: 0, as: 0 } : {}));
     const b = was.has(i) ? hovDone(hovAdd(hovZero(), was.get(i))) : null;
-    rows.push({ i, k: p.k, t: p.t || '', f: p.f || '', n: p.n || 0, isNew: isNew[i], gone: !!p.gone, solo: !!p.solo, mwc: p.g === 'mwc', now: a, was: b,
+    rows.push({ i, k: p.k, t: p.t || '', f: p.f || '', n: p.n || 0, isNew: isNew[i], lg: kind[i].slice(0, 2) === 'g:' ? kind[i].slice(2) : '', gone: !!p.gone, solo: !!p.solo, mwc: p.g === 'mwc', now: a, was: b,
       pace: hovPace(a.s, b ? b.s : 0, days, daysPrev) });
   });
   const part = (ym, pick) => { const t = hovZero(); let any = false; (M[ym] || []).forEach(r => { if (inG[r[0]] && pick(r[0])) { hovAdd(t, r); any = true; } });
@@ -106,8 +121,9 @@ function hovView(A, o) {
   for (let n = 11; n >= 0; n--) {
     const ym = hovYmAdd(month, -n);
     if (from && ym < from) continue;
-    const d = hovDays(ym, A && A.cur, A && A.day), a = part(ym, i => isNew[i]), b = part(ym, i => !isNew[i]);
-    bars.push({ ym, neu: hovR2(a.s / d), old: hovR2(b.s / d) });
+    const d = hovDays(ym, A && A.cur, A && A.day), a = part(ym, i => isNew[i]), b = part(ym, i => kind[i] === 'old'), x = {};
+    (L ? L.names : []).forEach(n => { x[n] = hovR2(part(ym, i => kind[i] === 'g:' + n).s / d); });
+    bars.push({ ym, neu: hovR2(a.s / d), old: hovR2(b.s / d), x });
   }
   // our whole brand against Amazon's own month (only when Amazon's days cover the month as far as ours do)
   let check = null;
@@ -117,15 +133,17 @@ function hovView(A, o) {
     check = { ours, amazon: z[0], pct: z[0] > 0 ? ((ours - z[0]) / z[0]) * 100 : null, days: z[2] };
   }
   return { month, prev, days, daysPrev, partial: !!A && month === A.cur, adNow, adPrev, rows, total, totalWas,
-    totalPace: hovPace(total.s, totalWas.s, days, daysPrev), cards: { neu: card(i => isNew[i]), old: card(i => !isNew[i]) }, bars, check,
+    totalPace: hovPace(total.s, totalWas.s, days, daysPrev), cards: { neu: card(i => isNew[i]), old: card(i => kind[i] === 'old') }, byList: !!L,
+    extra: (L ? L.names : []).map(n => Object.assign({ name: n }, card(i => kind[i] === 'g:' + n))).filter(c => c.parents || c.now.s || c.was.s), bars, check,
     orders: ((A && A.orders) || {})[month] == null || grp ? null : A.orders[month] };
 }
-// A parent's children in the month on view (with the month before beside each), best seller first.
-function hovKids(A, month, i) {
+// A parent's children in the month on view (with the month before beside each), best seller first. With a kept list the
+// children carry their parent's mark (asNew: true | false); without one, each child's own first sale decides.
+function hovKids(A, month, i, asNew) {
   const K = (A && A.kids) || {}, prev = hovYmAdd(month, -1), from = (A && A.from) || '';
   const was = new Map(); (K[prev] || []).forEach(k => { if (k[0] === i) was.set(k[1], k); });
   const out = [], seen = new Set();
-  const row = (k, b) => ({ a: k[1], t: k[2] || (b && b[2]) || '', f: k[8] || '', isNew: hovIsNew(k[8], month, from),
+  const row = (k, b) => ({ a: k[1], t: k[2] || (b && b[2]) || '', f: k[8] || '', isNew: asNew == null ? hovIsNew(k[8], month, from) : !!asNew,
     now: hovDone(hovAdd(hovZero(), [0, k[3], k[4], k[5], 0, k[6], k[7]])), was: b ? hovDone(hovAdd(hovZero(), [0, b[3], b[4], b[5], 0, b[6], b[7]])) : null });
   (K[month] || []).forEach(k => { if (k[0] === i) { seen.add(k[1]); out.push(row(k, was.get(k[1]))); } });
   was.forEach((b, a) => { if (!seen.has(a)) out.push(row([i, a, b[2], 0, 0, 0, ((A && A.ads) || {})[month] ? 0 : null, ((A && A.ads) || {})[month] ? 0 : null, b[8]], b)); });

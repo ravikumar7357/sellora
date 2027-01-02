@@ -7,7 +7,7 @@ const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 let fail = 0;
 const ok = (name, cond, got) => { console.log((cond ? 'PASS  ' : 'FAIL  ') + name + (cond || got === undefined ? '' : '  → ' + JSON.stringify(got))); if (!cond) fail++; };
 const C = new Function(read('app/sales/hov-calc.js')
-  + '\nreturn { HOV_NEW_MONTHS, hovYmOk, hovYmAdd, hovYmName, hovDaysIn, hovDays, hovIsNew, hovInGroup, hovRatio, hovPace, hovPts, hovView, hovKids, hovSort };')();
+  + '\nreturn { hovLaunchOf, HOV_NEW_MONTHS, hovYmOk, hovYmAdd, hovYmName, hovDaysIn, hovDays, hovIsNew, hovInGroup, hovRatio, hovPace, hovPts, hovView, hovKids, hovSort };')();
 
 console.log('== months and days ==');
 ok('a month moved across a year end', C.hovYmAdd('2026-12', 1) === '2027-01' && C.hovYmAdd('2026-01', -1) === '2025-12' && C.hovYmAdd('2026-06', -6) === '2025-12');
@@ -92,6 +92,24 @@ ok('…each with the month before beside it', K[0].was.s === 800 && K[1].was ===
 ok('a child\'s own first sale decides its New mark', !K[0].isNew && K[1].isNew && K[2].isNew);
 ok('no ad report this month: the children\'s ad figures are null too', K.every(k => k.now.sp === null) && K[0].was.sp === 100);
 ok('their sales add up to the parent\'s row', K.reduce((s, k) => s + k.now.s, 0) === V.rows[0].now.s);
+
+console.log('== a kept list of new products instead of the first sale ==');
+{
+  // the list: OLDP (sold since 2025) is NEW on it, NEWP (first sale October) is not, MWCP is a group of its own
+  const AL = Object.assign({}, A, { launch: { new: ['OLDP', 'NOSUCHPAR1'], groups: { 'Pillow Inserts': ['MWCP'] } } });
+  const VL = C.hovView(AL, { month: '2026-12', grp: '' });
+  ok('the list decides: the listed parent is new whatever its first sale, an unlisted recent launch is old', VL.byList && VL.rows.filter(r => r.isNew).map(r => r.k).join() === 'OLDP' && !VL.rows.find(r => r.k === 'NEWP').isNew);
+  ok('a named group has a card of its own, beside New and Old', VL.extra.length === 1 && VL.extra[0].name === 'Pillow Inserts' && VL.extra[0].now.s === 60 && VL.extra[0].parents === 1 && VL.rows.find(r => r.k === 'MWCP').lg === 'Pillow Inserts');
+  ok('new, the group and old add up to the total', VL.cards.neu.now.s + VL.extra[0].now.s + VL.cards.old.now.s === VL.total.s && VL.cards.neu.now.s === 400 && VL.cards.old.now.s === 200, [VL.cards.neu.now.s, VL.extra[0].now.s, VL.cards.old.now.s]);
+  ok('…the month before too, with the deleted listings as old', VL.cards.neu.was.s + VL.extra[0].was.s + VL.cards.old.was.s === VL.totalWas.s && VL.cards.old.was.s === 330);
+  ok('the bars follow the same groups', VL.bars[11].neu === 40 && VL.bars[11].old === 20 && VL.bars[11].x['Pillow Inserts'] === 6, VL.bars[11]);
+  ok('the first sale is still shown as a date', VL.rows.find(r => r.k === 'OLDP').f === '2025-01');
+  const KL = C.hovKids(AL, '2026-12', 0, true), KO = C.hovKids(AL, '2026-12', 1, false);
+  ok('with a list the children carry their parent\'s mark', KL.every(k => k.isNew) && KO.every(k => !k.isNew));
+  ok('without a list nothing changes: the first sale decides, no extra card', !V.byList && V.extra.length === 0 && V.rows.every(r => r.lg === ''));
+  ok('an empty list is no list', C.hovLaunchOf({ launch: { new: [], groups: {} } }) === null && C.hovLaunchOf({}) === null && C.hovLaunchOf({ launch: { new: ['X'] } }).neu.has('X'));
+  ok('a parent in a named group is not also new', (() => { const L = C.hovLaunchOf({ launch: { new: ['A', 'B'], groups: { G: ['B'] } } }); return L.neu.has('A') && !L.neu.has('B') && L.grp.get('B') === 'G'; })());
+}
 
 console.log('== sorting ==');
 ok('by sales, highest first; blanks last whichever way', C.hovSort(V.rows, 's', -1).map(r => r.k).join() === 'OLDP,NEWP,MWCP,GONE' && C.hovSort(N.rows, 'acos', 1).map(r => r.k).slice(-2).join() === 'MWCP,GONE'

@@ -25,6 +25,9 @@
  * The Orders start in `from` (January 2025), so a first sale in that month means "that month or earlier".
  * MY WHIMSICAL CORNER (CPC's account only): a listing whose brand or title says "Whimsical Corner" (the catalog's Brand
  * is blank on most listings, so the title counts too). A parent is MWC when most of its listings are.
+ * A KEPT LIST OF NEW PRODUCTS (cache hovLaunch, optional): { new: [parent ASINs], groups: { name: [parent ASINs] } } for the brand. When it is
+ * there, the page's New card holds the listed parents, each named group has a card of its own, and everything else is old; the first sale
+ * still shows as a date. It is handed on as it is kept (cleaned: hovLaunch_), the page does the sorting.
  * ORDERS of a parent are its children's orders added up: an order with two sizes of one parent counts twice there. The
  * brand's own count of orders (`orders`) counts each order once. */
 
@@ -64,12 +67,28 @@ export interface HovIn {
   adDays?: HovJ | null;
   adFrom?: string;
   cur?: string;
+  /** hovLaunch.d[brand]: the kept list of new products and named groups, or nothing. */
+  launch?: HovJ | null;
   /** adsAsinMonth.d[brand]: { 'yyyy-MM': { rows: [[asin, spend, ad sales, …]] } } — the finished months kept for good. */
   adKept?: HovJ | null;
 }
 
 /** The last day of a yyyy-MM. */
 export const hovLastDay = (ym: string): string => ym + '-' + String(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0');
+
+/** The kept list, cleaned: upper-case parent ASINs, at most 6 named groups of at most 40 letters, a parent in one place only (a named group wins). null = no list. */
+export function hovLaunch_(raw: HovJ | null | undefined): { new: string[]; groups: Record<string, string[]> } | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const list = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : []).map(up).filter(a => /^[A-Z0-9]{10}$/.test(a)))].slice(0, 2000);
+  const groups: Record<string, string[]> = {}, taken = new Set<string>();
+  for (const name of Object.keys(raw.groups && typeof raw.groups === 'object' ? raw.groups : {}).slice(0, 6)) {
+    const n = String(name).trim().slice(0, 40), l = list(raw.groups[name]).filter(a => !taken.has(a));
+    if (!n || !l.length) continue;
+    groups[n] = l; l.forEach(a => taken.add(a));
+  }
+  const neu = list(raw.new).filter(a => !taken.has(a));
+  return neu.length || Object.keys(groups).length ? { new: neu, groups } : null;
+}
 
 /** Amazon's days added up per month: [sales, units, days, last day]. */
 export function hovBizMonths(biz: HovJ | null): HovJ {
@@ -230,6 +249,6 @@ export function hovBuild(x: HovIn): HovJ {
     }
     kids[ym] = list.sort((a, b) => (a[0] as number) - (b[0] as number) || (b[3] as number) - (a[3] as number) || (String(a[1]) < String(b[1]) ? -1 : 1));
   }
-  return { brand: x.brand, from: x.from, month: x.month, prev, months, parents, m, kids, ads: adTypes, adTo, orders: B.o || {},
+  return { brand: x.brand, from: x.from, month: x.month, prev, months, parents, m, kids, ads: adTypes, adTo, launch: hovLaunch_(x.launch), orders: B.o || {},
     amz: hovBizMonths(x.biz), amzAds: hovAdMonths(x.mAds) };
 }

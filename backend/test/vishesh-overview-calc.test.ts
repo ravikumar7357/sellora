@@ -1,7 +1,7 @@
 /* 2 Jan 2027 (Vishesh): Dashboard › Overview — the sums (modules/sales/overview-calc.ts). Made-up figures only. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOV_GONE, hovAdMonths, hovBizMonths, hovBuild, hovIsMwc, hovNoParent, hovYmAdd, hovYmOk, type HovCatLine } from '../src/modules/sales/overview-calc.ts';
+import { HOV_GONE, hovAdMonths, hovBizMonths, hovBuild, hovLaunch_, hovIsMwc, hovNoParent, hovYmAdd, hovYmOk, type HovCatLine } from '../src/modules/sales/overview-calc.ts';
 
 const cat = (sku: string, asin: string, parent: string | null, title = 'Thing ' + asin, brand_name: string | null = null, parent_title: string | null = null): HovCatLine =>
   ({ sku, asin, parent_asin: parent, title, brand_name, parent_title });
@@ -118,6 +118,15 @@ test('hov: a month kept for good (adsAsinMonth) gives its ad figures when there 
   assert.deepEqual(up.ads['2026-11'], ['sp'], 'an uploaded report wins over a kept month');
 });
 
+test('hov: the kept list — ASINs in capitals, once each, a named group wins over New, junk dropped', () => {
+  const raw = { new: ['b0newprod01', 'B0NEWPROD1', ' b0newprod2 ', 'B0NEWPROD1', 'B0GROUP001', 'junk', 7], groups: { ' Pillow Inserts ': ['b0group001', 'B0GROUP001'], '': ['B0EMPTY001'], Empty: [] } };
+  assert.deepEqual(hovLaunch_(raw), { new: ['B0NEWPROD1', 'B0NEWPROD2'], groups: { 'Pillow Inserts': ['B0GROUP001'] } });
+  assert.deepEqual(build({ launch: raw }).launch, { new: ['B0NEWPROD1', 'B0NEWPROD2'], groups: { 'Pillow Inserts': ['B0GROUP001'] } });
+  assert.equal(build().launch, null, 'no kept list: the page goes by the first sale');
+  for (const none of [null, undefined, {}, { new: [] }, { new: 'B0NEWPROD1' }, { new: ['P1', 'too long for an ASIN'] }, 'x']) assert.equal(hovLaunch_(none as never), null);
+  assert.deepEqual(hovLaunch_({ groups: { G: ['B0GROUP001'] } }), { new: [], groups: { G: ['B0GROUP001'] } });
+});
+
 test('hov: My Whimsical Corner is told by the brand or the title, in CPC\'s account only; a parent by most of its listings', () => {
   const c: HovCatLine[] = [
     cat('w1', 'W1', 'PW', 'The Whimsical Corner Quilt'), cat('w2', 'W2', 'PW', 'Quilt', 'THE WHIMSICAL CORNER'), cat('w3', 'W3', 'PW', 'Quilt plain'),
@@ -135,5 +144,5 @@ test('hov: Amazon\'s own days added up per month; empty stores give empty answer
     { '2026-12': [150.3, 6, 2, '2026-12-02'], '2026-11': [9, 1, 1, '2026-11-30'] });
   assert.deepEqual(hovAdMonths({ '2026-12-01': { sp: [1, 2, 10.5], sb: [0, 0, 2], sd: [0, 0, 1] }, '2026-12-02': { sp: [0, 0, 4.25] } }), { '2026-12': [14.75, 2, 1, 2] });
   const e = hovBuild({ brand: 'CPC', month: '2026-12', sales: null, ads: null, catalog: [], biz: null, mAds: null, from: '2025-01' });
-  assert.deepEqual([e.months, e.parents, e.m, e.kids, e.ads, e.adTo, e.amz, e.amzAds], [[], [], {}, {}, {}, '', {}, {}]);
+  assert.deepEqual([e.months, e.parents, e.m, e.kids, e.ads, e.adTo, e.launch, e.amz, e.amzAds], [[], [], {}, {}, {}, '', null, {}, {}]);
 });
