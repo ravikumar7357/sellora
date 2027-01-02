@@ -227,12 +227,18 @@ $('accessSave').onclick = async () => {
 
 /* ---------- the costing fields (New Product → Defaults; until 21 Dec 2026 the Settings screen) ---------- */
 // Read settings/default over the defaults into SET, then fill the costing fields, the category and size-tier
-// tables and the New Product form's defaults.
+// tables and the New Product form's defaults. Whether they could be read is kept (listRead, core/save-errors.js): when not, the
+// fields hold Sellora's starting values, and Save refuses to put those over the team's. Who saved them last goes to the panel (cdWho).
 async function loadSettings() {
+  let who = null;
   try {
     const snap = await getDoc(doc(db, 'settings', 'default'));
-    SET = snap.exists() ? { ...DEFAULTS, ...snap.data() } : { ...DEFAULTS };
+    const { by, at, ...saved } = snap.exists() ? snap.data() : {};
+    SET = { ...DEFAULTS, ...saved };
+    who = { by, at };
+    listRead('settings/default');
   } catch { SET = { ...DEFAULTS }; }
+  cdWho(who);
   KEYS.forEach(k => $('s_' + k).value = SET[k]);
   drawCats(SET.cats && SET.cats.length ? SET.cats : DEF_CATS);
   drawTiers(SET.tiers && SET.tiers.length ? SET.tiers : DEF_TIERS);

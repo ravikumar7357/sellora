@@ -263,8 +263,10 @@ async function adminRun() {
     await until(`/Saved/.test(document.getElementById('setMsg').textContent)`, 5000, 'saved');
     const sd = await ev(`window.__FB.STORE.get('settings/default')`);
     ok('Save as team default: settings/default, the same keys (profit 27, the rest kept), one write', sd.profit === 27 && sd.tacos === 16 && sd.pm === 1.25 && Array.isArray(sd.cats) && Array.isArray(sd.tiers)
-      && ['profit', 'tacos', 'return', 'oh', 'salary', 'ship', 'duty', 'fx', 'factoh', 'pm', 'cats', 'tiers'].every(k => k in sd) && Object.keys(sd).length === 12 && (await sdWrites()) === w1 + 1, sd);
+      && ['profit', 'tacos', 'return', 'oh', 'salary', 'ship', 'duty', 'fx', 'factoh', 'pm', 'cats', 'tiers', 'by', 'at'].every(k => k in sd) && Object.keys(sd).length === 14 && (await sdWrites()) === w1 + 1, sd);
     eq('…"Saved as the team default ✅"', await txt('#setMsg'), 'Saved as the team default ✅');
+    eq('…and under the title: who saved them last', await txt('#cdWho'), 'Last saved just now by tester@example.com.');
+    await shot('defaults saved');
     await click('#cdReset');
     eq('Reset to defaults: Sellora\'s starting values back in the fields (20, 16 …), nothing written, Save still needed',
       [await ev(`document.getElementById('s_profit').value`), await ev(`document.getElementById('s_tacos').value`), (await sdWrites()) === w1 + 1, /Nothing is saved yet/.test(await txt('#setMsg'))], ['20', '16', true, true]);

@@ -127,17 +127,21 @@ function noteMult() {
 KEYS.forEach(k => $('s_' + k).addEventListener('input', noteMult));
 
 // Save as team default: read the fields and both tables into SET and write them to Firestore settings/default — the same
-// document and keys as ever. The line by the buttons says it saved (and clears itself), or why not (and stays); the button
+// document and keys as ever, and who saved them when (by, at). The line by the buttons says it saved (and clears itself), or why not (and stays); the button
 // reads "Saving…" meanwhile, so a second press cannot send it twice. Anyone without the right is told so and nothing is sent.
 $('saveSettings').onclick = async () => {
   const say = (text, tone) => { if (typeof cdSay === 'function') cdSay(text, tone); else $('setMsg').textContent = text; };
   if (typeof cdCanEdit === 'function' && !cdCanEdit()) { say('View only: nothing was saved.', 'bad'); return; }
+  // never read: the fields may hold Sellora's starting values, and saving would put them over the team's numbers
+  if (!listWasRead('settings/default')) { say('Nothing was saved: the team’s saved defaults did not load. Reload the page, then try again.', 'bad'); return; }
   const btn = $('saveSettings');
   SET = readSettings();
   btn.disabled = true;
   btn.textContent = 'Saving…';
   try {
-    await setDoc(doc(db, 'settings', 'default'), SET);
+    const by = (ME && ME.email) || '';
+    await setDoc(doc(db, 'settings', 'default'), { ...SET, by, at: serverTimestamp() });
+    cdWho({ by, at: Date.now() });
     say('Saved as the team default ✅', 'ok');
   } catch (e) {
     say('Not saved: ' + saveErrWords(e), 'bad');

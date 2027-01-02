@@ -9472,6 +9472,9 @@
   .cd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px 14px;padding-top:max(20px,env(safe-area-inset-top));border-bottom:1px solid var(--line)}
   .cd-head h2{margin:0 0 3px;font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink)}
   .cd-head p{margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
+  .cd-head .cd-who{margin-top:4px;overflow-wrap:anywhere}
+  .cd-head .cd-who.is-bad{color:var(--bad-ink)}
+  .cd-who[hidden]{display:none}
   .cd-x{flex:none;display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);box-shadow:none}
   .cd-x:hover{background:var(--hover);color:var(--ink)}
   .cd-x:focus-visible{outline:0;box-shadow:var(--ring)}

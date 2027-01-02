@@ -79,7 +79,8 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
     let refuse = null;
     const ctx = sandbox({
       db: {}, doc: (db, ...p) => ({ path: p.join('/') }), setDoc: async (ref, v) => { if (refuse) throw refuse; writes.push([ref.path, JSON.parse(JSON.stringify(v))]); },
-      saveErrWords: e => 'the database refused (' + (e.code || e.message) + ').', NREF: null, ME: { email: 'x@y.z', admin: false, tabs: ['new'] },
+      saveErrWords: e => 'the database refused (' + (e.code || e.message) + ').', serverTimestamp: () => 'now',
+      setxMs: v => +v || 0, setxAgo: ms => 'at ' + ms, setxFull: ms => 'full ' + ms, NREF: null, ME: { email: 'x@y.z', admin: false, tabs: ['new'] },
     });
     // the costing defaults of core/rights-mirror.js (DEFAULTS, KEYS, DEF_CATS, DEF_TIERS, SET), without its Firebase set-up
     const rm = read(path.join(APP, 'core/rights-mirror.js'));
@@ -90,6 +91,28 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
     ctx.$('catRows').querySelectorAll = () => [];
     ctx.$('tierRows').querySelectorAll = () => [];
     ctx.$('n_cat').options = [];
+    // the reading, the real one (core/settings.js), with the real "was it read" (core/save-errors.js)
+    vm.runInContext(read(path.join(APP, 'core/save-errors.js')).replace(/function saveErrWords[^]*$/, ''), ctx);
+    const st = read(path.join(APP, 'core/settings.js')), la = st.indexOf('async function loadSettings() {');
+    vm.runInContext(st.slice(la, st.indexOf('\n}', la) + 2), ctx);
+    vm.runInContext('drawCats = drawTiers = noteMult = fillNewDefaults = () => {};', ctx);   // (the tables are drawn by the browser test)
+    const load = async answer => { ctx.getDoc = answer; await vm.runInContext('loadSettings()', ctx); };
+    const who = () => [$('cdWho').hidden, $('cdWho').textContent, $('cdWho').classList.contains('is-bad')];
+    await $('saveSettings').onclick();
+    ok('Save before the saved defaults have arrived: nothing is written, and it says so', !writes.length && /^Nothing was saved: /.test($('setMsg').textContent), $('setMsg').textContent);
+    await load(async () => { throw new Error('the network is gone'); });
+    ok('they cannot be read: the fields hold Sellora\'s starting values, and the panel says that they are not the team\'s', $('s_profit').value === vm.runInContext('DEFAULTS', ctx).profit
+      && !who()[0] && /did not load\. These are Sellora’s starting values/.test(who()[1]) && who()[2], who());
+    await $('saveSettings').onclick();
+    ok('…and Save writes nothing: "Nothing was saved", red, the button still usable', !writes.length && /^Nothing was saved: the team’s saved defaults did not load/.test($('setMsg').textContent)
+      && /is-bad/.test($('setMsg').className) && $('saveSettings').disabled !== true, $('setMsg').textContent);
+    await load(async () => ({ exists: () => false, data: () => undefined }));
+    eq('nothing saved yet (a new database): no name to show, and a first save may be made', [who(), vm.runInContext("listWasRead('settings/default')", ctx)], [[true, '', false], true]);
+    await load(async () => ({ exists: () => true, data: () => ({ profit: 22, tacos: 16, by: 'asha@example.com', at: 5 }) }));
+    eq('read: who saved them last, and when', who(), [false, 'Last saved at 5 by asha@example.com.', false]);
+    ok('…the name and the time stay out of the numbers', vm.runInContext("!('by' in SET) && !('at' in SET) && SET.profit === 22", ctx));
+    await load(async () => ({ exists: () => true, data: () => ({ profit: 22 }) }));
+    eq('saved by old Sellora, which names nobody: no line', who(), [true, '', false]);
     KEYS.forEach(k => { $('s_' + k).value = ''; });
     $('s_profit').value = '25';
     $('s_fx').value = 'abc';
@@ -97,7 +120,8 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
     eq('Save writes settings/default once', writes.map(w => w[0]), ['settings/default']);
     const saved = writes[0] && writes[0][1];
     ok('…with every key of before (profit … pm, cats, tiers), a typed number kept and a non-number back to its default (the old validation)', saved && KEYS.every(k => k in saved) && 'cats' in saved && 'tiers' in saved
-      && saved.profit === 25 && saved.fx === 90 && Object.keys(saved).length === KEYS.length + 2, saved);
+      && saved.profit === 25 && saved.fx === 90 && Object.keys(saved).length === KEYS.length + 4, saved);
+    ok('…and who saved it, and when; the panel says the same at once', saved && saved.by === 'x@y.z' && saved.at === 'now' && /^Last saved at \d+ by x@y\.z\.$/.test(who()[1]), [saved, who()]);
     ok('…and says so in the line by the buttons (green; it clears itself)', $('setMsg').textContent === 'Saved as the team default ✅' && $('setMsg').className === 'cd-msg is-ok', [$('setMsg').textContent, $('setMsg').className]);
     ok('…the button is back to "Save as team default", not left disabled', $('saveSettings').textContent === 'Save as team default' && $('saveSettings').disabled === false);
     refuse = Object.assign(new Error('nope'), { code: 'permission-denied' });
@@ -130,7 +154,7 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
     ok('read only: the whole fieldset disabled, no Save, no Reset, the note says who may', $('cdBody').disabled === true && $('saveSettings').hidden === true && $('cdReset').hidden === true
       && $('cdRo').hidden === false && /New Product right or admin/.test($('cdRo').textContent));
     const fee = read(path.join(APP, 'research/fee-tables.js'));
-    ok('the save itself is unchanged where it matters: setDoc(doc(db, \'settings\', \'default\'), SET) with SET = readSettings()', /SET = readSettings\(\);[^]*?await setDoc\(doc\(db, 'settings', 'default'\), SET\);/.test(fee));
+    ok('the save itself is unchanged where it matters: settings/default gets SET (= readSettings()) whole, with who and when', /SET = readSettings\(\);[^]*?await setDoc\(doc\(db, 'settings', 'default'\), \{ \.\.\.SET, by, at: serverTimestamp\(\) \}\);/.test(fee));
     const set = read(path.join(APP, 'core/settings.js'));
     ok('loading is unchanged: settings/default over DEFAULTS, the s_* fields, both tables, the New Product form (fillNewDefaults)', /getDoc\(doc\(db, 'settings', 'default'\)\)/.test(set) && /KEYS\.forEach\(k => \$\('s_' \+ k\)\.value = SET\[k\]\);/.test(set) && /fillNewDefaults\(\);/.test(set));
     const np = read(path.join(APP, 'research/new-product.js'));
