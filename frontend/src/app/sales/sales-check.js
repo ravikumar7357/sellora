@@ -241,7 +241,7 @@ const NC_TOL = {
   defn: 'definition differs — needs a manager decision (not a bug)',
 };
 
-let NC = { at: 0, res: null, days: [], busy: null, soonT: 0, err: '', ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
+let NC = { at: 0, res: null, days: [], busy: null, soonT: 0, err: '', bad: {}, ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
 const NC_VIEWS = [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']];
 const NC_BRAND = { SP: 'Ridhi', CPC: 'CPC' };   // no Shopify (19 Dec 2026, Vansh — a deliberate change)
 const ncEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -270,6 +270,26 @@ function ncCompare(a, b, kind, unit) {
   else status = 'warn';
   return { diff, pct, status };
 }
+/* WHY IT IS NOT LOADED (2 Jan 2027). "Not loaded yet" was also the word for a read that had failed. ncLoad now keeps why each source
+ * could not be read (NC.bad); the rows that lack it say so, and one line above the checks names them all, with "Try again". has: it is
+ * here after all (another screen read it since). A person who may not read a source, or one the nightly run has not made yet: "not
+ * loaded", as before (pkUnreadWhy). */
+const NC_SRC = {
+  sales: { what: 'the sales history', has: () => !!(SD && SD.at) },
+  match: { what: 'Amazon\'s day totals', has: () => !!(T_MATCH.biz && T_MATCH.ads) },
+  ppc: { what: 'PPC & Organic', has: () => !!ncW() },
+  trend: { what: 'the Overview\'s saved days', has: () => !!TREND.at },
+  ads: { what: 'last night\'s ad figures', has: () => !!NC.ov.ads },
+  daily: { what: 'last night\'s order sheets', has: () => !!(NC.ov.daily || SD_SHEET.at) },
+  asin: { what: 'last night\'s ad figures by product', has: () => !!NC.ov.asin },
+  age: { what: 'Inventory Age', has: () => !!(AGE.SP && AGE.CPC) },
+};
+const ncBad = (key, e) => { const why = pkUnreadWhy(e); if (why) NC.bad[key] = why; return null; };
+const ncLost = keys => (keys || Object.keys(NC_SRC)).filter(k => NC.bad[k] && !NC_SRC[k].has()).map(k => ({ what: NC_SRC[k].what, why: NC.bad[k] }));
+// The words for a row that lacks these sources: why they could not be read, else the words given ("PPC & Organic not loaded yet.").
+const ncNot = (words, ...keys) => pkUnread(ncLost(keys)) || words;
+// The same, said after words that already name what is missing ("CPC: no sales for these weeks.").
+const ncAnd = (words, ...keys) => [words, pkUnread(ncLost(keys))].filter(Boolean).join(' ');
 /* MISSING IS NOT ZERO (22 Nov 2026). A side with no data — a brand not loaded, a week whose figures have not arrived — is shown
  * as "— not loaded" with the reason, never as $0 and never as "differs". Every check passes its sides through here. */
 function ncRow(id, name, view, a, b, kind, why, unit) {
@@ -376,6 +396,7 @@ function ncDayRun() {
   ['SP', 'CPC'].forEach(b => {
     const who = NC_BRAND[b], amz = tAmzDays(b, {}), biz = tMatchBizDays(b);
     const put = (id, name, status, result, say, chip) => out.push({ id, name, brand: who, status, result, say, chip: chip ? `${who}: ${chip}` : '' });
+    const wait = (id, name, words, ...keys) => put(id, name, 'wait', ncLost(keys).length ? 'could not be read' : 'not loaded', ncNot(words, ...keys));
 
     // --- Amazon's sales, day by day. Without the live figures the newest days are not known to be missing: they are left out ---
     if (ncMay('sales')) {
@@ -385,7 +406,7 @@ function ncDayRun() {
       const run = (pd.runs || {})['amazon_sales:' + b], hours = (((pd.hours || {})[b] || {}).amazon || {}).now || [];
       const last = hours.reduce((m, h) => Math.max(m, Number(h[0])), -1);
       const refused = !!run && run.ok === false && hour - last > 3, old = !!run && readAt - Date.parse(run.at) > 3 * 3600000;   // NaN (no time given) is not old
-      if (!Object.keys(amz).length || !look.length) put('sales', name, 'wait', 'not loaded', 'Amazon\'s day totals have not loaded in this browser yet.');
+      if (!Object.keys(amz).length || !look.length) wait('sales', name, 'Amazon\'s day totals have not loaded in this browser yet.', 'match');
       else if (miss.length) put('sales', name, 'warn', 'no ' + ncDayTxt(miss), 'Amazon\'s figures do not hold ' + (miss.length === 1 ? 'this day' : 'these days') + ': every total over it uses the order sheets, and is short where they lack it too.', 'no sales for ' + ncDayTxt(miss));
       else if (old) put('sales', name, 'warn', 'not read since ' + ncHm(Date.parse(run.at)), 'Sellora reads Amazon\'s sales every 10 minutes, and has stopped: the newest day may be short.', 'Amazon\'s sales not read since ' + ncHm(Date.parse(run.at)));
       else if (refused) put('sales', name, 'warn', 'Amazon does not answer', 'Sellora\'s last read of this account failed' + (run.at ? ' at ' + ncHm(Date.parse(run.at)) : '') + ', and no sale of the last hours has come in: the newest day may be short. Its Amazon sign-in may have run out.', 'Amazon does not answer');
@@ -398,7 +419,7 @@ function ncDayRun() {
       const ma = ((T_MATCH.ads || {}).d || {})[b] || {}, now = ((pd.ads || {})[b] || {}).sp || {};
       const has = d => !!((ma[d] && ma[d].sp) || now[d]);
       const look = all.filter(d => has(d) || live || d < sdShift(today, -2)), miss = look.filter(d => !has(d));
-      if (!Object.keys(ma).length) put('ads', name, 'wait', 'not loaded', 'Amazon\'s ad totals have not loaded in this browser yet.');
+      if (!Object.keys(ma).length) wait('ads', name, 'Amazon\'s ad totals have not loaded in this browser yet.', 'match');
       else if (miss.length) put('ads', name, 'warn', 'no ' + ncDayTxt(miss), 'No ad spend or ad sales from Amazon for ' + (miss.length === 1 ? 'this day' : 'these days') + ': totals over it are short.', 'no ad figures for ' + ncDayTxt(miss));
       else put('ads', name, 'ok', allHere(look), 'Spend, clicks, orders and ad sales as Campaign Manager has them.');
     }
@@ -417,7 +438,7 @@ function ncDayRun() {
       const part = ran && ran <= yest ? ` (${tDayTxt(yest)} was not over at last night's run: the next one completes it)` : '';
       const say = 'The product rows of Product Performance, PPC & Organic, Sales Analysis and Profit & Margin add up this sheet' + (win ? `. Against Amazon: ${win}${part}.` : '.');
       const worst = bad.slice().sort((x, y) => Math.abs(off(y)) - Math.abs(off(x)))[0];
-      if (!ran || !Object.keys(own).length || !look.length) put('sheet', name, 'wait', 'not loaded', 'Last night\'s order sheets have not loaded in this browser yet.');
+      if (!ran || !Object.keys(own).length || !look.length) wait('sheet', name, 'Last night\'s order sheets have not loaded in this browser yet.', 'sales', 'daily');
       else if (ran < yest) put('sheet', name, 'warn', 'last run ' + sheets.at.slice(0, 10), 'Last night\'s run has not come: the sheets stop before ' + tDayTxt(ran) + ' ended. ' + say, 'last night\'s run has not come');
       else if (miss.length || bad.length) {
         const gaps = [miss.length ? 'no ' + ncDayTxt(miss) : '', bad.length ? `${tDayTxt(worst)} ${pct(off(worst))}` + (bad.length > 1 ? `, ${bad.length - 1} more day${bad.length === 2 ? '' : 's'} off` : '') : ''].filter(Boolean).join('; ');
@@ -429,7 +450,7 @@ function ncDayRun() {
     if (ncMay('sales')) {
       const name = 'Seller Central\'s Business Report', due = all.filter(d => d <= sdShift(today, -NC_LATE)), miss = due.filter(d => !biz[d]);
       const end = Object.keys(biz).sort().pop() || '';
-      if (!end) put('report', name, 'wait', 'not loaded', 'It has not loaded in this browser yet.');
+      if (!end) wait('report', name, 'It has not loaded in this browser yet.', 'match');
       else if (miss.length) put('report', name, 'warn', end < miss[0] ? 'stops at ' + tDayTxt(end) : 'no ' + ncDayTxt(miss), 'It is usually one to three days late. Until it comes, sales and units are Amazon\'s live ones; order items and sessions of those days wait for it.', end < miss[0] ? `Amazon's report stops at ${tDayTxt(end)}` : `Amazon's report has no ${ncDayTxt(miss)}`);
       else put('report', name, 'ok', 'to ' + tDayTxt(end), 'It is usually one to three days late; the days after it are Amazon\'s live ones.');
     }
@@ -454,9 +475,9 @@ function ncRun() {
       const id = 'sales-' + k;
       const name = `Dashboard ${label} = Sales Dashboard`;
       if (!ncMay('sales')) return out.push(ncSkip(id, name, vName, 'Sales Dashboard is not in your access.'));
-      if (!salesOk || !dashSales || !dashSales[view]) return out.push(ncSkip(id, name, vName, 'Sales not loaded yet.'));
+      if (!salesOk || !dashSales || !dashSales[view]) return out.push(ncSkip(id, name, vName, ncNot('Sales not loaded yet.', 'sales')));
       const miss = ncSdMissing(ncChans(view));
-      if (miss.length) return out.push(ncSkip(id, name, vName, `${miss.join(' and ')} sales not loaded — no days for ${miss.length > 1 ? 'them' : 'it'} on the Sales Dashboard.`));
+      if (miss.length) return out.push(ncSkip(id, name, vName, ncAnd(`${miss.join(' and ')} sales not loaded — no days for ${miss.length > 1 ? 'them' : 'it'} on the Sales Dashboard.`, 'sales', 'match')));
       const a = { label: 'Dashboard', v: ncR2(dashSales[view][k]), at: dashSales[view].when };
       if (view !== 'ALL') {
         const b = { label: 'Sales Dashboard · ' + vName, v: ncSd([view], from, today), at: ncSdAt() };
@@ -478,7 +499,7 @@ function ncRun() {
     const id = 'ads-week', name = 'Dashboard Ad spend (latest week) = PPC & Organic';
     if (!ncAdsOk()) return out.push(ncSkip(id, name, vName, 'Advertising is not in your access.'));
     if (ncChans(view).some(b => !adBs.includes(b))) return out.push(ncSkip(id, name, vName, 'That brand\'s ads are not in your access.'));
-    if (!W || !Object.keys(W.rows).length || !dashAds || !dashAds[view] || dashAds[view].empty) return out.push(ncSkip(id, name, vName, 'PPC & Organic not loaded yet.'));
+    if (!W || !Object.keys(W.rows).length || !dashAds || !dashAds[view] || dashAds[view].empty) return out.push(ncSkip(id, name, vName, ncNot('PPC & Organic not loaded yet.', 'ppc')));
     const miss = ncWMissing(W, ncChans(view), [wLast], 'spend');
     if (miss.length) return out.push(ncSkip(id, name, vName, `${miss.join(' and ')}: no ad figures for ${wLabel(wLast)} yet${wWeekDone(wLast) ? '' : ` (week still running, ${wDaysIn(wLast)} of 7 days; ads land 1–2 days late)`} — not $0.`));
     const rows = ncWRows(W, view);
@@ -510,7 +531,7 @@ function ncRun() {
     const id = 'ppc-sales', name = 'PPC weekly sales vs Sales Dashboard (last finished week)';
     if (!ncAdsOk() || !ncMay('sales')) return out.push(ncSkip(id, name, vName, 'Needs both Advertising and the Sales Dashboard in your access.'));
     if (ncChans(view).some(b => !adBs.includes(b))) return out.push(ncSkip(id, name, vName, 'That brand\'s ads are not in your access.'));
-    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, 'PPC & Organic or Sales not loaded yet.'));
+    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, ncNot('PPC & Organic or Sales not loaded yet.', 'ppc', 'sales')));
     const done = ncWeeks(W).filter(wWeekDone);
     const wk = done[done.length - 1];
     if (!wk) return out.push(ncSkip(id, name, vName, 'No finished week stored yet.'));
@@ -534,9 +555,9 @@ function ncRun() {
     const name1 = 'Dashboard Aged 181+ units = Inventory Age', name2 = 'Dashboard storage $ = Inventory Age';
     const skip = why => { ageRows.units.push(ncSkip('age-units', name1, vName, why)); ageRows.storage.push(ncSkip('age-storage', name2, vName, why)); };
     if (!ncMay('age')) return skip('Inventory Age is not in your access.');
-    if (!AGE_LOADED || !dashAge || !dashAge[view] || dashAge[view].empty) return skip('Inventory Age not loaded yet (or no snapshot).');
+    if (!AGE_LOADED || !dashAge || !dashAge[view] || dashAge[view].empty) return skip(ncNot('Inventory Age not loaded yet (or no snapshot).', 'age'));
     const miss = ncChans(view).filter(b => !AGE[b]).map(b => NC_BRAND[b]);
-    if (miss.length) return skip(`${miss.join(' and ')}: no Inventory Age snapshot loaded — not 0 units.`);
+    if (miss.length) return skip(ncAnd(`${miss.join(' and ')}: no Inventory Age snapshot loaded — not 0 units.`, 'age'));
     const bs = ncChans(view);
     // Inventory Age's own way (renderAge, no search): its non-overlapping buckets, those starting at AGED_FROM, every row of the brands.
     const cols = totalCols([...new Set(bs.flatMap(b => AGE[b].cols))]);
@@ -557,7 +578,7 @@ function ncRun() {
   NC_VIEWS.forEach(([view, vName]) => {
     const id = 'pm-sales', name = 'Profit & Margin sales vs Sales Dashboard (finished weeks)';
     if (!ncMay('profit') || !ncMay('sales')) return out.push(ncSkip(id, name, vName, 'Profit & Margin is not in your access.'));
-    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, 'PPC weekly store or Sales not loaded yet.'));
+    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, ncNot('PPC weekly store or Sales not loaded yet.', 'ppc', 'sales')));
     // Profit & Margin's own weeks (pfWeeks reads its picker; 4 weeks when the screen has not drawn), over the same rows it adds —
     // then only the finished ones.
     const picked = (W === WEEKLY && $('pfWeeks') ? pfWeeks() : ncWeeks(W).slice(-(Number($('pfWeeks') && $('pfWeeks').value) || 4)));
@@ -662,7 +683,7 @@ function ncOvChecks(W, adBs) {
       if (!adDays(b).length) why.push(`${NC_BRAND[b]}: Overview ad figures not loaded`);
       if (!W || !ncWeeks(W).some(w => ncWHas(W, b, w, 'spend'))) why.push(`${NC_BRAND[b]}: PPC & Organic ad figures not loaded`);
     });
-    if (why.length) return skipAll(vName, why.join(' · ') + ' — not $0.');
+    if (why.length) return skipAll(vName, ncAnd(why.join(' · ') + ' — not $0.', 'ads', 'match', 'ppc'));
     const weeks = ncWeeks(W).filter(w => wWeekDone(w) && bs.every(b => ovHas(b, w) && ncWHas(W, b, w, 'spend'))).slice(-13);
     if (!weeks.length) return skipAll(vName, `No finished week both screens hold (${ovAt(bs)}; PPC & Organic ${ppAt(bs)}).`);
     wins[view] = weeks;
@@ -707,7 +728,7 @@ function ncOvChecks(W, adBs) {
     const org = ncRow('ovw-organic', name('ovw-organic'), vName,
       A('Seller Central sales − all ad types\' 7-day ad sales', X),
       B('workbook sales − Sponsored Products\' 30-day ad sales', Y), 'defn',
-      { missing: `${!ovS ? 'Overview sales' : 'PPC & Organic sales or ad sales'} not loaded for every one of these weeks — not $0.`,
+      { missing: ncAnd(`${!ovS ? 'Overview sales' : 'PPC & Organic sales or ad sales'} not loaded for every one of these weeks — not $0.`, 'trend', 'daily', 'match', 'ppc'),
         ok: 'The two definitions give the same figure for these weeks.',
         off: `Definition differs — needs a manager decision. Overview: Seller Central sales less every ad type's 7-day ad sales. PPC & Organic: Orders-workbook sales less Sponsored Products' 30-day ad sales.`
           + (Z != null ? ` Of the ${ncMoney(ncR2(X - Y))} gap, ${ncMoney(ncR2(X - Z))} is the sales source (Seller Central vs workbook) and ${ncMoney(ncR2(Z - Y))} the ad-sales definition.` : '') });
@@ -745,7 +766,15 @@ function ncCounts(res) {
 
 /* ---------- loading: only what a screen would read, read-only ---------- */
 async function ncLoad() {
-  const jobs = [];
+  const jobs = [], was = NC.bad;
+  NC.bad = {};
+  // Amazon's day totals, for the Sales Dashboard and the Overview both: read once, at most every ten minutes (as tMatchEnsure, which does not say why)
+  let match = null;
+  const totals = () => match || (match = (async () => {
+    if ((T_MATCH.biz || T_MATCH.ads) && !was.match) return tMatchEnsure();
+    const bad = await tMatchLoad();
+    return bad && bad.length ? ncBad('match', bad[0]) : null;
+  })().catch(e => ncBad('match', e)));
   if (ncMay('sales')) jobs.push((async () => {
     if (typeof SD_BUSY !== 'undefined' && SD_BUSY) { try { await SD_BUSY; } catch (e) { /* the saved copy stays */ } }
     if (!SD.at) sdLoadLocal();
@@ -754,24 +783,29 @@ async function ncLoad() {
       sdSheetKeep(reply && reply.data);
       if (!SD.at && reply && reply.data && reply.data.at) SD = { at: reply.data.at, d: reply.data.d || {} };
     }
-    await tMatchEnsure();                                             // Seller Central's totals: two cache reads
-  })().catch(() => {}));
-  if (ncAdsOk() || ncMay('profit')) jobs.push((async () => { if (!ncW()) await dashLoadAds(); })().catch(() => {}));
+  })().catch(e => ncBad('sales', e)));
+  if (ncMay('sales')) jobs.push(totals());                            // Seller Central's totals: two cache reads
+  if (ncAdsOk() || ncMay('profit')) jobs.push((async () => { if (!ncW()) await dashLoadAds(); })().catch(e => ncBad('ppc', e)));
   // the Overview: its saved snapshot, and the caches it lays over it when it opens (ncOvDays) — each a read, kept in NC.ov, never saved
   if (ncMay('trends')) jobs.push((async () => {
     const got = await Promise.all([
       !TREND.at && !Object.keys(TREND.d.SP || {}).length && !Object.keys(TREND.d.CPC || {}).length ? loadTrends() : null,
-      baCall({ cache: 'ads' }).catch(() => null),
-      baCall({ cache: 'daily' }).catch(() => null),
-      tMatchEnsure().catch(() => null),
-      baCall({ cache: 'adsAsin' }).catch(() => null),        // Amazon's per-ASIN ad report as the nightly cached it ("Why they differ")
+      baCall({ cache: 'ads' }).catch(e => ncBad('ads', e)),
+      baCall({ cache: 'daily' }).catch(e => ncBad('daily', e)),
+      totals(),
+      baCall({ cache: 'adsAsin' }).catch(e => ncBad('asin', e)),        // Amazon's per-ASIN ad report as the nightly cached it ("Why they differ")
     ]);
     const [, ads, daily, , asin] = got;
     if (asin && asin.data && asin.data.d) { NC.ov.asin = asin.data.d; NC.ov.asinAt = asin.data.at || ''; }
     if (ads && ads.data && ads.data.d) { NC.ov.ads = ads.data.d; NC.ov.adsAt = ads.data.at || ''; }
     if (daily && daily.data && daily.data.d) { NC.ov.daily = daily.data.d; NC.ov.dailyAt = daily.data.at || ''; }
-  })().catch(() => {}));
-  if (ncMay('age')) jobs.push((async () => { if (!AGE_LOADED) await loadAgeCache(); })().catch(() => {}));
+    if (typeof T_STORE_ERR !== 'undefined' && T_STORE_ERR) NC.bad.trend = T_STORE_ERR;   // (loadTrends keeps its own reason, in words)
+  })().catch(e => ncBad('trend', e)));
+  if (ncMay('age')) jobs.push((async () => {
+    if (!AGE_LOADED || was.age) await loadAgeCache();
+    // it says nothing when a brand did not come: asked once more here, only to know why
+    for (const b of ['SP', 'CPC']) if (!AGE[b]) await getDoc(doc(db, 'age', b));
+  })().catch(e => ncBad('age', e)));
   await Promise.all(jobs);
 }
 
@@ -900,14 +934,16 @@ function ncRender() {
   const kpi = (cls, label, val, sub) => `<div class="nc-kpi ${cls}"><div class="lbl">${label}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
   const pct = v => (v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : '') + v.toFixed(2) + '%');
   const val = (r, side) => (r.unit === 'n' ? ncNum(side.v) : ncMoney(side.v));
+  const unread = pkUnread(ncLost());
+  const lost = r => !!unread && / could not be read: /.test(r.why || '');
   const mark = r => (r.status === 'ok' ? '<span class="nc-mark is-ok">✓ match</span>'
     : r.status === 'info' ? '<span class="nc-mark is-ok">✓ explained</span>'
       : r.status === 'warn' ? '<span class="nc-mark is-warn">⚠ differs</span>'
         : r.status === 'note' ? '<span class="nc-mark is-note">shown only</span>'
         : r.status === 'defn' ? '<span class="nc-mark is-defn">definition differs — needs manager decision</span>'
-          : '<span class="nc-mark is-skip">' + (/access/.test(r.why || '') ? 'no access' : 'not loaded') + '</span>');
+          : '<span class="nc-mark is-skip">' + (/access/.test(r.why || '') ? 'no access' : lost(r) ? 'could not be read' : 'not loaded') + '</span>');
   // a side with no data: never $0 — "— not loaded" (or "— not in your access"), grey
-  const none = r => `<span class="nc-na">— ${/access/.test(r.why || '') ? 'not in your access' : 'not loaded'}</span>`;
+  const none = r => `<span class="nc-na">— ${/access/.test(r.why || '') ? 'not in your access' : lost(r) ? 'could not be read' : 'not loaded'}</span>`;
   const side = (r, sd) => (!sd ? none(r) : `${sd.v == null ? none(r) : val(r, sd)}<span class="nc-sub">${ncEsc(sd.label)}</span>${sd.at ? `<span class="nc-sub">${ncEsc(sd.at)}</span>` : ''}`);
   // one heading row per check (its name and the allowed gap), then a row per brand
   let rows = '', lastId = '';
@@ -935,6 +971,7 @@ function ncRender() {
     <div class="nc-head"><p>The same number, compared where two screens show it — each side worked out by its own screen's code, from data already loaded or cached. Nothing is refreshed from Amazon and nothing is written.</p>
       <button type="button" id="ncAgain" class="ghost sa-btn-sm"${busy ? ' disabled' : ''}>${busy ? 'Checking…' : 'Check again'}</button></div>
     ${NC.err ? `<div class="err">${ncEsc(NC.err)}</div>` : ''}
+    ${unread ? `<div class="err"><span${pkAloud('ncheck', unread)}>${ncEsc(unread)}</span> ${pkRetryBtn('ncheck', () => salesCheck({ quiet: true }))}</div>` : ''}
     <div class="nc-kpis">
       ${kpi('is-ok', '✓ Matching', NC.res ? ncNum(c.ok) : '—', 'exactly the same')}
       ${kpi('is-ok', '✓ Explained', NC.res ? ncNum(c.info) : '—', 'differ on purpose, within the allowed gap')}
