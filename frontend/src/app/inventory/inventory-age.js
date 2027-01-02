@@ -114,16 +114,31 @@ async function saveAgeCache(brand, cols, rows, at) {
   });
 }
 // Called when the tab opens: load the parent names, then the cached snapshots (first time only), and draw.
+// The first time, the loading card of the Advertising pages (ads/ads-loading.js) stands in the page's place, with this page's words;
+// a Refresh never shows it, because the last snapshot stays on screen meanwhile.
 async function ensureAge() {
-  // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
-  // load them so this tab shows the same names, not the raw Amazon product string.
-  await loadParentNames();
-  await loadManualParents();
-  if (AGE_LOADED) return renderAge();
-  ageMsg('Loading the last snapshot…');
-  await loadAgeCache();
-  ageMsg('');
+  const first = !AGE_LOADED;
+  ageLoading(first ? 0 : -1);
+  try {
+    // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
+    // load them so this tab shows the same names, not the raw Amazon product string.
+    await loadParentNames();
+    await loadManualParents();
+    if (!AGE_LOADED) {
+      ageLoading(1);
+      ageMsg('Loading the last snapshot…');
+      await loadAgeCache();
+      ageMsg('');
+    }
+  } finally { ageLoading(-1); }                                     // gone before the page draws, or says what failed
   renderAge();
+}
+// done: how many of the two reads are in; -1: the card goes. Only a look: without it the page says its words as before.
+function ageLoading(done) {
+  try {
+    if (done < 0) adsLoadOff('age');
+    else adsLoadOn('age', { words: ['Opening your inventory age', 'How long each product has been at Amazon', 'table'], after: '.ag-toolbar', steps: adsLoadSteps(['Product names', 'The last stock reports'], done) });
+  } catch (e) { /* the page's own words say it */ }
 }
 
 /* ----- Refresh (both brands) ----- */
@@ -214,13 +229,24 @@ const ageEsc = s => String(s == null ? '' : s)
   .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const agePct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
+// A snapshot older than this many days wears amber, here and in the dot beside the title (runtime/ppc-layout.js stockState).
+const AGE_OLD_DAYS = 7;
+// What the dot says of this page: each brand on screen, its report's day and time in words, and whether it is old. null until the kept ones are read.
+function ageReports() {
+  if (!AGE_LOADED) return null;
+  const pick = $('ageBrandView').value;
+  return (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).map(b => {
+    const at = AGE[b] && AGE[b].at;
+    return { name: BRAND_NAME[b], day: at ? at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', at: at ? ageStamp(at) : '', old: !!at && Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5 };
+  });
+}
 // The meta line's right side: when each brand on screen was last pulled; amber once older than a week.
 function renderAgeWhen(pick) {
   const list = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   $('ageWhen').innerHTML = list.map(b => {
     const at = AGE[b] && AGE[b].at;
     if (!at) return `<span>${BRAND_NAME[b]}: no snapshot yet</span>`;
-    const old = Date.now() - at.getTime() > 7 * 864e5;
+    const old = Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5;
     const t = ageStamp(at);
     return `<span class="${old ? 'is-old' : ''}" title="${ageEsc(at.toLocaleString())}">${BRAND_NAME[b]} updated <b>${t}</b></span>`;
   }).join('  ·  ');

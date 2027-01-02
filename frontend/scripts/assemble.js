@@ -119,6 +119,7 @@ const LAYOUT_HOOK = `
     bars: Object.fromEntries([...ADS_ASOF.bars].map(([id, x]) => [id, (x.brands || []).slice()])),
     old: typeof ADS_ASOF_OLD !== 'undefined' ? ADS_ASOF_OLD : 2, today: typeof sdToday === 'function' ? sdToday() : '' } : null),
   fresh: t => (typeof adsFresh === 'function' ? adsFresh(t) : null),
+  stock: t => (t === 'age' && typeof ageReports === 'function' ? ageReports() : null),
   page: p => (typeof PK_PAGES !== 'undefined' && PK_PAGES[p] ? JSON.parse(JSON.stringify(PK_PAGES[p])) : null),
   busy: () => ({ sta: typeof STA_LOADING !== 'undefined' && !!STA_LOADING, px: typeof PX !== 'undefined' && !!(PX && PX.loading),
     asof: typeof ADS_ASOF !== 'undefined' && ADS_ASOF.st === 'loading' }),

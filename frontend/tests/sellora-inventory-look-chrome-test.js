@@ -1,11 +1,12 @@
 /* OUR OWN TEST (never touched by the sync): INVENTORY AGE IN ADVERTISING'S LOOK (2 Jan 2027), in a real browser (headless Chrome) with real
  * clicks. The stand-ins are in tests/sellora-ads-harness.js, the two reports are made up here; nothing is saved and nothing is asked of Amazon.
  *   (a) the page wears the look: the same colours as the Overview, one slim bar with the brand switch, the two views, the search, one lime
- *       button and the ⋯ menu; each brand's time under the bar; no dot, because the dot speaks of sales and ads;
+ *       button and the ⋯ menu; the dot beside the title names each brand's stock report, never sales or ads;
  *   (b) every control still does what it did: the brand, the view, the search ("/" too), a box, a parent's SKUs, the sort, Export in ⋯;
  *   (c) the help behind the ⓘ has the page's own words;
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
+ *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
 'use strict';
 const { canRun, start, sleep } = require('./sellora-ads-harness.js');
@@ -51,8 +52,14 @@ let H = null;
   ok('Inventory Age wears the look, in the very colours of the Overview', a.ads && (await ev(TOKENS)) === ads, { now: await ev(TOKENS), ads });
   ok('one slim bar in place of the card: Both, Ridhi, CPC; Parent ASINs, Child ASINs; the search; no Filters button, for there are none', a.bar && a.one === 1 && !a.old && a.pill.join() === 'Both,Ridhi,CPC' && a.views.join() === 'Parent ASINs,Child ASINs' && a.q && !a.f, a);
   ok('…and Refresh both brands is its one lime button; Export waits in the ⋯ menu', a.inBar && a.go === 'rgb(201, 255, 73)' && !a.csv, a);
-  ok('each brand\'s own time stands under the bar, the one past a week marked', a.shown && a.under && !a.meta && /Ridhi updated/.test(a.when) && /CPC updated/.test(a.when) && a.late.length === 1 && /^CPC/.test(a.late[0]), a);
-  ok('no dot here (it speaks of sales and ads); the help is there', !a.dot && a.help, a);
+  const DOT = `(() => { const b = document.querySelector('.sx-dot-btn'); return { level: (b.className.match(/is-(\\w+)/) || [])[1], words: b.querySelector('.sx-dot-txt').textContent, days: b.querySelector('.sx-dot-days').textContent }; })()`;
+  const dt = await ev(DOT);
+  ok('the dot names each brand\'s own stock report; one is past a week, so it is orange', a.dot && a.help && !a.meta && dt.level === 'amber' && dt.words === 'Stock report is old' && /^Ridhi \d+ [A-Z][a-z]{2}, CPC \d+ [A-Z][a-z]{2}$/.test(dt.days) && !/sales|ads/i.test(dt.words + dt.days), dt);
+  await click('.sx-dot-btn');
+  await sleep(300);
+  const dp = await H.txt('.sx-fresh-pop');
+  ok('…its details: both reports with their time, and what the colours mean here', /Ridhi: Amazon's report of \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(dp) && /CPC: .*over a week old/.test(dp) && /at most 7 days/.test(dp) && !/sales reach/.test(dp), dp);
+  await key('Escape');
   await shot('inventory-age-look');
 
   console.log('== (b) every control does what it did ==');
@@ -60,7 +67,7 @@ let H = null;
   const r0 = await rows();
   await click('#paneAge .sx-bpill button[data-b="CPC"]');
   await sleep(300);
-  ok('CPC in the brand switch: its 6 parents alone, and its time alone', r0 === 30 && (await rows()) === 6 && !/Ridhi/.test(await H.txt('#ageWhen')) && (await ev(`document.getElementById('ageBrandView').value`)) === 'CPC', [r0, await rows()]);
+  ok('CPC in the brand switch: its 6 parents alone, and its report alone in the dot', r0 === 30 && (await rows()) === 6 && /^CPC [^,]+$/.test((await ev(DOT)).days) && (await ev(`document.getElementById('ageBrandView').value`)) === 'CPC', [r0, await rows()]);
   await click('#ageViewChild');
   await sleep(300);
   ok('Child ASINs: one row a SKU', (await rows()) === 12, await rows());
@@ -127,6 +134,24 @@ let H = null;
   ok('dark: the boxes, the cards and the rows are dark', d.every(x => x < 60), d);
   await shot('inventory-age-dark');
   await theme('light');
+
+  console.log('== (g) the loading card ==');
+  await H.send('Page.reload');
+  await H.signedIn();
+  await ev('window.__FB.wait = 1500');
+  await Hm(`AGE_LOADED = false; showTab('age')`);
+  await until(`!!document.querySelector('#paneAge .adl')`, 8000, 'the loading card');
+  const l1 = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'), c = P.querySelector('.adl'); return { t: c.querySelector('.adl-t').textContent, steps: [...c.querySelectorAll('.adl-steps li')].map(x => x.textContent), bar: vis(P.querySelector('.sx-bar')), under: vis(document.getElementById('ageResult')), n: P.querySelectorAll('.adl').length }; })()`);
+  ok('while the kept reports are read: one card under the bar, with this page\'s words and its two reads; the page\'s own blocks wait', l1.t === 'Opening your inventory age' && l1.steps.join() === 'Product names,The last stock reports' && l1.bar && !l1.under && l1.n === 1, l1);
+  await shot('inventory-age-loading');
+  await until(`!document.querySelector('#paneAge .adl')`, 20000, 'the card gone');
+  ok('…gone when they are in, and the page says there is no snapshot yet', await ev(`/No snapshot yet/.test(document.getElementById('ageKpis').textContent) && !document.getElementById('paneAge').classList.contains('adl-on')`));
+  await ev('window.__FB.wait = 0');
+  await Hm(`showTab('dash')`);
+  await sleep(300);
+  await Hm(`showTab('age')`);
+  await sleep(150);
+  ok('opened again: no card, the page is there at once', !(await ev(`!!document.querySelector('#paneAge .adl')`)));
 
   console.log('== (f) the page after it, and the off switch ==');
   await Hm(`showTab('dash')`);

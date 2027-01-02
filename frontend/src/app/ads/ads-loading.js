@@ -1,6 +1,7 @@
 /* ================= ADS · LOADING: the one loading screen of the Advertising pages (22 Dec 2026) =================
  * Screens: the pages of the Advertising menu (Today, Overview, Product Performance, Live vs Last Year, Search Term Analysis,
- * Campaigns, N-Gram Analysis, Placement, Dayparting, PPC History, Deal Calendar, Inventory Guard) — no other page uses it.
+ * Campaigns, N-Gram Analysis, Placement, Dayparting, PPC History, Deal Calendar, Inventory Guard). Any other page can have the same card
+ * (2 Jan 2027, Inventory Age the first): it gives adsLoadOn its own words and the element the card stands after (words, after).
  * WHY: until its figures were in, each page showed something else: N-Gram Analysis a red "No answer from the backend" (it was
  * drawn once before the reading had started), Search Term Analysis and Placement an empty table, Live vs Last Year cards full
  * of "—", the others one grey line.
@@ -93,13 +94,14 @@ function adlCard(T) {
 }
 /** Show the page's loading card, or bring the one on screen up to date.
  *  steps: [{ t: words, s: 'done' | 'now' | 'wait' }] (none: one read); n, of: the reads in and all of them (default: the
- *  steps); note: words when a read is tried again; why: the last try's reason (its tip). */
+ *  steps); note: words when a read is tried again; why: the last try's reason (its tip).
+ *  words: [title, line under it, outline] and after: a selector in the page, from a page that is not in ADL_TXT. */
 function adsLoadOn(tab, o) {
   o = o || {};
-  const pane = adlPane(tab), T = ADL_TXT[tab];
+  const pane = adlPane(tab), T = o.words || ADL_TXT[tab];
   if (!pane || !T || typeof document === 'undefined' || !document.createElement) return;
   // Product Performance draws its whole page into one box, its bar included; the others have their bar in the page.
-  const bar = pane.querySelector(tab === 'ppcn' ? '.px-toolbar' : '.pk-controls');
+  const bar = pane.querySelector(o.after || (tab === 'ppcn' ? '.px-toolbar' : '.pk-controls'));
   if (!bar) return;
   let el = ADL[tab];
   if (!el) el = adlCard(T);
