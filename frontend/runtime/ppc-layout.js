@@ -820,7 +820,8 @@
   }
   // 8. never "old" while the page is still loading, and never green over an old copy: grey until both are over (dotState).
   function freshState(t, pane) {
-    const F = (PAGES[t] || {}).stock ? null : app('fresh', t), own = ownState(t, pane, F);
+    if ((PAGES[t] || {}).stock) return { level: 'none', words: LEVEL_WORDS.none, days: '' };
+    const F = app('fresh', t), own = ownState(t, pane, F);
     const w = (PAGES[t] || {}).old || (t === 'ppcn' ? 'Sessions are behind' : t === 'trends' ? 'The nightly run may be stuck' : 'Part of the data is old');
     return dotState(F, own, w, pageBusy(t, pane));
   }
