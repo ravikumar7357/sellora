@@ -451,10 +451,14 @@ async function runSales() {
   await sleep(600);
   await rawClick('#navMini');
   await sleep(200);
-  await rawClick('#grpDash');                                                               // a module's button stays in sight while the menu folds (the Dashboard is a module of two screens since 2 Jan 2027)
+  // a module's button stays in sight while the menu folds (the Dashboard is a module of two screens since 2 Jan 2027). Its panel may be
+  // shut again when the fold ends (the page measures itself anew), so what is watched is that the click opened it
+  await ev(`(() => { window.__dashOpened = false; const sec = document.getElementById('secDash');
+    new MutationObserver(() => { if (sec.classList.contains('open')) window.__dashOpened = true; }).observe(sec, { attributes: true, attributeFilter: ['class'] }); return true; })()`);
+  await rawClick('#grpDash');
   await sleep(400);
   const c2 = await ev(`window.__during.filter(x => x.on === 'grpDash')`);
-  ok('a click on a module while the menu is still folding opens it (Dashboard)', c2.length === 1 && (await ev(`document.getElementById('secDash').classList.contains('open')`)), { c2, open: await ev(`[...document.querySelectorAll('#sideNav .navsec.open')].map(s => s.id)`) });
+  ok('a click on a module while the menu is still folding opens it (Dashboard)', c2.length === 1 && (await ev(`window.__dashOpened === true`)), { c2, opened: await ev(`window.__dashOpened`) });
   timed('…and the click did land while it was still folding', c2.length === 1 && c2[0].folding, c2);
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });   // the panel it opened is shut again
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
