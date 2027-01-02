@@ -175,6 +175,8 @@ sales/variation-data.js
 sales/variation-sections.js
 sales/variation-insights.js
 sales/variation-motion.js
+sales/hov-calc.js
+sales/hov.js
 core/dashboard-brief.js
 core/dashboard.js
 core/reveal.js

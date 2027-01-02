@@ -13,13 +13,14 @@
 /* ---------- tabs ---------- */
 // Every tab by key. Button id = 'tab' + capId(key), pane id = 'pane' + capId(key). The order matters only
 // for which tab opens first: the first one the account is allowed.
+// 'hov' (2 Jan 2027): Dashboard › Overview (sales/hov.js), every parent's month; with Live vs Last Year's rights (TAB_INHERIT).
 // 'dash' (20 Nov 2026) is the Dashboard (core/dashboard.js): first, so it is the screen that opens after sign-in.
 // 'reimb' (24 Nov 2026): Reimbursement › Overview (reimb/reimb-overview.js), its own menu group and its own right;
 // 'rbclaim': Reimbursement › To Claim (reimb/reimb-claim.js), with the same right (TAB_INHERIT).
 // 'reimbShip' (1 Dec 2026): Reimbursement › Shipments (reimb/reimb-ship.js), with the same right (TAB_INHERIT).
 // 'camp' (17 Dec 2026): Advertising › Campaigns (ads/campaigns.js), read only, with Search Term Analysis's right (TAB_INHERIT).
 // 'budgets' (23 Dec 2026): Advertising › Budgets (ads/budgets.js), with the same right (TAB_INHERIT).
-const TABS = ['dash', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
+const TABS = ['dash', 'hov', 'link', 'new', 'pr', 'sales', 'vins', 'yoy', 'profit', 'sa', 'plaudit', 'ncheck', 'salert', 'fcast', 'atrack', 'kw', 'ba', 'age', 'reimb', 'rbclaim', 'reimbShip', 'health',
   'lrules', 'audit', 'bsr', 'weekly', 'ppcn', 'trends', 'st', 'camp', 'ngram', 'plc', 'daypart', 'budgets', 'ppch', 'deals', 'invguard', 'tiktok', 'carousel', 'opt', 'img',
   'lerr', 'basket', 'lhist', 'fam', 'aplus', 'ipg', 'create'];
 // 'health' → 'Health': a tab key as it appears inside element ids.
@@ -30,7 +31,7 @@ const TAB_ADDR = { plaudit: 'parents' };
 const tabAddr = t => TAB_ADDR[t] || t;                                                            // 'plaudit' → 'parents'
 const tabOfAddr = a => Object.keys(TAB_ADDR).find(t => TAB_ADDR[t] === a) || a;                   // 'parents' → 'plaudit'; anything else as it is
 // The title shown at the top of the page for each tab.
-const TAB_TITLE = { dash: 'Dashboard', link: 'By Amazon Link', new: 'New Product', pr: 'Product Research', kw: 'Keywords', ba: 'Analytics',
+const TAB_TITLE = { dash: 'Dashboard', hov: 'Overview', link: 'By Amazon Link', new: 'New Product', pr: 'Product Research', kw: 'Keywords', ba: 'Analytics',
   age: 'Inventory Age', reimb: 'Reimbursement · Overview', rbclaim: 'Reimbursement · To Claim', reimbShip: 'Reimbursement · Shipments', health: 'Listing Health', lrules: 'Listing Rules', audit: 'Listing Audit', bsr: 'BSR Audit',
   weekly: 'PPC & Organic (old view)', ppcn: 'Product Performance',
   trends: 'Overview', st: 'Search Term Analysis', camp: 'Campaigns', ngram: 'N-Gram Analysis', plc: 'Placement', daypart: 'Dayparting', budgets: 'Budgets', invguard: 'Inventory Guard', ppch: 'PPC History', deals: 'Deal Calendar', sales: 'Sales Dashboard', vins: 'Variation Insights', yoy: 'Live vs Last Year',
@@ -56,7 +57,7 @@ HIDDEN_TABS.forEach(t => $('tab' + capId(t)).classList.add('hide'));
 // Tabs nobody is granted on their own: they come with another tab. Product Performance reads exactly
 // the documents PPC & Organic reads, and the Firestore rules gate those on `weekly` — so granting the
 // new tab by itself would only ever open an empty screen. Kept out of the Access form for that reason.
-const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', camp: 'st', ngram: 'st', daypart: 'st', budgets: 'st', invguard: 'st', vins: 'sales', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History, N-Gram Analysis and Campaigns: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js, ads/campaigns.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
+const TAB_INHERIT = { ppcn: 'weekly', yoy: ['weekly', 'sales'], hov: ['weekly', 'sales'], lhist: 'health', fam: 'health', aplus: 'health', ipg: 'health', create: 'health', ppch: 'st', camp: 'st', ngram: 'st', daypart: 'st', budgets: 'st', invguard: 'st', vins: 'sales', ncheck: 'sales', salert: 'sales', fcast: 'sales', atrack: 'sales', rbclaim: 'reimb', reimbShip: 'reimb' };   // Listing History: with Listing Health (Image Manager, Listing Errors, Listing Rules: listing/listing-history.js); Family & Category Check: with Listing Health (listing/family-check.js); A+ Content: with Listing Health (listing/aplus-audit.js); PPC History, N-Gram Analysis and Campaigns: with Search Term Analysis (ads/ppc-history.js, ads/ngram.js, ads/campaigns.js); Numbers Check, Sales Alerts, Forecast and Action Tracker: with the Sales Dashboard (sales/sales-check.js, sales/sales-alerts.js, sales/forecast.js, sales/tasks.js); Reimbursement › To Claim and Shipments: with Reimbursement › Overview (reimb/reimb-claim.js, reimb/reimb-ship.js)
 
 /* ---------- sidebar: collapsible groups + the 3-line menu button ---------- */
 // Read straight off the markup, so adding a group is an HTML edit and nothing here changes.
@@ -226,6 +227,7 @@ function showTab(which) {
   if (typeof adsCodeWait === 'function' && adsCodeWait(which)) return;
   // --- the screen's own loader: each ensure… lives in that screen's file and loads it on the first visit ---
   if (which === 'dash') ensureDash();     // the Dashboard: what the other screens already hold, no Amazon call
+  if (which === 'hov') ensureHov();       // Dashboard › Overview (sales/hov.js): every parent's month, one backend answer
   if (which === 'kw') loadNiches();       // lazy-load the niche list the first time
   if (which === 'age') ensureAge();       // show the cached snapshot without hitting Amazon
   if (which === 'reimb') ensureReimb();   // Reimbursement › Overview: the backend caches, else the uploaded reports (the sample only with ?sample=1)

@@ -8126,12 +8126,84 @@
      Tokens only: light and dark follow the theme. ===== */
   /* THE MENU BUTTON (the Dashboard): its icon. The sidebar (UI 6, "THE SIDEBAR") draws it like a module, with no screens under it. */
   .navdash{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1.5'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1.5'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1.5'/%3E%3C/svg%3E")}
+  /* Dashboard as a module of two screens (2 Jan 2027): the same icon on the module, and one for each screen. */
+  .navgrp[data-grp="dash"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1.5'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1.5'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1.5'/%3E%3C/svg%3E")}
+  #tabDash{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1.5'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1.5'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1.5'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1.5'/%3E%3C/svg%3E")}
+  #tabHov{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E")}
   /* The logo opens the Dashboard (dashboard.js). */
   .side .brandtile,.side .brandname{cursor:pointer}
   /* ✨ — the animation switch (the Dashboard's, and the one switch of the menu, the top bar and the cards: core/reveal.js),
      beside the theme switch: dimmed when off. */
   .dashfx span{font-size:16px;line-height:1;transition:opacity .15s ease}
   .dashfx[aria-pressed="false"] span{opacity:.35;filter:grayscale(1)}
+
+  /* ===== DASHBOARD › OVERVIEW (2 Jan 2027, app/sales/hov.js) =====
+     Every parent's month, and new launches against old products. Scoped to #paneHov: no other screen changes. Tokens only, so
+     light and dark follow the theme. Three cards side by side, one under another on a phone; the table scrolls inside its card. */
+  #paneHov .hov{display:flex;flex-direction:column;gap:14px;min-width:0}
+  #paneHov .hov-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 14px}
+  #paneHov .hov-only{font-size:14px;color:var(--ink)}
+  #paneHov .hov-month{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
+  #paneHov .hov-month select{height:36px;min-width:128px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--input);color:var(--ink);font:inherit;font-weight:500}
+  #paneHov .hov-asof{margin-left:auto;font-size:12.5px;color:var(--muted)}
+  #paneHov .hov-notes{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+  #paneHov .hov-note.is-miss{padding:9px 12px;border-radius:var(--r-sm);background:var(--warn-bg);color:var(--warn-ink)}
+  #paneHov .hov-note.is-miss b{color:inherit}
+  #paneHov .hov-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  #paneHov .hov-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:16px 16px 12px;border-top:3px solid var(--line)}
+  #paneHov .hov-card.hov-all{border-top-color:var(--brand)}
+  #paneHov .hov-card.hov-neu{border-top-color:var(--warn)}
+  #paneHov .hov-card.hov-old{border-top-color:var(--accent)}
+  #paneHov .hov-tag{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  #paneHov .hov-count{margin:0;font-size:13px;color:var(--ink)}
+  #paneHov .hov-count small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+  #paneHov .hov-big{font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+  #paneHov .hov-pace{margin:0;font-size:12.5px;color:var(--muted)}
+  #paneHov .hov-mv{display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+  #paneHov .hov-mv.is-good{color:var(--accent-ink)}
+  #paneHov .hov-mv.is-bad{color:var(--bad-ink)}
+  #paneHov .hov-pace .hov-mv.is-good,#paneHov .hov-pace .hov-mv.is-bad{padding:1px 8px;border-radius:var(--r-pill);font-weight:700}
+  #paneHov .hov-pace .hov-mv.is-good{background:var(--accent-bg)}
+  #paneHov .hov-pace .hov-mv.is-bad{background:var(--bad-bg)}
+  #paneHov table.hov-mini{width:100%;border-collapse:collapse;font-size:13px;margin-top:2px}
+  #paneHov table.hov-mini th,#paneHov table.hov-mini td{padding:6px 4px;border-bottom:1px dashed var(--line);text-align:left;font-weight:500;color:var(--ink)}
+  #paneHov table.hov-mini thead th{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;border-bottom:1px solid var(--line)}
+  #paneHov table.hov-mini .num{text-align:right;font-variant-numeric:tabular-nums}
+  #paneHov table.hov-mini tbody tr:first-child th,#paneHov table.hov-mini tbody tr:first-child td{font-weight:700}
+  #paneHov table.hov-mini .hov-was{color:var(--muted)}
+  #paneHov .hov-na{color:var(--faint);cursor:help}
+  #paneHov .hov-bars{display:flex;align-items:flex-end;gap:5px;height:44px;margin-top:6px}
+  #paneHov .hov-bar{flex:1 1 0;min-width:4px;border-radius:3px 3px 0 0;background:var(--line)}
+  #paneHov .hov-bar.on{background:var(--brand)}
+  #paneHov .hov-tcard{padding:0;overflow:hidden}
+  #paneHov .hov-h{margin:0;padding:14px 16px 10px;font-size:15px;font-weight:700;color:var(--ink)}
+  #paneHov .hov-wrap{overflow:auto;max-height:72vh}
+  #paneHov table.hov-tbl thead th{cursor:pointer;white-space:nowrap;user-select:none}
+  #paneHov table.hov-tbl thead th.is-sorted{color:var(--ink)}
+  #paneHov table.hov-tbl .hov-arw{margin-left:4px;color:var(--brand-ink);font-size:12px}
+  #paneHov table.hov-tbl td{padding:9px 12px;white-space:nowrap;background:var(--card)}
+  #paneHov table.hov-tbl .hov-prod{white-space:normal;min-width:240px;max-width:420px}
+  #paneHov table.hov-tbl tr.hov-prow{cursor:pointer}
+  #paneHov table.hov-tbl tr.hov-prow:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--brand)}
+  #paneHov table.hov-tbl tr.hov-prow .hov-prod{display:flex;align-items:flex-start;gap:8px}
+  #paneHov .hov-caret{flex:none;margin-top:2px;color:var(--muted);transition:transform .15s ease}
+  #paneHov tr.hov-prow.is-open .hov-caret{transform:rotate(90deg)}
+  #paneHov .hov-name{display:block;min-width:0}
+  #paneHov .hov-name b{display:block;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #paneHov .hov-name small{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+  #paneHov table.hov-tbl tr.hov-kid td{background:var(--soft);font-size:12.5px}
+  #paneHov table.hov-tbl tr.hov-kid .hov-prod{padding-left:40px}
+  #paneHov table.hov-tbl tr.hov-kid .hov-name b{font-family:ui-monospace,monospace;font-weight:500}
+  #paneHov .hov-new{display:inline-block;margin-left:6px;padding:0 7px;border-radius:var(--r-pill);background:var(--warn-bg);color:var(--warn-ink);font-size:12px;font-weight:700}
+  #paneHov table.hov-tbl tfoot td{white-space:nowrap}
+  @media (max-width:1100px){#paneHov .hov-cards{grid-template-columns:1fr}}
+  @media (max-width:860px){
+    #paneHov .hov-asof{margin-left:0;flex-basis:100%}
+    #paneHov .hov-controls .seg{flex-wrap:wrap}
+    #paneHov table.hov-tbl .hov-prod{min-width:170px}
+    #paneHov .hov-big{font-size:26px}
+  }
+  @media (prefers-reduced-motion:reduce){#paneHov .hov-caret{transition:none}}
 
   /* ===== UI 4 (17 Dec 2026): THE MENU AS REAL LINKS, AND ONE CHART KIT =====
      Every menu item is an <a class="nav" href="#st"> (same id and class): it looks exactly like the button it was; a plain click
