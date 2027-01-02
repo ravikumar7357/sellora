@@ -162,6 +162,7 @@ let H = null;
   await until(`/Could not load the stock reports/.test(document.getElementById('ageUnread').textContent)`, 8000, 'the page says it');
   const f1 = await ev(seen);
   ok('neither brand could be read: said in the page\'s place, with Try again; no "No snapshot yet" and no empty table', /Could not load the stock reports/.test(f1.say) && /Try again/.test(f1.say) && !f1.none && !f1.table, f1);
+  await until(`/could not be read/.test(document.querySelector('.sx-dot-btn .sx-dot-txt').textContent)`, 8000, 'the dot').catch(() => {});
   const d1 = await ev(DOT);
   ok('…and the dot is red and says so', d1.level === 'red' && d1.words === 'A stock report could not be read', d1);
   await shot('inventory-age-unread');
