@@ -389,7 +389,7 @@ const down = () => offline();
     const load = text.slice(text.indexOf('async function loadHealthCache'), text.indexOf("// Write one brand's snapshot"));
     const snap = n => ({ at: { toDate: () => new Date(2026, 11, 25) }, rows: [n] }), said = () => C.run(`JSON.stringify(pkListsBad(true).map(x => x.what))`);
     const C = cut({ app: { store: { 'health/SP': snap('sp'), 'health/CPC': snap('cpc') } } });
-    C.run(`${lh}\nvar unpackRow = r => r, hMsg = () => {}; BRAND_NAME = { SP: 'Ridhi', CPC: 'CPC' }; HEALTH.SP = HEALTH.CPC = null;\n${load}\n`);
+    C.run(`${lh}\nvar unpackRow = r => r, hMsg = () => {}; HEALTH.SP = HEALTH.CPC = null;\n${load}\n`);
     C.net.bad = n => (n === 'health/CPC' ? offline() : null);
     // this browser's ListingMatch copy fills a brand with no snapshot: rows, without the snapshot's time
     C.run(`lmEnsure = async () => {}; lmHealthApply = () => { if (!HEALTH.CPC) HEALTH.CPC = { at: null, rows: ['from the copy'] }; };`);

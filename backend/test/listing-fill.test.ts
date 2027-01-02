@@ -2,7 +2,7 @@
  * TIMERS = 1 with MIRROR_SKIP = the six listing caches. Checked here, with stand-ins only (no Amazon, no Supabase, no
  * network): which of the REAL core + module jobs the scheduler plans (lm, apm, kws + the mirror, the trim, erpCopy; never a
  * PPC / sales timer, style or the reimbursement jobs), that the mirror skips only the listing names and still copies every
- * PPC / ads and sales cache, and that the droplet's health command names the same six caches. */
+ * PPC / ads and sales cache. (Which names the droplet's health command allows: agreed-names.test.ts.) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -106,11 +106,7 @@ test('the mirror skips only the listing caches (and the lm tabs lmMeta names) an
   assert.equal(res.rows, rest.length);
 });
 
-test('the droplet: health names the same six caches; compose forces TIMERS = 1 with AMAZON_WRITES and MAIL_OUT at 0', () => {
-  const sellora = readFileSync(new URL('../../infra/server/sellora', import.meta.url), 'utf8');
-  const m = sellora.match(/const LISTING = (\[[^\]]*\]);/);
-  assert.ok(m);
-  assert.deepEqual(JSON.parse(m[1]!), [...LISTING_FROM_AMAZON]);
+test('the droplet: compose forces TIMERS = 1 with AMAZON_WRITES and MAIL_OUT at 0; the runbook gives the line', () => {
   const compose = readFileSync(new URL('../../infra/server/docker-compose.yml', import.meta.url), 'utf8');
   for (const [k, v] of [['AMAZON_WRITES', '0'], ['MAIL_OUT', '0'], ['TIMERS', '1']]) assert.match(compose, new RegExp('^ {6}' + k + ': "' + v + '"$', 'm'));
   const doc = readFileSync(new URL('../../docs/fill-listing.md', import.meta.url), 'utf8');
