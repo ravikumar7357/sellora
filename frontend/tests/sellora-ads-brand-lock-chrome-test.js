@@ -79,17 +79,24 @@ let H = null;
   });
 
   await part('Inventory Guard: an account of one brand', async () => {
-    await go(RIDHI);
-    await open('invguard', 15000);
+    // Stock of both brands, and the right to read it (Listing Health's)
+    const at = new Date().toISOString(), none = (...k) => Object.fromEntries(k.map(x => [x, [0, 0]]));
+    const STOCK = { 'stock/SP': { m: { 'RUN-01': 0, 'NAP-01': 50, 'MAT-01': 4000 }, rsv: none('RUN-01', 'NAP-01', 'MAT-01'), a: { 'RUN-01': 'B0RUNNER01', 'NAP-01': 'B0NAPKIN01', 'MAT-01': 'B0MAT00001' }, n: 3, at },
+      'stock/CPC': { m: { 'CPC-NAVY-18': 0, 'CPC-OLIVE-18': 20 }, rsv: none('CPC-NAVY-18', 'CPC-OLIVE-18'), a: { 'CPC-NAVY-18': 'B0CPCNAVY1', 'CPC-OLIVE-18': 'B0CPCOLIV1' }, n: 2, at } };
+    const guard = async brands => { await go({ 'perms/tester@example.com': { admin: false, tabs: ['trends', 'st', 'health'], brands } }, STOCK); await open('invguard', 15000);
+      await until(`!!document.querySelector('#igMain [data-igbox]')`, 30000, 'the boxes of Inventory Guard'); };
+    await guard(['SP']);
     const look = () => ev(`(s => ({ picks: [...s.options].map(o => o.value).join(), on: s.value, shut: s.disabled, parts: document.querySelectorAll('#igMain [data-igb]').length, other: /Cotton Print Club/.test(document.getElementById('paneInvguard').innerText) }))(document.getElementById('igBrand'))`);
     const mine = x => x.picks === 'SP' && x.on === 'SP' && x.shut && x.parts === 0 && !x.other;
-    await until(`!!document.querySelector('#igMain .ig-first, #igMain [data-igbox]')`, 30000, 'the boxes of Inventory Guard');
     const plain = await look();
     ok('opened: Ridhi only, and no other brand to pick', mine(plain), plain);
     await ev(`location.hash = 'invguard?brand=CPC'`);
     await sleep(1200);
     const link = await look();
     ok('…the same by a link for the other brand', mine(link), link);
+    await guard([]);
+    const both = await look();
+    ok('…an account with no brand picked: both, as before', both.picks === 'ALL,SP,CPC' && both.on === 'ALL' && !both.shut && both.parts > 1 && both.other, both);
   });
 
   await part('on: the other brand is view only', async () => {
