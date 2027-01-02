@@ -2,12 +2,16 @@
  * Screens: none of its own. Product Performance (ads/ppc-new.js, where all of this stood until today), the Campaign builder, Campaigns' Parents, and
  * any page that names a product: each one shows the same photo, the same sub-category and the same category for it.
  * A product here is { key, asins, brand, parent, title, old }: key its ASIN or its parent's, asins the ASINs under it.
- * Main functions: pdCalled (what to call it), pxNameOf (sub-category), pxCatOf + pxCatFill (category), pxImages + pxPic + pxSize (photo, colour and size).
+ * Main functions: pdCalled (what to call it), PD_AGAIN (a page to draw again when more is known), pxNameOf (sub-category), pxCatOf + pxCatFill (category), pxImages + pxPic + pxSize (photo, colour and size).
  * The px names and the key in the browser are Product Performance's own, kept, because the pages above call them. */
 
 /** What a page calls a product: how 'sub' (the default) its sub-category, 'cat' its category; where the one asked for is not known, its category, then its title.
  *  Product Performance opens on its category (PX.nm) and has the switch; other pages start on the sub-category. */
 const pdCalled = (e, how = 'sub') => (how === 'sub' && pxNameOf(e)) || pxCatOf(e) || String((e && (e.title || e.key)) || '').replace(/^~\s*/, '');
+
+// Pages that draw again when photos or categories come in: each adds its own function here, which looks whether its page is on screen.
+const PD_AGAIN = [];
+const pdAgain = () => PD_AGAIN.forEach(f => f());
 
 /* Pictures come from Image Manager's snapshot, which the rules open only to Image Manager and Listing
  * Errors. Anyone else gets a lettered tile — never an error, since a missing picture loses nothing. */
@@ -27,7 +31,7 @@ async function pxImages() {
       });
     } catch (e) { /* no pictures for that brand — tiles instead */ }
   }
-  if (TAB_NOW === 'ppcn') pxRender();
+  pdAgain();
 }
 // The picture tile for a product: the first ASIN with a picture, else a lettered tile.
 // tip: the words shown when the mouse is on it (the table: the long title, which the row no longer spells out).
@@ -115,6 +119,6 @@ async function pxCatFill() {
     const v = {};
     Object.keys(now).forEach(a => { v[now[a]] = (v[now[a]] ? v[now[a]] + ' ' : '') + a; });
     try { localStorage.setItem(PX_CAT_KEY, JSON.stringify({ at: Date.now(), v })); } catch (e) { /* this visit only */ }
-    if (TAB_NOW === 'ppcn') pxRender();
+    pdAgain();
   } catch (e) { /* the titles stay */ } finally { PX_CAT_BUSY = false; }
 }

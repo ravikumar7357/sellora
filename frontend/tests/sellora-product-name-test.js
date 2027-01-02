@@ -32,8 +32,11 @@ const run = code => vm.runInContext(code, C);
 
   console.log('== the category ==');
   eq('not read yet: none', run('pxCatOf(P1)'), '');
+  run('globalThis.drawn = 0; PD_AGAIN.push(() => { drawn++; })');
+  await run('pxCatFill()');
   await run('pxCatFill()');
   eq('the type most of its ASINs have, in plain words; kept in this browser for the next visit', [run('pxCatOf(P1)'), Object.keys(kept)], ['Tablecloth', ['pxCats']]);
+  eq('…a page that asked for it draws again when they come in, and not when nothing changed', run('drawn'), 1);
 
   console.log('== what a page calls it ==');
   eq('the sub-category unless the page asks for the category', run(`[pdCalled(P1), pdCalled(P1, 'sub'), pdCalled(P1, 'cat')]`), ['Round Tablecloth', 'Round Tablecloth', 'Tablecloth']);

@@ -915,6 +915,7 @@ function pxLookup() {
   return PX_LOOK;
 }
 // Pictures (pxImages, pxPic, pxSize), category (pxCatOf, pxCatFill) and sub-category (pxNameOf): core/product.js, one rule for every page.
+PD_AGAIN.push(() => { if (TAB_NOW === 'ppcn') pxRender(); });
 
 // What the rows call a product, as the switch over the table says (PX.nm): its category (Palak ma'am's of 22 Dec, what the page opens
 // on) or its sub-category. "What moved" and a sort by Product follow it; the search finds both words whichever is on.
