@@ -6,6 +6,10 @@
  *   sales, units, orders   cache monthAsin (timers/months.ts): the Orders per SKU and month, from January 2025
  *   ad spend, ad sales     cache monthAds (uploads.ts): the Ads console's "Advertised product" reports somebody uploaded.
  *                          A MONTH WITH NO REPORT HAS NO AD FIGURE: null, never 0 (the page says "no report yet")
+ *                          — unless Sellora's own nightly read covers it: cache adsAsinDay holds Sponsored Products per
+ *                          ASIN and day for the last 45 days (30-day ad sales). A month with no uploaded report whose days
+ *                          are ALL inside it (the month still running: its days so far) takes its ad figures from there,
+ *                          type 'auto'. An uploaded report always wins. A month only partly inside it stays null
  *   the parent             the catalog's ParentASIN (core/db/catalog.ts), looked up by SKU, then by ASIN
  *   Amazon's own totals    caches matchBiz (Business Reports) and matchAds (Campaign Manager), per day: added up per month
  *                          so the page can show how far our total is from Amazon's
@@ -54,7 +58,14 @@ export interface HovIn {
   biz: HovJ | null;
   mAds: HovJ | null;
   from: string;
+  /** adsAsinDay.d[brand]: { asin: { 'yyyy-MM-dd': [impressions, clicks, spend, orders, sales] } }, its first day, and the month still running. */
+  adDays?: HovJ | null;
+  adFrom?: string;
+  cur?: string;
 }
+
+/** The last day of a yyyy-MM. */
+export const hovLastDay = (ym: string): string => ym + '-' + String(new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0');
 
 /** Amazon's days added up per month: [sales, units, days, last day]. */
 export function hovBizMonths(biz: HovJ | null): HovJ {
@@ -114,6 +125,23 @@ export function hovBuild(x: HovIn): HovJ {
     for (const t of types) for (const r of x.ads![ym][t]) {
       const a = up(r[0]) || skuAsin.get(String(r[1] ?? '')) || ''; if (!a) continue;
       const v = m.get(a) || [0, 0]; v[0] += Number(r[2]) || 0; v[1] += Number(r[3]) || 0; m.set(a, v);
+    }
+  }
+  // Sellora's own nightly read, for the months with no uploaded report that lie wholly inside it
+  let adTo = '';
+  const D = x.adDays || {}, adFrom = String(x.adFrom || '');
+  for (const a of Object.keys(D)) for (const day of Object.keys(D[a] || {})) if (day > adTo) adTo = day;
+  if (adFrom && adTo) {
+    const inside = (ym: string) => adFrom <= ym + '-01' && (ym === x.cur ? adTo >= ym + '-01' : adTo >= hovLastDay(ym));
+    const auto = new Set<string>();
+    for (let ym = adFrom.slice(0, 7); ym <= adTo.slice(0, 7); ym = hovYmAdd(ym, 1)) if (!adTypes[ym] && inside(ym)) auto.add(ym);
+    for (const ym of auto) { adTypes[ym] = ['auto']; adOf[ym] = new Map(); }
+    if (auto.size) for (const asin of Object.keys(D)) {
+      const a = up(asin);
+      for (const day of Object.keys(D[asin] || {})) {
+        const m = adOf[day.slice(0, 7)]; if (!m || !auto.has(day.slice(0, 7))) continue;
+        const r = D[asin][day], v = m.get(a) || [0, 0]; v[0] += Number(r[2]) || 0; v[1] += Number(r[4]) || 0; m.set(a, v);
+      }
     }
   }
   // month → child key → [sales, units, orders of its SKUs]
@@ -190,6 +218,6 @@ export function hovBuild(x: HovIn): HovJ {
     }
     kids[ym] = list.sort((a, b) => (a[0] as number) - (b[0] as number) || (b[3] as number) - (a[3] as number) || (String(a[1]) < String(b[1]) ? -1 : 1));
   }
-  return { brand: x.brand, from: x.from, month: x.month, prev, months, parents, m, kids, ads: adTypes, orders: B.o || {},
+  return { brand: x.brand, from: x.from, month: x.month, prev, months, parents, m, kids, ads: adTypes, adTo, orders: B.o || {},
     amz: hovBizMonths(x.biz), amzAds: hovAdMonths(x.mAds) };
 }

@@ -45,6 +45,19 @@ test('hov:months — normal, both brands: the months by parent, the children of 
   await s.app.close();
 });
 
+test('hov:months — a month with no uploaded report that lies wholly inside the nightly ad read (adsAsinDay) takes its ad figures from it', async t => {
+  fixClock(t);
+  const st = await stores();
+  await st.docs.write('main', 'adsAsinDay', { at: '2026-12-08 10:00', from: '2026-10-25', d: { SP: { A1: { '2026-12-01': [10, 1, 2.5, 1, 9], '2026-12-07': [10, 1, 1.5, 0, 0], '2026-11-30': [1, 1, 99, 1, 99] } }, CPC: {} } });
+  const s = await salesServer(st);
+  const r = await s.get('route=hov:months&brand=SP&month=2026-12');
+  assert.deepEqual(r.ads, { '2026-11': ['sp'], '2026-12': ['auto'] }, 'November keeps its uploaded report; December (still running) comes from the nightly read');
+  assert.deepEqual(r.m['2026-12'], [[0, 100, 3, 3, 2, 4, 9]]);
+  assert.deepEqual(r.m['2026-11'], [[0, 100, 4, 4, 1, 12, 30]]);
+  assert.equal(r.adTo, '2026-12-07');
+  await s.app.close();
+});
+
 test('hov:months — an answer is kept 5 minutes: many pages at once cost one read of the stores', async t => {
   fixClock(t);
   const st = await stores(), s = await salesServer(st);

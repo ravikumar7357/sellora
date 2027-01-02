@@ -1,7 +1,7 @@
 /* DASHBOARD › OVERVIEW — GET ?route=hov:months&brand=SP|CPC&month=YYYY-MM (NEW, 2 Jan 2027, Vishesh; no Apps Script original).
  *
  * ONE prepared answer for the page: a brand's months by parent, and the children of the chosen month and the one before.
- * Read only: four cache tabs (monthAsin, monthAds, matchBiz, matchAds) and the brand's catalog. Nothing is asked of Amazon
+ * Read only: five cache tabs (monthAsin, monthAds, adsAsinDay, matchBiz, matchAds) and the brand's catalog. Nothing is asked of Amazon
  * and nothing is written. The sums are overview-calc.ts's.
  *
  * An answer is kept for 5 minutes in this process (the caches change a few times a day), so many people opening the page
@@ -27,10 +27,12 @@ export async function hovMonths_(d: SalesDeps, brandIn: unknown, monthIn: unknow
   if (hit && d.now() - hit.at < HOV_KEEP_MS) return hit.v;
   const sales: J = (await cacheRead_(d, 'monthAsin')) || {}, ads: J = (await cacheRead_(d, 'monthAds')) || {};
   const biz: J = (await cacheRead_(d, 'matchBiz')) || {}, mAds: J = (await cacheRead_(d, 'matchAds')) || {};
+  const days: J = (await cacheRead_(d, 'adsAsinDay')) || {};
   const catalog: HovCatLine[] = d.catalog ? await d.catalog.rows(brand) : [];
   const out: J = { ok: true, at: sales.at || '', day: sales.day || '', cur, adsAt: ads.at || '', amzAt: biz.at || '', catalog: catalog.length,
     ...hovBuild({ brand, month, sales: (sales.d || {})[brand] || null, ads: (ads.d || {})[brand] || null, catalog,
-      biz: (biz.d || {})[brand] || null, mAds: (mAds.d || {})[brand] || null, from: sales.from || LIVE_MONTHS_FROM }) };
+      biz: (biz.d || {})[brand] || null, mAds: (mAds.d || {})[brand] || null, from: sales.from || LIVE_MONTHS_FROM,
+      adDays: (days.d || {})[brand] || null, adFrom: String(days.from || ''), cur }) };
   if (sales.d) kept.set(key, { at: d.now(), v: out });      // an empty store is asked again next time
   return out;
 }

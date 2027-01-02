@@ -112,6 +112,6 @@ ok('the Dashboard still opens first', /const TABS = \['dash',/.test(NAV));
 ok('nav.js opens it', /if \(which === 'hov'\) ensureHov\(\);/.test(NAV) && /async function ensureHov\(\)/.test(PAGE));
 ok('its two files are in the page, the sums first', ORDER.indexOf('sales/hov-calc.js\n') > 0 && ORDER.indexOf('sales/hov-calc.js\n') < ORDER.indexOf('sales/hov.js\n'));
 ok('it only reads: one GET route, no write', /baCall\(\{ route: 'hov:months'/.test(PAGE) && !/setDoc|updateDoc|deleteDoc|method:\s*'POST'/.test(PAGE));
-ok('a missing ad figure is drawn as a dash with its reason', /No ad report for/.test(PAGE) && /hovNoAd/.test(PAGE));
+ok('a missing ad figure is drawn as a dash with its reason', /No ad figures per product for/.test(PAGE) && /hovNoAd/.test(PAGE));
 
 process.exit(fail ? 1 : 0);

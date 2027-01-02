@@ -3,7 +3,7 @@
  * address blocked. Nothing real is reached or saved.
  * What it checks: a copy that still asks the old backend says so in plain words, with Try again; the menu (Dashboard is a module
  * of two screens), the trail and the title; the three cards against the made-up figures worked out by sales/hov-calc.js; a month
- * with no ad report shows dashes and says why, a month with one shows the figures; a parent unfolds to its children by click
+ * with no ad figures shows dashes and says why, a month with one shows the figures; a parent unfolds to its children by click
  * and by key; Ridhi, CPC and My Whimsical Corner, and the address that keeps the choice; the month choice; one backend call per
  * brand and month and nothing but reads; no sideways scroll at 1440, 1170, 760 and 390 px; every text readable, none under
  * 12 px, in light and dark.
@@ -91,7 +91,7 @@ const money = v => '$' + Math.round(v).toLocaleString('en-US');
 let H = null;
 (async () => {
   H = await start();
-  const { ev, Hm, until, txt, click, shot, size, theme, MODE } = H;
+  const { ev, until, txt, click, shot, size, theme, MODE } = H;
   MODE.answer = answer;
   const drawn = () => until(`!!document.querySelector('#paneHov .hov-cards') && !document.querySelector('#paneHov .pk-loading')`, 20000, 'the Overview drawn');
   const sideways = () => ev(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
@@ -127,7 +127,7 @@ let H = null;
   ok('new and old add up to the whole', Math.abs(V.cards.neu.now.s + V.cards.old.now.s - V.total.s) < 0.01 && V.cards.neu.parents > 0 && V.cards.old.parents > 0);
   ok('the month before is beside it', c[0].rows[0][2] === money(V.totalWas.s), [c[0].rows[0], money(V.totalWas.s)]);
   ok('no ad report this month: ad sales, ad spend, ACoS and TACoS are dashes, never $0 or 0%', c.every(x => [1, 2, 3, 4].every(i => x.rows[i][1] === '—')), c[0].rows);
-  ok('…and the page says why', /No ad report for .* yet/.test(await txt('#paneHov .hov-notes')), await txt('#paneHov .hov-notes'));
+  ok('…and the page says why', /No ad figures per product for .* yet/.test(await txt('#paneHov .hov-notes')), await txt('#paneHov .hov-notes'));
   ok('the month before has its report: figures there', c[0].rows[1][2] === money(V.totalWas.as) && c[0].rows[2][2] === money(V.totalWas.sp), c[0].rows);
   ok('the page compares the whole account with Amazon\'s own total', /Amazon's Business Reports/.test(await txt('#paneHov .hov-notes')));
   ok('every parent with a sale has a row, best seller first', J(await rowKeys()) === J(V.rows.slice().sort((a, b) => b.now.s - a.now.s || (a.k < b.k ? -1 : 1)).map(r => r.k)), await rowKeys());
@@ -156,7 +156,7 @@ let H = null;
   c = await cards();
   ok('the month before, whole: its ad figures and ratios are shown', c[0].rows[0][1] === money(VP.total.s) && c[0].rows[1][1] === money(VP.total.as) && c[0].rows[2][1] === money(VP.total.sp)
     && c[0].rows[3][1] === VP.total.acos.toFixed(1) + '%' && c[0].rows[4][1] === VP.total.tacos.toFixed(1) + '%', [c[0].rows, VP.total]);
-  ok('…and no "no ad report" line', !/No ad report/.test(await txt('#paneHov .hov-notes')));
+  ok('…and no "no ad figures" line', !/No ad figures per product/.test(await txt('#paneHov .hov-notes')));
   ok('the address keeps the month', /#hov\?.*month=/.test(await ev('location.hash')), await ev('location.hash'));
   ok('one call for this month and one for that: nothing asked twice', J(ASKED) === J(['SP|', 'SP|' + PREV]), ASKED);
 

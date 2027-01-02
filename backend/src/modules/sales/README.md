@@ -264,9 +264,9 @@ migration `0021_page_data_private.sql` takes the anonymous right away (docs/runb
 for the page `frontend/src/app/sales/hov.js`: the brand's parents (with the month of their first sale, and `g: 'mwc'` for
 My Whimsical Corner in CPC's account), every month's figures per parent, the children of the month asked and the one
 before, the ad report types uploaded per month, the brand's own order count, and Amazon's own month totals to compare
-with. Read only: the cache tabs `monthAsin`, `monthAds`, `matchBiz`, `matchAds` and the brand's catalog. No Amazon call,
+with. Read only: the cache tabs `monthAsin`, `monthAds`, `adsAsinDay`, `matchBiz`, `matchAds` and the brand's catalog. No Amazon call,
 nothing written. An answer is kept 5 minutes in memory. No month = the month running (Pacific).
-- A month with no uploaded ad report has `null` ad figures, never 0.
+- Ad figures per product: the month's uploaded report (`monthAds`); with none, the nightly read `adsAsinDay` (Sponsored Products, by day, 45 days) when the whole month lies inside it (type `auto`; the running month: its days so far). A month with neither has `null` ad figures, never 0, and never a part of a month.
 - A listing in the catalog with no parent is its own row; a listing the catalog no longer has goes under the one row `GONE`.
 - A parent's orders are its children's added up (an order with two sizes counts twice); `orders` is the brand's own count.
 No Apps Script function, so no parity.

@@ -87,6 +87,26 @@ test('hov: ad figures only for a month with an uploaded report — null otherwis
   assert.deepEqual(r.kids['2026-11'][0].slice(6, 8), [null, null]);
 });
 
+test('hov: with no uploaded report, a month wholly inside Sellora\'s own nightly read takes its ad figures from there; a month partly inside stays null', () => {
+  const day = (spend: number, sales: number) => [100, 5, spend, 1, sales];
+  // the nightly read starts on 17 November: all of December and January so far are inside, November is not
+  const adDays = { A1: { '2026-11-20': day(9, 30), '2026-12-01': day(2, 10), '2026-12-31': day(3.5, 0), '2027-01-01': day(1, 4) }, a2: { '2026-12-15': day(4, 20) }, Z9: { '2026-12-02': day(1, 0) } };
+  const r = build({ adDays, adFrom: '2026-11-17', cur: '2027-01' }), P = r.parents.map((p: { k: string }) => p.k);
+  const row = (ym: string, k: string) => r.m[ym].find((x: number[]) => x[0] === P.indexOf(k));
+  assert.deepEqual(r.ads, { '2026-12': ['auto'], '2027-01': ['auto'] }, 'December whole, January so far; not November');
+  assert.equal(r.adTo, '2027-01-01');
+  assert.deepEqual(row('2026-12', 'P1').slice(5), [9.5, 30], 'A1 2 + 3.5 and A2 4 (an ASIN in small letters is the same ASIN)');
+  assert.deepEqual(row('2026-11', 'P1').slice(5), [null, null], 'November is only partly inside: no figure, never a part of one');
+  assert.deepEqual(row('2026-12', HOV_GONE).slice(5), [1, 0]);
+  assert.equal(r.m['2026-12'].reduce((s: number, x: number[]) => s + x[5]!, 0), 10.5, 'every day of the month is in the total');
+  // an uploaded report for the month always wins
+  const up = build({ adDays, adFrom: '2026-11-17', cur: '2027-01', ads: { '2026-12': { sp: [['A1', 'a1', 7, 21, 1, 1, 1, 1]] } } });
+  assert.deepEqual(up.ads['2026-12'], ['sp']); assert.deepEqual(up.m['2026-12'].find((x: number[]) => x[0] === 0).slice(5), [7, 21]);
+  // a finished month whose last days the read has not reached yet is not shown as whole
+  assert.deepEqual(build({ adDays: { A1: { '2026-12-01': day(2, 10), '2026-12-30': day(1, 1) } }, adFrom: '2026-11-17', cur: '2027-01' }).ads, {});
+  assert.deepEqual(build({ adDays: null, adFrom: '', cur: '2027-01' }).ads, {});
+});
+
 test('hov: My Whimsical Corner is told by the brand or the title, in CPC\'s account only; a parent by most of its listings', () => {
   const c: HovCatLine[] = [
     cat('w1', 'W1', 'PW', 'The Whimsical Corner Quilt'), cat('w2', 'W2', 'PW', 'Quilt', 'THE WHIMSICAL CORNER'), cat('w3', 'W3', 'PW', 'Quilt plain'),
@@ -104,5 +124,5 @@ test('hov: Amazon\'s own days added up per month; empty stores give empty answer
     { '2026-12': [150.3, 6, 2, '2026-12-02'], '2026-11': [9, 1, 1, '2026-11-30'] });
   assert.deepEqual(hovAdMonths({ '2026-12-01': { sp: [1, 2, 10.5], sb: [0, 0, 2], sd: [0, 0, 1] }, '2026-12-02': { sp: [0, 0, 4.25] } }), { '2026-12': [14.75, 2, 1, 2] });
   const e = hovBuild({ brand: 'CPC', month: '2026-12', sales: null, ads: null, catalog: [], biz: null, mAds: null, from: '2025-01' });
-  assert.deepEqual([e.months, e.parents, e.m, e.kids, e.ads, e.amz, e.amzAds], [[], [], {}, {}, {}, {}, {}]);
+  assert.deepEqual([e.months, e.parents, e.m, e.kids, e.ads, e.adTo, e.amz, e.amzAds], [[], [], {}, {}, {}, '', {}, {}]);
 });
