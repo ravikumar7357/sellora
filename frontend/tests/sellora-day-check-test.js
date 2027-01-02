@@ -155,12 +155,12 @@ function days(change) {
     await C.run('salesCheck({ quiet: true })');
     const row = (id, v) => C.run('NC.res').find(r => r.id === id && r.view === v);
     eq('each row says what could not be read, and why', [row('sales-mtd', 'Ridhi').why, row('ads-week', 'CPC').why, row('age-units', 'Both').why],
-      [`The sales history could not be read: ${WHY}.`, `PPC & Organic could not be read: ${WHY}.`, `Inventory Age could not be read: ${WHY}.`]);
-    ok('…after the words that name what is missing, where there are some', row('ovw-sp', 'Ridhi').why.startsWith('Ridhi: Overview ad figures not loaded · Ridhi: PPC & Organic ad figures not loaded — not $0. ') && row('ovw-sp', 'Ridhi').why.endsWith(`could not be read: ${WHY}.`), row('ovw-sp', 'Ridhi').why);
+      [`The sales history could not be read: ${WHY}.`, `The weekly product figures could not be read: ${WHY}.`, `Inventory Age could not be read: ${WHY}.`]);
+    ok('…after the words that name what is missing, where there are some', row('ovw-sp', 'Ridhi').why.startsWith('Ridhi: Overview ad figures not loaded · Ridhi: weekly ad figures per product not loaded — not $0. ') && row('ovw-sp', 'Ridhi').why.endsWith(`could not be read: ${WHY}.`), row('ovw-sp', 'Ridhi').why);
     eq('…and so do the days', C.run('NC.days').filter(r => r.brand === 'Ridhi').map(r => r.result), ['could not be read', 'could not be read', 'could not be read', 'could not be read']);
     C.run('ncRender()');
     const html = C.run("$('ncPane').innerHTML"), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    ok('one line above the checks names them all once, with "Try again"', /The sales history, Amazon's day totals, PPC &amp; Organic, [^.]* and Inventory Age could not be read: [^.]*\. Try again/.test(text) && /data-pkretry="ncheck"/.test(html), text.slice(0, 700));
+    ok('one line above the checks names them all once, with "Try again"', /The sales history, Amazon's day totals, the weekly product figures, [^.]* and Inventory Age could not be read: [^.]*\. Try again/.test(text) && /data-pkretry="ncheck"/.test(html), text.slice(0, 700));
     ok('…no row that failed is called "not loaded"', !/is-skip">not loaded/.test(html) && /is-skip">could not be read/.test(html));
     net.down = false; asked.length = 0;
     await C.run('salesCheck({ quiet: true })');

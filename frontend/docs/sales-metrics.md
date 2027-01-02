@@ -9,7 +9,9 @@ each formula are in that test.
 
 **Words used below.** *PT* = US Pacific time, the "US portal day" Seller Central uses. *Workbook* = the Orders workbooks
 (one per brand) the backend reads. *Seller Central totals* = Amazon's Business Report day totals (matchBiz cache) and ad
-totals (matchAds cache). *Ridhi* = brand key SP. *Both* / *All*: see each rule — they do not mean the same everywhere.
+totals (matchAds cache). *Weekly product figures* = one record per product per week (`WEEKLY` in the code; audit/weekly + weeklyrows/*),
+which Product Performance, Profit & Margin and the Forecast add up. The old PPC & Organic screen first kept them; it has left the menu, so
+neither this file nor the screen sends anyone to it (2 Jan 2027). *Overview* = Advertising › Overview. *Ridhi* = brand key SP. *Both* / *All*: see each rule — they do not mean the same everywhere.
 
 ## The rules (44 numbers)
 
@@ -17,7 +19,7 @@ totals (matchAds cache). *Ridhi* = brand key SP. *Both* / *All*: see each rule �
 
 Money customers ordered for, on the US portal day — before refunds, without tax or shipping.
 
-- **Screens:** Sales Dashboard (every card), Dashboard (Sales MTD / YTD, 90-day line)
+- **Screens:** Sales Dashboard (every card), Dashboard (the headline, the ring, Yesterday, Year to date)
 - **Data source:** Nightly cache "daily" (Orders workbooks), kept in this browser (sd.daily.v1); the live top-up (daily:recent) overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales" (matchBiz cache).
 - **Formula:** sdSum(from, to)[0] = Σ day[0] for from ≤ day ≤ to (inclusive), rounded to the cent after adding.
 - **Day cut-off:** US Pacific (PT) — the "US portal day", the same as Seller Central.
@@ -106,11 +108,11 @@ The 7 complete days ending yesterday, against the same 7 dates last year.
 
 ### WTD (week to date)
 
-Not shown as such. The nearest is PPC & Organic's running week (Sunday → Saturday, "n of 7 days").
+Not shown for sales. The nearest is the Dashboard's "Ad spend this week" (Sunday so far, "n/7 days so far").
 
-- **Screens:** PPC & Organic, Product Performance (running week column)
-- **Data source:** PPC & Organic store (WEEKLY).
-- **Formula:** Σ of the week's cells so far; never compared until the week finishes (wWeekDone).
+- **Screens:** Dashboard (point 3, Advertising)
+- **Data source:** The weekly product figures (WEEKLY).
+- **Formula:** Σ of the week's cells so far; before the week has a complete day, the last finished week instead (DASH_CALC.ads).
 - **Day cut-off:** Weeks start Sunday; "finished" is judged in PT.
 - **Included / excluded:** As PPC weekly sales.
 - **Brands:** As PPC weekly sales.
@@ -121,7 +123,7 @@ Not shown as such. The nearest is PPC & Organic's running week (Sunday → Satur
 
 This month so far INCLUDING today; the %Δ compares complete days only, both years.
 
-- **Screens:** Sales Dashboard, Dashboard (Sales MTD card, ticker)
+- **Screens:** Sales Dashboard, Dashboard (the headline and the ring)
 - **Data source:** As Sales.
 - **Formula:** Value = sdSum(month start, today). %Δ = sdSum(month start, yesterday) vs the same dates last year.
 - **Day cut-off:** PT.
@@ -134,7 +136,7 @@ This month so far INCLUDING today; the %Δ compares complete days only, both yea
 
 This year so far including today; %Δ on complete days, both years.
 
-- **Screens:** Sales Dashboard, Dashboard (Sales YTD card)
+- **Screens:** Sales Dashboard, Dashboard (Year to date)
 - **Data source:** As Sales.
 - **Formula:** Value = sdSum(1 Jan, today). %Δ = sdSum(1 Jan, yesterday) vs the same dates last year.
 - **Day cut-off:** PT.
@@ -147,7 +149,7 @@ This year so far including today; %Δ on complete days, both years.
 
 Last year = the same calendar dates a year earlier; %Δ = (now − LY) ÷ LY.
 
-- **Screens:** Sales Dashboard (cards, period table, monthly table), Dashboard (MTD / YTD cards)
+- **Screens:** Sales Dashboard (cards, period table, monthly table), Dashboard (the headline, the ring, Year to date; Yesterday against the same weekday last year)
 - **Data source:** As Sales (the nightly history holds last year).
 - **Formula:** sdLastYear(date) = year − 1, same month-day. sdDelta / dashDelta: (now − was) ÷ was × 100, ▲ / ▼.
 - **Day cut-off:** PT. 29 Feb has no last-year day.
@@ -160,7 +162,7 @@ Last year = the same calendar dates a year earlier; %Δ = (now − LY) ÷ LY.
 
 Where the month lands if the last 7 complete days keep up.
 
-- **Screens:** Sales Dashboard
+- **Screens:** Sales Dashboard, Dashboard (the headline and the ring)
 - **Data source:** As Sales.
 - **Formula:** MTD to yesterday + (Last 7 days ÷ 7) × (days in month − complete days so far). On the 1st: (Last 7 days ÷ 7) × days in month. Compared with the whole of last month, and with the same number of days of last month.
 - **Day cut-off:** PT.
@@ -186,22 +188,22 @@ Each month this year beside the same month last year.
 
 Sales per ASIN per Sunday→Saturday week, added from the Orders workbooks.
 
-- **Screens:** PPC & Organic, Product Performance (rows), Profit & Margin, Parent Performance, Dashboard (PPC · weekly bars)
-- **Data source:** Cache "weekly" (Orders workbook, per ASIN) merged into Firestore audit/weekly + weeklyrows/* (WEEKLY).
+- **Screens:** Product Performance (rows), Profit & Margin, Parent Performance, Sales Alerts, Forecast
+- **Data source:** Cache "weekly" (Orders workbook, per ASIN) merged into the weekly product figures: audit/weekly + weeklyrows/* (WEEKLY).
 - **Formula:** Σ revenue (col G) of the week's rows per ASIN; a parent adds its children.
 - **Day cut-off:** Weeks keyed by the Sunday; rows dated by the PT purchase date.
 - **Included / excluded:** Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central's.
 - **Brands:** By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.
 - **Rounding:** Cents when added (wAddCell); whole $ on screen.
-- **How fresh:** Nightly; folded in when PPC & Organic / Product Performance / Parent Performance open.
+- **How fresh:** Nightly; folded in when Product Performance or Inventory Guard opens.
 
 ### Ad spend
 
 What the ads cost — Sponsored Products only on most screens; all ad types on Overview.
 
-- **Screens:** PPC & Organic, Product Performance, Dashboard (Ad spend · latest week), Overview, Placement, Search Term Analysis, Profit & Margin
-- **Data source:** PPC & Organic / Product Performance / Profit & Margin / Dashboard: cache adsAsin (Sponsored Products, per ASIN per week) in WEEKLY. Product Performance "All" row: matchAds (SP). Overview: matchAds SP + SB + SD where it holds the day, else SP. Placement: nightly placement cache (SP, 30 days) or settled 7-day pack. Search Term Analysis: target rows (SP, settled 7-day or 30-day pack).
-- **Formula:** Σ cost over the cells / days in view. Dashboard: Σ spend of the newest week in WEEKLY (often still running).
+- **Screens:** Product Performance, Dashboard (point 3, "Ad spend this week"), Overview, Placement, Search Term Analysis, Profit & Margin, Parent Performance
+- **Data source:** Product Performance / Profit & Margin / Parent Performance / Dashboard: cache adsAsin (Sponsored Products, per ASIN per week) in WEEKLY. Product Performance "All" row: matchAds (SP). Overview: matchAds SP + SB + SD where it holds the day, else SP. Placement: nightly placement cache (SP, 30 days) or settled 7-day pack. Search Term Analysis: target rows (SP, settled 7-day or 30-day pack).
+- **Formula:** Σ cost over the cells / days in view. Dashboard: Σ spend of the newest week in WEEKLY (often still running; before it has a complete day, the week before).
 - **Day cut-off:** Report days are PT; weeks Sunday → Saturday.
 - **Included / excluded:** Sponsored Products (+ Brands, Display on Overview where matchAds holds the day).
 - **Brands:** Each brand is its own ads profile; Both = the two added.
@@ -212,7 +214,7 @@ What the ads cost — Sponsored Products only on most screens; all ad types on O
 
 Sales Amazon credits to an ad click.
 
-- **Screens:** PPC & Organic, Product Performance, Overview, Placement, Search Term Analysis
+- **Screens:** Product Performance, Overview, Placement, Search Term Analysis
 - **Data source:** Weekly per ASIN: SP 30-day attributed sales (adsAsin). Product Performance All row: matchAds SP 7-day. Overview: matchAds SP 7-day + SB + SD where held, else SP 30-day. Placement table: 30-day; Placement cards / Search terms: 7-day settled where available.
 - **Formula:** Σ attributed sales over the cells / days.
 - **Day cut-off:** PT report days.
@@ -225,7 +227,7 @@ Sales Amazon credits to an ad click.
 
 Sales not credited to an ad.
 
-- **Screens:** PPC & Organic, Product Performance, Overview
+- **Screens:** Product Performance, Overview
 - **Data source:** From Sales and Ad sales of the same cell / period.
 - **Formula:** max(0, sales − ad sales). Product Performance: over the days the ad report covers only.
 - **Day cut-off:** As its inputs.
@@ -238,26 +240,26 @@ Sales not credited to an ad.
 
 Ad spend ÷ TOTAL sales.
 
-- **Screens:** PPC & Organic, Product Performance, Overview, Profit & Margin, Dashboard (Ad spend card, ticker), Search Term Analysis (Campaign × Product)
+- **Screens:** Product Performance, Overview, Profit & Margin, Parent Performance, Dashboard (point 3 and the TACoS card), Search Term Analysis (Campaign × Product)
 - **Data source:** Ad spend and Sales of that screen.
-- **Formula:** spend ÷ sales × 100 — five variants: PPC & Organic (SP ÷ workbook sales), Product Performance rows (ad-covered days only), PP All row (matchAds SP ÷ Seller Central), Overview (all ad types ÷ Seller Central), PP chart (no overlay).
+- **Formula:** spend ÷ sales × 100 — five variants: Profit & Margin, Parent Performance and the Dashboard (SP ÷ workbook sales), Product Performance rows (ad-covered days only), PP All row (matchAds SP ÷ Seller Central), Overview (all ad types ÷ Seller Central), PP chart (no overlay).
 - **Day cut-off:** As its inputs.
 - **Included / excluded:** As its inputs.
 - **Brands:** As its inputs.
-- **Rounding:** Dashboard / PPC & Organic card: whole % (Math.round); grids 1 decimal under 10 %, else whole; Overview 1 decimal.
+- **Rounding:** Dashboard: whole % (Math.round); grids 1 decimal under 10 %, else whole; Overview 1 decimal.
 - **How fresh:** As Ad spend.
 
 ### ACoS
 
 Ad spend ÷ AD sales.
 
-- **Screens:** PPC & Organic, Product Performance, Overview, Placement, Search Term Analysis
+- **Screens:** Product Performance, Parent Performance, Overview, Placement, Search Term Analysis
 - **Data source:** Ad spend and Ad sales of that screen.
 - **Formula:** spend ÷ ad sales × 100; "—" with no ad sales.
 - **Day cut-off:** As its inputs.
-- **Included / excluded:** Window differs: 30-day (PPC & Organic, Placement table, Campaign × Product), 7-day (PP All row, Placement cards, Search terms), all types (Overview).
+- **Included / excluded:** Window differs: 30-day (Product Performance rows, Parent Performance, Placement table, Campaign × Product), 7-day (PP All row, Placement cards, Search terms), all types (Overview).
 - **Brands:** Per ads profile.
-- **Rounding:** PPC & Organic card whole %; Overview / Placement 1 decimal; Campaign × Product whole %.
+- **Rounding:** Product Performance / Overview / Placement 1 decimal; Campaign × Product whole %.
 - **How fresh:** As Ad sales.
 
 ### ROAS
@@ -277,20 +279,20 @@ Ad sales ÷ ad spend.
 
 The part of sales not credited to ads.
 
-- **Screens:** PPC & Organic (card + Ad % / Organic % grid), Product Performance, Overview
+- **Screens:** Product Performance, Overview
 - **Data source:** Sales and Ad sales.
-- **Formula:** PPC & Organic card: (sales − ad sales) ÷ sales × 100, NOT floored. Grid: 100 − ad %, floored at 0. Overview / PP: max(0, sales − ad sales) ÷ sales.
+- **Formula:** max(0, sales − ad sales) ÷ sales × 100.
 - **Day cut-off:** As its inputs.
 - **Included / excluded:** As its inputs.
 - **Brands:** As its inputs.
-- **Rounding:** Whole % (card); 1 decimal (Overview).
+- **Rounding:** 1 decimal.
 - **How fresh:** As Ad sales.
 
 ### Sessions
 
 Visits to the product pages.
 
-- **Screens:** PPC & Organic, Product Performance, Overview (Sessions box), Parent Performance
+- **Screens:** Product Performance, Overview (Sessions box), Parent Performance
 - **Data source:** Per ASIN per week: Amazon traffic report (cache "sessions"). Overview box and PP All row: Seller Central "Sessions – Total" (matchBiz), else the weekly cache.
 - **Formula:** Σ sessions. A parent adds its children (one visit to two sizes counts twice).
 - **Day cut-off:** Weeks Sunday → Saturday; PT.
@@ -303,7 +305,7 @@ Visits to the product pages.
 
 Two different numbers carry this name — units ÷ sessions, or ad orders ÷ clicks.
 
-- **Screens:** PPC & Organic (CVR = units ÷ sessions), Product Performance ("Unit session %" = units ÷ sessions; "SP conv. rate" = ad orders ÷ clicks), Overview / Placement / Search Term Analysis (CVR = orders ÷ clicks)
+- **Screens:** Parent Performance ("Conversion" = units ÷ sessions; "Ad conversion" = ad orders ÷ clicks), Product Performance ("Unit session %" = units ÷ sessions; "SP conv. rate" = ad orders ÷ clicks), Overview / Placement / Search Term Analysis (CVR = orders ÷ clicks)
 - **Data source:** As the inputs.
 - **Formula:** units ÷ sessions × 100, or (ad) orders ÷ clicks × 100.
 - **Day cut-off:** As its inputs.
@@ -407,7 +409,7 @@ Profit ÷ COGS.
 
 Units in FBA that are 181 days old or more.
 
-- **Screens:** Inventory Age, Dashboard (Aged 181+ tile, ticker)
+- **Screens:** Inventory Age
 - **Data source:** Firestore age/SP, age/CPC — Amazon's FBA inventory planning report, saved on "Refresh both brands" (at most 1,500 rows each).
 - **Formula:** Keep the coarsest age buckets that do not overlap (totalCols); add every bucket STARTING at 181 days or later.
 - **Day cut-off:** The snapshot's time.
@@ -420,7 +422,7 @@ Units in FBA that are 181 days old or more.
 
 Amazon's estimated monthly storage fee for the stock in the snapshot.
 
-- **Screens:** Inventory Age, Dashboard (Aged 181+ tile)
+- **Screens:** Inventory Age
 - **Data source:** age/{brand}: the report's first storage fee / cost / charge column (long-term storage left out).
 - **Formula:** Σ storage over the rows.
 - **Day cut-off:** The snapshot's time.
@@ -444,15 +446,15 @@ Units and money per SKU per month, and each one's share of the month's units.
 
 ### Parent Performance figures
 
-Last week, the 6-week average, run rate and cover per parent.
+Sales, ads and stock per parent for the period you pick, against the one you compare with.
 
 - **Screens:** Parent Performance
-- **Data source:** WEEKLY (sales, units, spend, sessions), Listing Health stock, launch dates.
-- **Formula:** Avg = Σ of the last 6 finished weeks ÷ 6 (Prime Day week left out; INCLUDES last week). Run rate = last week × 52. "DOS" = stock ÷ last week's units ÷ (52 ÷ 12) — MONTHS of cover.
-- **Day cut-off:** Finished weeks (PT).
+- **Data source:** Variation Insights' figures (vinsLoad / vinsLoadMonths): the weekly cache per product, the monthly orders for Month, Quarter and YTD, the daily figures (dailyAsin, adsAsinDay; 45 days) for Custom; the saved FBA stock; the parents of Listing Health.
+- **Formula:** Change = sales now − sales then, and ÷ then. 6-week average = the last 6 finished weeks up to and INCLUDING the one picked (Prime Day weeks left out). Days of stock = stock ÷ the period's average units a day. Conversion = units ÷ sessions.
+- **Day cut-off:** Finished weeks, whole months (PT); YTD = the whole months of this year.
 - **Included / excluded:** As PPC weekly sales.
 - **Brands:** Ridhi / CPC / Both within the ads brands.
-- **Rounding:** Whole $; % whole; DOS 1 decimal.
+- **Rounding:** Whole $; % 1 decimal; days whole.
 - **How fresh:** Nightly.
 
 ### Forecast — weeks used
@@ -460,7 +462,7 @@ Last week, the 6-week average, run rate and cover per parent.
 Units per product per finished week, the history every forecast starts from.
 
 - **Screens:** Forecast (table, drawer chart, CSV, forecastCheck)
-- **Data source:** The nightly per-product days (dailyAsin, 45 days) for the weeks they hold whole; PPC & Organic's weekly store (nightly "weekly" cache, u) for the 26 weeks before. The same units Numbers Check checks.
+- **Data source:** The nightly per-product days (dailyAsin, 45 days) for the weeks they hold whole; the weekly product figures (nightly "weekly" cache, u) for the 26 weeks before. The same units Numbers Check checks.
 - **Formula:** Week = Σ day units Sun–Sat. Stock-out / suppressed time skipped: in daily weeks a zero run ≥ max(3, 3.9 ÷ units a day) days (or the last zero days when stock is 0 now) is taken out and the week = units ÷ live days × 7 (3+ live days, else skipped); an older week under 25 % of the product's usual week (usual ≥ 3) is skipped; a week the brand has no figure for at all is missing. Family = Σ children, a child out all week counted at its usual rate.
 - **Day cut-off:** US Pacific, finished Sunday–Saturday weeks; the last one ends on or before the last finished day.
 - **Included / excluded:** Amazon units (Ridhi, CPC). Weeks before the first sale are not history.
@@ -551,7 +553,7 @@ How long the stock lasts, worst case first.
 Whether a sales task (Action Tracker) changed the product's sales.
 
 - **Screens:** Action Tracker (cards, drawer, CSV, the bell, taskCheck)
-- **Data source:** The Forecast's weeks per family (PPC & Organic's weekly store + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts' own result; the Forecast status (reorder tasks).
+- **Data source:** The Forecast's weeks per family (the weekly product figures + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts' own result; the Forecast status (reorder tasks).
 - **Formula:** Baseline = average units/week of the 4 finished weeks before the week the task was made (skipped weeks left out; at least 2 needed; kept on the task when made). After = units over the 7 / 14 days after the done day ÷ days × 7 (older: whole weeks after it). Change = after ÷ baseline − 1. From day 7: "Early check: +X%". From day 14 (or day 7 when the task's maker chose a 7-day review window): ✅ Worked ≥ +15 % (or Sales Alerts no longer flags it and it is not below −15 %), ➖ No change −15 % … +15 %, ❌ Didn't work below −15 %. A reorder task from the Forecast: ✅ as soon as the family is no longer ⛔ / 🔴. The final verdict is kept on the task.
 - **Day cut-off:** US Pacific days, Sunday–Saturday weeks (as Numbers Check); created / done / updated times shown in IST.
 - **Included / excluded:** Amazon units (Ridhi, CPC). Data missing (Amazon 1–2 days late) → "Not enough data yet".
@@ -564,7 +566,7 @@ Whether a sales task (Action Tracker) changed the product's sales.
 How many of what sold came back, per family and per SKU, per week.
 
 - **Screens:** Sales Alerts (↩ Return spikes: cards, rows, chart, returnsCheck)
-- **Data source:** Amazon's FBA Customer Returns report — the nightly cache "returns" once Pricing-API/Returns.gs runs, else the reports uploaded on Sales Alerts (history/returns_<brand>_<n>; a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast's weeks (PPC & Organic's weekly store + the nightly per-product days, the Sales Alerts families).
+- **Data source:** Amazon's FBA Customer Returns report — the nightly cache "returns" once Pricing-API/Returns.gs runs, else the reports uploaded on Sales Alerts (history/returns_<brand>_<n>; a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast's weeks (the weekly product figures + the nightly per-product days, the Sales Alerts families).
 - **Formula:** Rate(week) = units returned that week ÷ units sold a week, averaged over that week and the week before ((sold this week + sold last week) ÷ 2) — returns come after the sale. A SKU's return is counted on its ASIN (the report's, else the SKU's in Sellora). Only weeks the returns data covers whole.
 - **Day cut-off:** The return date on the US Pacific day (a timestamp is turned into PT); Sunday–Saturday weeks.
 - **Included / excluded:** Amazon FBA customer returns (every disposition).
@@ -590,7 +592,7 @@ A family whose returns jumped in the last week the data covers.
 Units ordered (Amazon's Business Reports term — Amazon counts units, e.g. 3 napkins in one order = 3) and ordered sales of a family in a period, beside its rank.
 
 - **Screens:** BSR Audit (story line, Revenue / Units ordered cards, decision cards, table, panel chart and sizes, CSV)
-- **Data source:** The same rows as Sales Alerts and the Forecast: the nightly per-product days (dailyAsin, [units, sales] per ASIN per day, 45 days); before them PPC & Organic's weekly store (WEEKLY u / rev, Sunday weeks, 26 weeks).
+- **Data source:** The same rows as Sales Alerts and the Forecast: the nightly per-product days (dailyAsin, [units, sales] per ASIN per day, 45 days); before them the weekly product figures (WEEKLY u / rev, Sunday weeks, 26 weeks).
 - **Formula:** Σ over the family's ASINs (Listing Health's parent) of the days in the period. A week wholly before the per-day data = its weekly total; the part of a week before it = the week's total − its days in the per-day data; a part that cannot be split is pro rata and shown "≈". Units ordered = units (per product the data counts units; the label said "Orders" until 28 Nov 2026). Avg price = revenue ÷ units ordered.
 - **Day cut-off:** US Pacific days; the last day = the last finished day the per-day data holds (never today). This week vs last = Sunday → last day vs the same days a week before; Last 2 / 4 weeks = the finished Sunday–Saturday weeks vs the same number before; This month vs last month = the 1st → last day vs the same days of last month.
 - **Included / excluded:** Amazon (Ridhi, CPC). As the per-day cache: Amazon.com, cancelled and MCF out.
@@ -628,21 +630,20 @@ One word per family for the period: is it growing, does it need action?
 
 Each of these is a place two screens can disagree. The ones marked "checked below" are compared by Numbers Check.
 
-- Days of cover: Parent Performance "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.
+- Days of stock: Parent Performance "Days of stock" (stock ÷ the period's average units a day) and Forecast "Cover" (stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.
 - Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.
-- Sales: Sales Dashboard uses Seller Central's totals where published; PPC & Organic, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).
-- "Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.
-- Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (matchAds SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).
+- Sales: Sales Dashboard uses Seller Central's totals where published; Product Performance's rows, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).
+- "Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; Profit & Margin All = every row, also one with no brand.
+- Ad spend: Dashboard, Profit & Margin and Product Performance's rows (SP per ASIN), Product Performance All row (matchAds SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).
 - TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).
 - ACoS: the same formula with 7-day, 30-day or all-type inputs — Placement shows both windows on one screen.
-- CVR: units ÷ sessions (PPC & Organic, PP "Unit session %") vs orders ÷ clicks (Overview, Placement, Search terms, PP "SP conv. rate").
+- CVR: units ÷ sessions (Parent Performance "Conversion", PP "Unit session %") vs orders ÷ clicks (Overview, Placement, Search terms, PP "SP conv. rate").
 - Sessions: per-ASIN traffic report added up vs Seller Central's total.
 - Orders: Business Report order items vs distinct workbook orders, in one row (Sales Dashboard, Overview).
-- Organic share: floored at 0 in grids, not on the PPC & Organic card.
-- Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the Dashboard tile (DASH_CALC.age) — checked below.
+- Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the copy of that sum the Dashboard keeps (DASH_CALC.age; its own tile went on 19 Dec 2026) — checked below.
 - Fee model: Profit & Margin (audit/costs: returns 10 % of COGS) and Settings / New Product (returns 3 % of price) are separate copies.
-- Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Performance (plRows) each group children on their own.
-- Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic's and Profit & Margin's week list.
+- Parent roll-up: Profit & Margin (pfRows) and Parent Performance (plrModel) each group children on their own.
+- Weeks: PT everywhere except wWeeksList (browser date), which sets the week list of the weekly product figures.
 
 ## Every day is here, and is Amazon's (Numbers Check, Ridhi and CPC)
 
@@ -663,19 +664,19 @@ What has not loaded in the browser waits: it is never called missing, and never 
 | Check | Value A | Value B | Allowed | Differs on purpose because |
 |---|---|---|---|---|
 | Dashboard Sales MTD / YTD = Sales Dashboard | Dashboard (DASH_CALC.sales) | Sales Dashboard (sdSum) | exact, to the cent | — (both are Ridhi + CPC since 19 Dec 2026: no Shopify) |
-| Dashboard Ad spend (latest week) = PPC & Organic | Dashboard (DASH_CALC.ads) | PPC & Organic's latest-week card sums | exact, to the cent (and the same TACoS) | — |
-| PPC & Organic Ad spend: Both = Ridhi + CPC | every row | Ridhi rows + CPC rows | exact, to the cent | rows with no brand count in Both only |
+| Dashboard Ad spend (latest week) = the weekly product figures | Dashboard (DASH_CALC.ads) | the newest week of WEEKLY | exact, to the cent (and the same TACoS) | — |
+| Weekly product figures, Ad spend: Both = Ridhi + CPC | every row | Ridhi rows + CPC rows | exact, to the cent | rows with no brand count in Both only |
 | PPC weekly sales vs Sales Dashboard (last finished week) | WEEKLY rev | sdSum, same 7 days (Ridhi + CPC for Both) | ±2 % — Seller Central's totals vs the Orders workbook | workbook per ASIN vs Seller Central's totals |
-| Sponsored Products ad spend: Overview = PPC & Organic | Overview SP (matchAds sp, else the nightly ads cache) | WEEKLY spend (SP), incl. its Unassigned rows — a brand takes those Listing Health puts under it, Both takes all | within 1 % — the same Sponsored Products spend on both screens | — (see Why they differ) |
-| Sponsored Brands / Sponsored Display ad spend | Overview (matchAds sb / sd) | — | shown only — no other screen has it | PPC & Organic has Sponsored Products only |
+| Sponsored Products ad spend: Overview = weekly product figures | Overview SP (matchAds sp, else the nightly ads cache) | WEEKLY spend (SP), incl. its Unassigned rows — a brand takes those Listing Health puts under it, Both takes all | within 1 % — the same Sponsored Products spend on both screens | — (see Why they differ) |
+| Sponsored Brands / Sponsored Display ad spend | Overview (matchAds sb / sd) | — | shown only — no other screen has it | the weekly product figures have Sponsored Products only |
 | Total ad spend, all types | Overview SP + SB + SD | — | shown only — no other screen has it | — |
-| Organic sales: Overview vs PPC & Organic | Overview: Seller Central sales − all ad types 7-day ad sales | PPC & Organic: workbook sales − SP 30-day ad sales (+ a third figure: workbook sales − all-type 7-day ad sales) | definition differs — needs a manager decision (not a bug) | marked "definition differs — needs manager decision", never ⚠ |
-| Overview: Both = Ridhi + CPC; PPC & Organic: Both = Ridhi + CPC (same weeks) | each screen's Both | its Ridhi + CPC | exact, to the cent | PPC & Organic's Both also counts rows with no brand |
+| Organic sales: Overview vs weekly product figures | Overview: Seller Central sales − all ad types 7-day ad sales | weekly product figures: workbook sales − SP 30-day ad sales (+ a third figure: workbook sales − all-type 7-day ad sales) | definition differs — needs a manager decision (not a bug) | marked "definition differs — needs manager decision", never ⚠ |
+| Overview: Both = Ridhi + CPC; weekly product figures: Both = Ridhi + CPC (same weeks) | each one's Both | its Ridhi + CPC | exact, to the cent | the product figures' Both also counts rows with no brand |
 | Dashboard Aged 181+ units and storage $ = Inventory Age | DASH_CALC.age | Inventory Age's buckets (no search) | exact, to the cent | — |
 | Profit & Margin sales vs Sales Dashboard (finished weeks) | WEEKLY rev over the FINISHED weeks of pfWeeks() | sdSum over the same days | ±2 % — Seller Central's totals vs the Orders workbook | workbook vs Seller Central (see Why they differ) — the running week and today left out, and the weeks named |
 
 **Why they differ** (on the page, and window.salesCheckDiag()): Sponsored Products week by week — Overview, Amazon's per-ASIN report as
-cached (adsAsin), PPC & Organic brand rows, its Unassigned rows, and the ASINs both brands' reports hold; Profit & Margin week by week —
+cached (adsAsin), the weekly product figures' brand rows, its Unassigned rows, and the ASINs both brands' reports hold; Profit & Margin week by week —
 P&M, the Sales Dashboard's own workbook days, the Sales Dashboard as shown; and the days where Seller Central and the workbook differ most.
 
 The Overview rows use only the FINISHED weeks both screens hold for every brand in view (the newest 13), and say which. The
@@ -693,6 +694,7 @@ tNightly, an Amazon refresh, AI or any write. `window.salesCheck()` runs the sam
 ## Looks wrong or inconsistent — reported, NOT fixed (21 Nov 2026)
 
 Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can be), so a fix will show up as a changed golden value.
+6, 7 and 8 are on the old PPC & Organic screen only: it has left the menu (Product Performance has its place).
 
 1. *(Mended 2 Jan 2027: the Sales Dashboard's period table works its MTD and YTD %Δ out on complete days on both sides, as the cards do.
    Fixture, 1 Nov, 10:00 PT: both say ▲36.1 % for the year, 1,020.55 vs 750. The table said ▲42.7 %, today counted on one side only.)*
@@ -725,21 +727,20 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     26 weeks, the running one among them: the longest choice is "Last 25 weeks", and "Last 52 weeks", which also added up 26, is gone.)*
 14. **Week lists use the browser's date, not PT.** `wWeeksList` (PPC & Organic, Profit & Margin) uses the local (Indian) date, so
     on Sunday morning in India the newest column is a week that has not started in the US.
-15. **Sales Dashboard Custom Range is empty on the 1st, mornings in India.** `sdDefaults` takes the month start from the local date
-    and "to" from the PT date: on 1 Dec 09:00 IST it fills 2026-12-01 → 2026-11-30.
-16. **Parent Performance's 6-week average includes last week** and divides sales by 6 always but sessions by the weeks that have
-    them. Five weeks at $1,000 and last week $400: average $900, "−55.6 %" (without last week: $1,000, −60 %).
+15. *(Mended 2 Jan 2027: both dates of the Sales Dashboard's Custom Range come from the US Pacific day, so on the 1st, in the morning in India,
+    it is the last month's range and not an empty one.)*
+16. *(Changed 21 Dec 2026, with the page's redesign: Parent Performance's 6-week average divides every figure by the weeks that hold it. It
+    still takes in the week picked, and its label names the weeks.)*
 17. **Inventory Age keeps 1,500 rows per brand when it saves** (`saveAgeCache`); straight after "Refresh both brands" the screen
-    can count more SKUs than after a reload, and the Dashboard tile always counts the saved 1,500.
+    can count more SKUs than after a reload.
 18. **Inventory Age "% of available" and "Healthy %" use different bases** (aged ÷ available vs fresh ÷ units in buckets), so
     they need not add to 100 % and the first can pass 100 %.
 19. **Placement shows ACoS / CPC / CVR on two windows on one screen** — the cards use settled 7-day data, the table nightly
     30-day data. Search Term Analysis can likewise mix a 7-day target pack with a 30-day term pack; the gap lands in "Report
     difference".
-20. **Sales Analysis says its totals "cannot disagree" with the Sales Dashboard** — no longer true since the Sales Dashboard
-    uses Seller Central's totals for published days.
-21. **Parent Performance "DOS" is months of cover** (deliberate, and the tooltip says so) — but elsewhere "DOS / days of
-    cover" means days; easy to misread.
+20. *(Mended 2 Jan 2027: a note in Sales Analysis' code said its totals "cannot disagree" with the Sales Dashboard's. They can, by a little:
+    the Sales Dashboard shows Amazon's own totals for the days Seller Central has published.)*
+21. *(Gone 21 Dec 2026, with the page's redesign: Parent Performance's "DOS" was months of cover. Its column is "Days of stock" now.)*
 22. **(22 Nov) An ASIN in both brands' ad reports keeps ONE cell in PPC & Organic.** `wNightly` writes each brand's per-ASIN ad
     figures with `c.spend = …` (not `+=`) into the same row, so the brand merged second overwrites the first one's spend for that
     week, and the row keeps the brand it was first given. Numbers Check's "Why they differ" lists these ASINs per week.

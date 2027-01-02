@@ -24,7 +24,7 @@
 // Fields: name · line (one plain sentence) · screens · source · formula · day (cut-off) · incl (what is in / out) · brand · round · fresh.
 const NC_RULES = [
   { name: 'Sales', line: 'Money customers ordered for, on the US portal day — before refunds, without tax or shipping.',
-    screens: 'Sales Dashboard (every card), Dashboard (Sales MTD / YTD, 90-day line)',
+    screens: 'Sales Dashboard (every card), Dashboard (the headline, the ring, Yesterday, Year to date)',
     source: 'Nightly cache (Orders workbooks), kept in this browser; the live top-up overwrites the last 3 days, then the month + 7 days (at most 40). Ridhi / CPC days that Seller Central has published are replaced by its Business Report "Ordered Product Sales".',
     formula: 'sdSum(from, to)[0] = Σ day[0] for from ≤ day ≤ to (inclusive), rounded to the cent after adding.',
     day: 'US Pacific (PT) — the "US portal day", the same as Seller Central.',
@@ -53,69 +53,69 @@ const NC_RULES = [
   { name: 'Last 7 days', line: 'The 7 complete days ending yesterday, against the same 7 dates last year.', screens: 'Sales Dashboard',
     source: 'As Sales.', formula: 'sdSum(yesterday − 6, yesterday); %Δ vs sdSum of the same dates a year earlier.', day: 'PT.',
     incl: 'As Sales.', brand: 'As Sales.', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
-  { name: 'WTD (week to date)', line: 'Not shown as such. The nearest is PPC & Organic\'s running week (Sunday → Saturday, "n of 7 days").',
-    screens: 'PPC & Organic, Product Performance (running week column)', source: 'PPC & Organic store.',
-    formula: 'Σ of the week\'s cells so far; never compared until the week finishes (wWeekDone).', day: 'Weeks start Sunday; "finished" is judged in PT.',
+  { name: 'WTD (week to date)', line: 'Not shown for sales. The nearest is the Dashboard\'s "Ad spend this week" (Sunday so far, "n/7 days so far").',
+    screens: 'Dashboard (point 3, Advertising)', source: 'The weekly product figures.',
+    formula: 'Σ of the week\'s cells so far; before the week has a complete day, the last finished week instead (DASH_CALC.ads).', day: 'Weeks start Sunday; "finished" is judged in PT.',
     incl: 'As PPC weekly sales.', brand: 'As PPC weekly sales.', round: 'Whole $.', fresh: 'Nightly.' },
   { name: 'MTD', line: 'This month so far INCLUDING today; the %Δ compares complete days only, both years.',
-    screens: 'Sales Dashboard, Dashboard (Sales MTD card, ticker)', source: 'As Sales.',
+    screens: 'Sales Dashboard, Dashboard (the headline and the ring)', source: 'As Sales.',
     formula: 'Value = sdSum(month start, today). %Δ = sdSum(month start, yesterday) vs the same dates last year.',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales (Dashboard Both = Ridhi + CPC).', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
-  { name: 'YTD', line: 'This year so far including today; %Δ on complete days, both years.', screens: 'Sales Dashboard, Dashboard (Sales YTD card)',
+  { name: 'YTD', line: 'This year so far including today; %Δ on complete days, both years.', screens: 'Sales Dashboard, Dashboard (Year to date)',
     source: 'As Sales.', formula: 'Value = sdSum(1 Jan, today). %Δ = sdSum(1 Jan, yesterday) vs the same dates last year.',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales (Dashboard Both = Ridhi + CPC).', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
   { name: 'LY and %Δ', line: 'Last year = the same calendar dates a year earlier; %Δ = (now − LY) ÷ LY.',
-    screens: 'Sales Dashboard (cards, period table, monthly table), Dashboard (MTD / YTD cards)',
+    screens: 'Sales Dashboard (cards, period table, monthly table), Dashboard (the headline, the ring, Year to date; Yesterday against the same weekday last year)',
     source: 'As Sales (the nightly history holds last year).', formula: 'sdLastYear(date) = year − 1, same month-day. sdDelta / dashDelta: (now − was) ÷ was × 100, ▲ / ▼.',
     day: 'PT. 29 Feb has no last-year day.', incl: 'As Sales.', brand: 'As Sales.', round: '1 decimal; "—" when last year is 0 (never "+100%").',
     fresh: 'As Sales. MTD and YTD show today too; their %Δ is worked out on complete days on both sides, on the cards and in the period table alike (since 2 Jan 2027).' },
-  { name: 'Expected — month', line: 'Where the month lands if the last 7 complete days keep up.', screens: 'Sales Dashboard',
+  { name: 'Expected — month', line: 'Where the month lands if the last 7 complete days keep up.', screens: 'Sales Dashboard, Dashboard (the headline and the ring)',
     source: 'As Sales.', formula: 'MTD to yesterday + (Last 7 days ÷ 7) × (days in month − complete days so far). On the 1st: (Last 7 days ÷ 7) × days in month. Compared with the whole of last month, and with the same number of days of last month.',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
   { name: 'Monthly TY vs LY', line: 'Each month this year beside the same month last year.', screens: 'Sales Dashboard (table + chart)',
     source: 'As Sales.', formula: 'sdSum(YYYY-MM-01, last day) for each year; a month neither year has is left out.', day: 'PT.',
     incl: 'As Sales.', brand: 'As Sales.', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
   { name: 'PPC weekly sales', line: 'Sales per ASIN per Sunday→Saturday week, added from the Orders workbooks.',
-    screens: 'PPC & Organic, Product Performance (rows), Profit & Margin, Parent Performance, Dashboard (PPC · weekly bars)',
-    source: 'The weekly cache (Orders workbook, per ASIN) merged into PPC & Organic\'s weekly store in Sellora\'s database.',
+    screens: 'Product Performance (rows), Profit & Margin, Parent Performance, Sales Alerts, Forecast',
+    source: 'The weekly cache (Orders workbook, per ASIN) merged into the weekly product figures: one record per product per week in Sellora\'s database.',
     formula: 'Σ revenue (col G) of the week\'s rows per ASIN; a parent adds its children.', day: 'Weeks keyed by the Sunday; rows dated by the PT purchase date.',
     incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central\'s.',
     brand: 'By the workbook the ASIN came from (book 0 = Ridhi, 1 = CPC). "All" keeps every row, also a row with no brand.',
-    round: 'Cents when added (wAddCell); whole $ on screen.', fresh: 'Nightly; folded in when PPC & Organic / Product Performance / Parent Performance open.' },
+    round: 'Cents when added (wAddCell); whole $ on screen.', fresh: 'Nightly; folded in when Product Performance or Inventory Guard opens.' },
   { name: 'Ad spend', line: 'What the ads cost — Sponsored Products only on most screens; all ad types on Overview.',
-    screens: 'PPC & Organic, Product Performance, Dashboard (Ad spend · latest week), Overview, Placement, Search Term Analysis, Profit & Margin',
-    source: 'PPC & Organic / Product Performance / Profit & Margin / Dashboard: Amazon\'s per-ASIN ad report (Sponsored Products, per ASIN per week) in PPC & Organic\'s weekly store. Product Performance "All" row: Amazon\'s campaign totals (SP). Overview: Amazon\'s campaign totals SP + SB + SD where they hold the day, else SP. Placement: nightly placement cache (SP, 30 days) or settled 7-day pack. Search Term Analysis: target rows (SP, settled 7-day or 30-day pack).',
-    formula: 'Σ cost over the cells / days in view. Dashboard: Σ spend of the newest week in PPC & Organic\'s weekly store (often still running).',
+    screens: 'Product Performance, Dashboard (point 3, "Ad spend this week"), Overview, Placement, Search Term Analysis, Profit & Margin, Parent Performance',
+    source: 'Product Performance / Profit & Margin / Parent Performance / Dashboard: Amazon\'s per-ASIN ad report (Sponsored Products, per ASIN per week), in the weekly product figures. Product Performance "All" row: Amazon\'s campaign totals (SP). Overview: Amazon\'s campaign totals SP + SB + SD where they hold the day, else SP. Placement: nightly placement cache (SP, 30 days) or settled 7-day pack. Search Term Analysis: target rows (SP, settled 7-day or 30-day pack).',
+    formula: 'Σ cost over the cells / days in view. Dashboard: Σ spend of the newest week of the weekly product figures (often still running; before it has a complete day, the week before).',
     day: 'Report days are PT; weeks Sunday → Saturday.', incl: 'Sponsored Products (+ Brands, Display on Overview where Amazon\'s campaign totals hold the day).',
     brand: 'Each brand is its own ads profile; Both = the two added.', round: 'Whole $ (Placement / Search terms: whole or 2 decimals).',
     fresh: 'Ads land 1–2 days after the day; nightly.' },
   { name: 'Ad sales', line: 'Sales Amazon credits to an ad click.',
-    screens: 'PPC & Organic, Product Performance, Overview, Placement, Search Term Analysis',
+    screens: 'Product Performance, Overview, Placement, Search Term Analysis',
     source: 'Weekly per ASIN: SP 30-day attributed sales (Amazon\'s per-ASIN ad report). Product Performance All row: Amazon\'s campaign totals, SP 7-day. Overview: Amazon\'s campaign totals, SP 7-day + SB + SD where held, else SP 30-day. Placement table: 30-day; Placement cards / Search terms: 7-day settled where available.',
     formula: 'Σ attributed sales over the cells / days.', day: 'PT report days.', incl: 'Attribution window differs by screen (7 vs 30 days).',
     brand: 'Per ads profile.', round: 'Whole $.', fresh: 'A 30-day window keeps growing for 30 days after the click.' },
-  { name: 'Organic sales', line: 'Sales not credited to an ad.', screens: 'PPC & Organic, Product Performance, Overview',
+  { name: 'Organic sales', line: 'Sales not credited to an ad.', screens: 'Product Performance, Overview',
     source: 'From Sales and Ad sales of the same cell / period.', formula: 'max(0, sales − ad sales). Product Performance: over the days the ad report covers only.',
     day: 'As its inputs.', incl: 'As its inputs.', brand: 'As its inputs.', round: 'Whole $.', fresh: 'As Ad sales.' },
-  { name: 'TACoS', line: 'Ad spend ÷ TOTAL sales.', screens: 'PPC & Organic, Product Performance, Overview, Profit & Margin, Dashboard (Ad spend card, ticker), Search Term Analysis (Campaign × Product)',
-    source: 'Ad spend and Sales of that screen.', formula: 'spend ÷ sales × 100 — five variants: PPC & Organic (SP ÷ workbook sales), Product Performance rows (ad-covered days only), PP All row (Amazon\'s campaign totals SP ÷ Seller Central), Overview (all ad types ÷ Seller Central), PP chart (no overlay).',
+  { name: 'TACoS', line: 'Ad spend ÷ TOTAL sales.', screens: 'Product Performance, Overview, Profit & Margin, Parent Performance, Dashboard (point 3 and the TACoS card), Search Term Analysis (Campaign × Product)',
+    source: 'Ad spend and Sales of that screen.', formula: 'spend ÷ sales × 100 — five variants: Profit & Margin, Parent Performance and the Dashboard (SP ÷ workbook sales), Product Performance rows (ad-covered days only), PP All row (Amazon\'s campaign totals SP ÷ Seller Central), Overview (all ad types ÷ Seller Central), PP chart (no overlay).',
     day: 'As its inputs.', incl: 'As its inputs.', brand: 'As its inputs.',
-    round: 'Dashboard / PPC & Organic card: whole % (Math.round); grids 1 decimal under 10 %, else whole; Overview 1 decimal.', fresh: 'As Ad spend.' },
-  { name: 'ACoS', line: 'Ad spend ÷ AD sales.', screens: 'PPC & Organic, Product Performance, Overview, Placement, Search Term Analysis',
+    round: 'Dashboard: whole % (Math.round); grids 1 decimal under 10 %, else whole; Overview 1 decimal.', fresh: 'As Ad spend.' },
+  { name: 'ACoS', line: 'Ad spend ÷ AD sales.', screens: 'Product Performance, Parent Performance, Overview, Placement, Search Term Analysis',
     source: 'Ad spend and Ad sales of that screen.', formula: 'spend ÷ ad sales × 100; "—" with no ad sales.', day: 'As its inputs.',
-    incl: 'Window differs: 30-day (PPC & Organic, Placement table, Campaign × Product), 7-day (PP All row, Placement cards, Search terms), all types (Overview).',
-    brand: 'Per ads profile.', round: 'PPC & Organic card whole %; Overview / Placement 1 decimal; Campaign × Product whole %.', fresh: 'As Ad sales.' },
+    incl: 'Window differs: 30-day (Product Performance rows, Parent Performance, Placement table, Campaign × Product), 7-day (PP All row, Placement cards, Search terms), all types (Overview).',
+    brand: 'Per ads profile.', round: 'Product Performance / Overview / Placement 1 decimal; Campaign × Product whole %.', fresh: 'As Ad sales.' },
   { name: 'ROAS', line: 'Ad sales ÷ ad spend.', screens: 'Overview, Product Performance, Search Term Analysis (text)', source: 'As ACoS.',
     formula: 'ad sales ÷ spend (Search terms also 100 ÷ ACoS).', day: 'As its inputs.', incl: 'As ACoS.', brand: 'Per ads profile.', round: '2 decimals.', fresh: 'As Ad sales.' },
-  { name: 'Organic share', line: 'The part of sales not credited to ads.', screens: 'PPC & Organic (card + Ad % / Organic % grid), Product Performance, Overview',
-    source: 'Sales and Ad sales.', formula: 'PPC & Organic card: (sales − ad sales) ÷ sales × 100, NOT floored. Grid: 100 − ad %, floored at 0. Overview / PP: max(0, sales − ad sales) ÷ sales.',
-    day: 'As its inputs.', incl: 'As its inputs.', brand: 'As its inputs.', round: 'Whole % (card); 1 decimal (Overview).', fresh: 'As Ad sales.' },
-  { name: 'Sessions', line: 'Visits to the product pages.', screens: 'PPC & Organic, Product Performance, Overview (Sessions box), Parent Performance',
+  { name: 'Organic share', line: 'The part of sales not credited to ads.', screens: 'Product Performance, Overview',
+    source: 'Sales and Ad sales.', formula: 'max(0, sales − ad sales) ÷ sales × 100.',
+    day: 'As its inputs.', incl: 'As its inputs.', brand: 'As its inputs.', round: '1 decimal.', fresh: 'As Ad sales.' },
+  { name: 'Sessions', line: 'Visits to the product pages.', screens: 'Product Performance, Overview (Sessions box), Parent Performance',
     source: 'Per ASIN per week: Amazon traffic report. Overview box and PP All row: Seller Central "Sessions – Total", else the weekly cache.',
     formula: 'Σ sessions. A parent adds its children (one visit to two sizes counts twice).', day: 'Weeks Sunday → Saturday; PT.',
     incl: 'Amazon only.', brand: 'Per brand.', round: 'Whole numbers.', fresh: 'Weekly traffic report; can be missing for the running week.' },
   { name: 'CVR', line: 'Two different numbers carry this name — units ÷ sessions, or ad orders ÷ clicks.',
-    screens: 'PPC & Organic (CVR = units ÷ sessions), Product Performance ("Unit session %" = units ÷ sessions; "SP conv. rate" = ad orders ÷ clicks), Overview / Placement / Search Term Analysis (CVR = orders ÷ clicks)',
+    screens: 'Parent Performance ("Conversion" = units ÷ sessions; "Ad conversion" = ad orders ÷ clicks), Product Performance ("Unit session %" = units ÷ sessions; "SP conv. rate" = ad orders ÷ clicks), Overview / Placement / Search Term Analysis (CVR = orders ÷ clicks)',
     source: 'As the inputs.', formula: 'units ÷ sessions × 100, or (ad) orders ÷ clicks × 100.', day: 'As its inputs.', incl: 'As its inputs.',
     brand: 'As its inputs.', round: '1 decimal.', fresh: 'As its inputs.' },
   { name: 'CTR', line: 'Clicks ÷ impressions.', screens: 'Overview, Product Performance (by campaign type)', source: 'Ad report impressions and clicks.',
@@ -127,7 +127,7 @@ const NC_RULES = [
     source: 'The fee model saved in Sellora\'s database (editable: ref 15, fba 11, returns 10, overhead 10, salary 10).',
     formula: 'sales × ref % + sales × fba %.', day: 'Profit & Margin\'s weeks.', incl: 'Gross ordered sales; no refunds.', brand: 'Ridhi / CPC / All (no ads-brand limit).',
     round: 'Whole $ (the sum rounded).', fresh: 'As PPC weekly sales.' },
-  { name: 'COGS', line: 'Unit cost × units sold.', screens: 'Profit & Margin', source: 'Unit costs typed per ASIN × PPC & Organic\'s weekly units.',
+  { name: 'COGS', line: 'Unit cost × units sold.', screens: 'Profit & Margin', source: 'Unit costs typed per ASIN × the units of the weekly product figures.',
     formula: 'unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).', day: 'Profit & Margin\'s weeks.', incl: 'Rows with a cost only.',
     brand: 'As Profit & Margin.', round: 'Whole $.', fresh: 'Costs: when typed; units nightly.' },
   { name: 'Profit', line: 'Sales less estimated fees, ads, COGS, returns, overhead and salary.', screens: 'Profit & Margin',
@@ -138,11 +138,11 @@ const NC_RULES = [
     day: 'As Profit.', incl: 'As Profit.', brand: 'As Profit.', round: '1 decimal.', fresh: 'As Profit.' },
   { name: 'ROI', line: 'Profit ÷ COGS.', screens: 'Profit & Margin', source: 'pfMoney.', formula: 'profit ÷ COGS × 100.', day: 'As Profit.',
     incl: 'As Profit.', brand: 'As Profit.', round: 'Whole %.', fresh: 'As Profit.' },
-  { name: 'Aged units (181+)', line: 'Units in FBA that are 181 days old or more.', screens: 'Inventory Age, Dashboard (Aged 181+ tile, ticker)',
+  { name: 'Aged units (181+)', line: 'Units in FBA that are 181 days old or more.', screens: 'Inventory Age',
     source: 'Sellora\'s database (Ridhi, CPC) — Amazon\'s FBA inventory planning report, saved on "Refresh both brands" (at most 1,500 rows each).',
     formula: 'Keep the coarsest age buckets that do not overlap (totalCols); add every bucket STARTING at 181 days or later.', day: 'The snapshot\'s time.',
     incl: 'FBA only; the snapshot\'s rows.', brand: 'Ridhi / CPC / Both (the two added).', round: 'Whole units.', fresh: 'Only as new as the last Refresh (amber after 7 days).' },
-  { name: 'Storage $', line: 'Amazon\'s estimated monthly storage fee for the stock in the snapshot.', screens: 'Inventory Age, Dashboard (Aged 181+ tile)',
+  { name: 'Storage $', line: 'Amazon\'s estimated monthly storage fee for the stock in the snapshot.', screens: 'Inventory Age',
     source: 'The brand\'s snapshot: the report\'s first storage fee / cost / charge column (long-term storage left out).', formula: 'Σ storage over the rows.',
     day: 'The snapshot\'s time.', incl: 'As Aged units.', brand: 'As Aged units.', round: '2 decimals.', fresh: 'As Aged units.' },
   { name: 'Sales Analysis units / amount / share', line: 'Units and money per SKU per month, and each one\'s share of the month\'s units.',
@@ -150,13 +150,13 @@ const NC_RULES = [
     formula: 'qty = Σ units, amt = Σ revenue per SKU-month (each rounded); share = units ÷ all units that month; rank = this month + last month.',
     day: 'PT months.', incl: 'Amazon.com only, MCF and Cancelled out, refunds not taken off. Workbook figures — never Seller Central\'s.',
     brand: 'One brand at a time.', round: 'Whole numbers; share 1 decimal.', fresh: 'When last rebuilt.' },
-  { name: 'Parent Performance figures', line: 'Last week, the 6-week average, run rate and cover per parent.', screens: 'Parent Performance',
-    source: 'PPC & Organic\'s weekly store (sales, units, spend, sessions), Listing Health stock, launch dates.',
-    formula: 'Avg = Σ of the last 6 finished weeks ÷ 6 (Prime Day week left out; INCLUDES last week). Run rate = last week × 52. "DOS" = stock ÷ last week\'s units ÷ (52 ÷ 12) — MONTHS of cover.',
-    day: 'Finished weeks (PT).', incl: 'As PPC weekly sales.', brand: 'Ridhi / CPC / Both within the ads brands.', round: 'Whole $; % whole; DOS 1 decimal.', fresh: 'Nightly.' },
+  { name: 'Parent Performance figures', line: 'Sales, ads and stock per parent for the period you pick, against the one you compare with.', screens: 'Parent Performance',
+    source: 'Variation Insights\' figures: the weekly cache per product, the monthly orders for Month, Quarter and YTD, the daily figures (45 days) for Custom; the saved FBA stock; the parents of Listing Health.',
+    formula: 'Change = sales now − sales then, and ÷ then. 6-week average = the last 6 finished weeks up to and INCLUDING the one picked (Prime Day weeks left out). Days of stock = stock ÷ the period\'s average units a day. Conversion = units ÷ sessions.',
+    day: 'Finished weeks, whole months (PT); YTD = the whole months of this year.', incl: 'As PPC weekly sales.', brand: 'Ridhi / CPC / Both within the ads brands.', round: 'Whole $; % 1 decimal; days whole.', fresh: 'Nightly.' },
   // the Forecast (sales/forecast.js, 25 Nov 2026)
   { name: 'Forecast — weeks used', line: 'Units per product per finished week, the history every forecast starts from.', screens: 'Forecast (table, drawer chart, CSV)',
-    source: 'The nightly per-product days (45 days) for the weeks they hold whole; PPC & Organic\'s weekly store for the 26 weeks before. The same units Numbers Check checks.',
+    source: 'The nightly per-product days (45 days) for the weeks they hold whole; the weekly product figures for the 26 weeks before. The same units Numbers Check checks.',
     formula: 'Week = Σ day units Sun–Sat. Stock-out / suppressed time skipped: in daily weeks a zero run ≥ max(3, 3.9 ÷ units a day) days (or the last zero days when stock is 0 now) is taken out and the week = units ÷ live days × 7 (3+ live days, else skipped); an older week under 25 % of the product\'s usual week (usual ≥ 3) is skipped; a week the brand has no figure for at all is missing. Family = Σ children, a child out all week counted at its usual rate.',
     day: 'US Pacific, finished Sunday–Saturday weeks; the last one ends on or before the last finished day.', incl: 'Amazon units (Ridhi, CPC). Weeks before the first sale are not history.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Units 1 decimal inside; shown whole.', fresh: 'Nightly (Amazon data 1–2 days late).' },
   { name: 'Forecast — base', line: 'A product\'s usual week now.', screens: 'Forecast (drawer "Usually sells ~N/week", CSV "Usual units/week")',
@@ -185,12 +185,12 @@ const NC_RULES = [
     day: 'Today (PT).', incl: 'Active children (stock > 0 or sold in 8 weeks); "Stock > 0 only" shows only stocked ones.', brand: 'Each brand its own lead time.', round: 'A status, not a number.', fresh: 'As its inputs.' },
   // the Action Tracker (sales/tasks.js, 25 Nov 2026)
   { name: 'Task verdict ("did it work?")', line: 'Whether a sales task (Action Tracker) changed the product\'s sales.', screens: 'Action Tracker (cards, drawer, CSV, the bell)',
-    source: 'The Forecast\'s weeks per family (PPC & Organic\'s weekly store + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts\' own result; the Forecast status (reorder tasks).',
+    source: 'The Forecast\'s weeks per family (the weekly product figures + the nightly per-product days, out-of-stock / suppressed weeks skipped — the Sales Alerts families); the nightly per-product days after Done; Sales Alerts\' own result; the Forecast status (reorder tasks).',
     formula: 'Baseline = average units/week of the 4 finished weeks before the week the task was made (skipped weeks left out; at least 2 needed; kept on the task when made). After = units over the 7 / 14 days after the done day ÷ days × 7 (older: whole weeks after it). Change = after ÷ baseline − 1. From day 7: "Early check: +X%". From day 14 (or day 7 when the task\'s maker chose a 7-day review window): ✅ Worked ≥ +15 % (or Sales Alerts no longer flags it and it is not below −15 %), ➖ No change −15 % … +15 %, ❌ Didn\'t work below −15 %. A reorder task from the Forecast: ✅ as soon as the family is no longer ⛔ / 🔴. The final verdict is kept on the task.',
     day: 'US Pacific days, Sunday–Saturday weeks (as Numbers Check); created / done / updated times shown in IST.', incl: 'Amazon units (Ridhi, CPC). Data missing (Amazon 1–2 days late) → "Not enough data yet".', brand: 'The task\'s own brand.', round: 'Units/week whole; % whole.', fresh: 'Nightly.' },
   // Return spikes (sales/returns.js, 25 Nov 2026)
   { name: 'Return rate', line: 'How many of what sold came back, per family and per SKU, per week.', screens: 'Sales Alerts (↩ Return spikes: cards, rows, chart)',
-    source: 'Amazon\'s FBA Customer Returns report — the nightly cache once the backend\'s returns job runs, else the reports uploaded on Sales Alerts (a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast\'s weeks (PPC & Organic\'s weekly store + the nightly per-product days, the Sales Alerts families).',
+    source: 'Amazon\'s FBA Customer Returns report — the nightly cache once the backend\'s returns job runs, else the reports uploaded on Sales Alerts (a re-upload replaces rows with the same order, SKU, licence plate, date, quantity and reason). Units sold: the Forecast\'s weeks (the weekly product figures + the nightly per-product days, the Sales Alerts families).',
     formula: 'Rate(week) = units returned that week ÷ units sold a week, averaged over that week and the week before ((sold this week + sold last week) ÷ 2) — returns come after the sale. A SKU\'s return is counted on its ASIN (the report\'s, else the SKU\'s in Sellora). Only weeks the returns data covers whole.',
     day: 'The return date on the US Pacific day (a timestamp is turned into PT); Sunday–Saturday weeks.', incl: 'Amazon FBA customer returns (every disposition).', brand: 'Ridhi · CPC · All (each family its own brand).', round: 'Whole % (one decimal under 1 %).', fresh: 'As the last upload / the nightly cache ("returns data up to <date>").' },
   { name: 'Return spike', line: 'A family whose returns jumped in the last week the data covers.', screens: 'Sales Alerts (↩ Return spikes chip, cards, rows; the Action Tracker\'s return tasks)',
@@ -199,7 +199,7 @@ const NC_RULES = [
     day: 'US Pacific weeks.', incl: 'As Return rate.', brand: 'As Return rate.', round: 'Whole %; points whole.', fresh: 'As Return rate.' },
   // BSR Audit — the decision page (listing/bsr-decide.js, 28 Nov 2026)
   { name: 'BSR Audit — units ordered and revenue', line: 'Units ordered (Amazon\'s Business Reports term — Amazon counts units, e.g. 3 napkins in one order = 3) and ordered sales of a family in a period, beside its rank.', screens: 'BSR Audit (story line, Revenue / Units ordered cards, decision cards, table, panel chart and sizes, CSV)',
-    source: 'The same rows as Sales Alerts and the Forecast: the nightly per-product days ([units, sales] per ASIN per day, 45 days); before them PPC & Organic\'s weekly store (units / revenue, Sunday weeks, 26 weeks).',
+    source: 'The same rows as Sales Alerts and the Forecast: the nightly per-product days ([units, sales] per ASIN per day, 45 days); before them the weekly product figures (units / revenue, Sunday weeks, 26 weeks).',
     formula: 'Σ over the family\'s ASINs (Listing Health\'s parent) of the days in the period. A week wholly before the per-day data = its weekly total; the part of a week before it = the week\'s total − its days in the per-day data; a part that cannot be split is pro rata and shown "≈". Units ordered = units (per product the data counts units; the label said "Orders" until 28 Nov 2026). Avg price = revenue ÷ units ordered.',
     day: 'US Pacific days; the last day = the last finished day the per-day data holds (never today). This week vs last = Sunday → last day vs the same days a week before; Last 2 / 4 weeks = the finished Sunday–Saturday weeks vs the same number before; This month vs last month = the 1st → last day vs the same days of last month.', incl: 'Amazon (Ridhi, CPC). As the per-day cache: Amazon.com, cancelled and MCF out.', brand: 'Ridhi · CPC · Both (each family in its own brand).', round: 'Whole $ and units on screen; cents in the CSV; % whole (cards: 1 decimal under 10 %).', fresh: 'Nightly (Amazon data 1–2 days late).' },
   { name: 'BSR Audit — rank change', line: 'A family\'s rank now against before, as Amazon writes it ("#3,100 in Tablecloths").', screens: 'BSR Audit (Ranking better / worse cards, decision cards, table, panel, CSV)',
@@ -214,21 +214,20 @@ const NC_RULES = [
 
 /* ---------- THE SAME NUMBER WORKED OUT IN MORE THAN ONE PLACE ---------- */
 const NC_RISKS = [
-  'Days of cover: Parent Performance "DOS" (MONTHS, stock ÷ last week × 52 ÷ 12) and Forecast "Cover" (DAYS, stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.',
+  'Days of stock: Parent Performance "Days of stock" (stock ÷ the period\'s average units a day) and Forecast "Cover" (stock used up by the forecast at its HIGH end) — two definitions, both shown as they are.',
   'Sales MTD / YTD: Sales Dashboard (sdSum) and Dashboard (DASH_CALC.sales, through sdSum with the channel swapped) — checked below.',
-  'Sales: Sales Dashboard uses Seller Central\'s totals where published; PPC & Organic, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).',
-  '"Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; PPC & Organic All = every row, also one with no brand.',
-  'Ad spend: PPC & Organic / Dashboard (SP per ASIN), Product Performance All row (Amazon\'s campaign totals, SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).',
+  'Sales: Sales Dashboard uses Seller Central\'s totals where published; Product Performance\'s rows, Profit & Margin, Parent Performance and Sales Analysis add up the Orders workbooks — checked below (PPC week, Profit & Margin).',
+  '"Both" / "All": Dashboard Both = Ridhi + CPC = Sales Dashboard All; Profit & Margin All = every row, also one with no brand.',
+  'Ad spend: Dashboard, Profit & Margin and Product Performance\'s rows (SP per ASIN), Product Performance All row (Amazon\'s campaign totals, SP), Overview (SP + SB + SD), Placement and Search terms (SP, 30-day or settled 7-day) — checked below (Dashboard, Overview).',
   'TACoS: five definitions (see the rule) and three colour bands (≤10/20, 15/30, >20).',
   'ACoS: the same formula with 7-day, 30-day or all-type inputs — Placement shows both windows on one screen.',
-  'CVR: units ÷ sessions (PPC & Organic, PP "Unit session %") vs orders ÷ clicks (Overview, Placement, Search terms, PP "SP conv. rate").',
+  'CVR: units ÷ sessions (Parent Performance "Conversion", PP "Unit session %") vs orders ÷ clicks (Overview, Placement, Search terms, PP "SP conv. rate").',
   'Sessions: per-ASIN traffic report added up vs Seller Central\'s total.',
   'Orders: Business Report order items vs distinct workbook orders, in one row (Sales Dashboard, Overview).',
-  'Organic share: floored at 0 in grids, not on the PPC & Organic card.',
-  'Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the Dashboard tile (DASH_CALC.age) — checked below.',
+  'Aged 181+ and storage: Inventory Age (renderAge / renderAgeKpis) and the copy of that sum the Dashboard keeps (DASH_CALC.age; its own tile went on 19 Dec 2026) — checked below.',
   'Fee model: Profit & Margin (returns 10 % of COGS) and Settings / New Product (returns 3 % of price) are separate copies.',
-  'Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Performance (plrModel) each group children on their own.',
-  'Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic\'s and Profit & Margin\'s week list.',
+  'Parent roll-up: Profit & Margin (pfRows) and Parent Performance (plrModel) each group children on their own.',
+  'Weeks: PT everywhere except wWeeksList (browser date), which sets the week list of the weekly product figures.',
 ];
 
 /* ---------- TOLERANCES, per check (also shown on the screen) ---------- */
@@ -236,12 +235,15 @@ const NC_TOL = {
   exact: 'exact, to the cent',
   week: '±2 % — Seller Central\'s totals vs the Orders workbook',
   sp: 'within 1 % — the same Sponsored Products spend on both screens',
-  organic: '±5 % — Overview: Seller Central sales less all-type ad sales (7-day); PPC & Organic: workbook sales less SP ad sales (30-day)',
+  organic: '±5 % — Overview: Seller Central sales less all-type ad sales (7-day); weekly product figures: workbook sales less SP ad sales (30-day)',
   shown: 'shown only — no other screen has it',
   defn: 'definition differs — needs a manager decision (not a bug)',
 };
 
 let NC = { at: 0, res: null, days: [], busy: null, soonT: 0, err: '', bad: {}, ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
+// The weekly store behind Product Performance, Profit & Margin, Parent Performance and the Forecast: one record per product per week. The old
+// PPC & Organic screen named it; that screen has left the menu, so the page calls the store what it holds.
+const NC_PPC = 'Weekly product figures';
 const NC_VIEWS = [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']];
 const NC_BRAND = { SP: 'Ridhi', CPC: 'CPC' };   // no Shopify (19 Dec 2026, Vansh — a deliberate change)
 const ncEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -277,7 +279,7 @@ function ncCompare(a, b, kind, unit) {
 const NC_SRC = {
   sales: { what: 'the sales history', has: () => !!(SD && SD.at) },
   match: { what: 'Amazon\'s day totals', has: () => !!(T_MATCH.biz && T_MATCH.ads) },
-  ppc: { what: 'PPC & Organic', has: () => !!ncW() },
+  ppc: { what: 'the weekly product figures', has: () => !!ncW() },
   trend: { what: 'the Overview\'s saved days', has: () => !!TREND.at },
   ads: { what: 'last night\'s ad figures', has: () => !!NC.ov.ads },
   daily: { what: 'last night\'s order sheets', has: () => !!(NC.ov.daily || SD_SHEET.at) },
@@ -286,7 +288,7 @@ const NC_SRC = {
 };
 const ncBad = (key, e) => { const why = pkUnreadWhy(e); if (why) NC.bad[key] = why; return null; };
 const ncLost = keys => (keys || Object.keys(NC_SRC)).filter(k => NC.bad[k] && !NC_SRC[k].has()).map(k => ({ what: NC_SRC[k].what, why: NC.bad[k] }));
-// The words for a row that lacks these sources: why they could not be read, else the words given ("PPC & Organic not loaded yet.").
+// The words for a row that lacks these sources: why they could not be read, else the words given ("The weekly product figures are not loaded yet.").
 const ncNot = (words, ...keys) => pkUnread(ncLost(keys)) || words;
 // The same, said after words that already name what is missing ("CPC: no sales for these weeks.").
 const ncAnd = (words, ...keys) => [words, pkUnread(ncLost(keys))].filter(Boolean).join(' ');
@@ -436,7 +438,7 @@ function ncDayRun() {
         return a > 0 && ds.every(d => amz[d]) ? `${n === 1 ? 'last day' : n + ' days'} ${pct((s / a - 1) * 100)}` : '';
       }).filter(Boolean).join(', ');
       const part = ran && ran <= yest ? ` (${tDayTxt(yest)} was not over at last night's run: the next one completes it)` : '';
-      const say = 'The product rows of Product Performance, PPC & Organic, Sales Analysis and Profit & Margin add up this sheet' + (win ? `. Against Amazon: ${win}${part}.` : '.');
+      const say = 'The product rows of Product Performance, Sales Analysis and Profit & Margin add up this sheet' + (win ? `. Against Amazon: ${win}${part}.` : '.');
       const worst = bad.slice().sort((x, y) => Math.abs(off(y)) - Math.abs(off(x)))[0];
       if (!ran || !Object.keys(own).length || !look.length) wait('sheet', name, 'Last night\'s order sheets have not loaded in this browser yet.', 'sales', 'daily');
       else if (ran < yest) put('sheet', name, 'warn', 'last run ' + sheets.at.slice(0, 10), 'Last night\'s run has not come: the sheets stop before ' + tDayTxt(ran) + ' ended. ' + say, 'last night\'s run has not come');
@@ -496,10 +498,10 @@ function ncRun() {
   try { dashAds = ncAdsOk() && W ? DASH_CALC.ads() : null; } catch (e) { dashAds = null; }
   const wLast = W ? ncWeeks(W)[ncWeeks(W).length - 1] : '';
   NC_VIEWS.forEach(([view, vName]) => {
-    const id = 'ads-week', name = 'Dashboard Ad spend (latest week) = PPC & Organic';
+    const id = 'ads-week', name = 'Dashboard Ad spend (latest week) = the weekly product figures';
     if (!ncAdsOk()) return out.push(ncSkip(id, name, vName, 'Advertising is not in your access.'));
     if (ncChans(view).some(b => !adBs.includes(b))) return out.push(ncSkip(id, name, vName, 'That brand\'s ads are not in your access.'));
-    if (!W || !Object.keys(W.rows).length || !dashAds || !dashAds[view] || dashAds[view].empty) return out.push(ncSkip(id, name, vName, ncNot('PPC & Organic not loaded yet.', 'ppc')));
+    if (!W || !Object.keys(W.rows).length || !dashAds || !dashAds[view] || dashAds[view].empty) return out.push(ncSkip(id, name, vName, ncNot('The weekly product figures are not loaded yet.', 'ppc')));
     const miss = ncWMissing(W, ncChans(view), [wLast], 'spend');
     if (miss.length) return out.push(ncSkip(id, name, vName, `${miss.join(' and ')}: no ad figures for ${wLabel(wLast)} yet${wWeekDone(wLast) ? '' : ` (week still running, ${wDaysIn(wLast)} of 7 days; ads land 1–2 days late)`} — not $0.`));
     const rows = ncWRows(W, view);
@@ -507,14 +509,14 @@ function ncRun() {
     const tacosB = rev ? Math.round(spend / rev * 100) : null;
     const d = dashAds[view];
     const a = { label: 'Dashboard', v: ncR2(d.last.spend), at: d.when };
-    const b = { label: 'PPC & Organic · ' + wLabel(wLast), v: spend, at: ncWAt(W) };
-    const r = ncRow(id, name, vName, a, b, 'exact', { off: 'The Dashboard and PPC & Organic add the latest week differently.' });
-    if (r.status === 'ok' && d.tacos !== tacosB) { r.status = 'warn'; r.why = `TACoS differs: Dashboard ${d.tacos}% vs PPC & Organic ${tacosB}%.`; }
+    const b = { label: NC_PPC + ' · ' + wLabel(wLast), v: spend, at: ncWAt(W) };
+    const r = ncRow(id, name, vName, a, b, 'exact', { off: 'The Dashboard adds the latest week of the weekly product figures differently.' });
+    if (r.status === 'ok' && d.tacos !== tacosB) { r.status = 'warn'; r.why = `TACoS differs: Dashboard ${d.tacos}% vs ${tacosB}% from the weekly product figures.`; }
     r.sub = `TACoS ${d.tacos == null ? '—' : d.tacos + '%'} on both` + (wWeekDone(wLast) ? '' : ` · week still running (${wDaysIn(wLast)} of 7 days; ads land 1–2 days late)`);
     out.push(r);
   });
   if (ncAdsOk() && W && Object.keys(W.rows).length && adBs.length === 2) {
-    const name = 'PPC & Organic Ad spend (latest week): Both = Ridhi + CPC';
+    const name = NC_PPC + ', Ad spend (latest week): Both = Ridhi + CPC';
     const miss = ncWMissing(W, ['SP', 'CPC'], [wLast], 'spend');
     if (miss.length) out.push(ncSkip('ads-both', name, 'Both', `${miss.join(' and ')}: no ad figures for ${wLabel(wLast)} yet — not $0.`));
     else {
@@ -531,16 +533,16 @@ function ncRun() {
     const id = 'ppc-sales', name = 'PPC weekly sales vs Sales Dashboard (last finished week)';
     if (!ncAdsOk() || !ncMay('sales')) return out.push(ncSkip(id, name, vName, 'Needs both Advertising and the Sales Dashboard in your access.'));
     if (ncChans(view).some(b => !adBs.includes(b))) return out.push(ncSkip(id, name, vName, 'That brand\'s ads are not in your access.'));
-    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, ncNot('PPC & Organic or Sales not loaded yet.', 'ppc', 'sales')));
+    if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, ncNot('The weekly product figures or Sales not loaded yet.', 'ppc', 'sales')));
     const done = ncWeeks(W).filter(wWeekDone);
     const wk = done[done.length - 1];
     if (!wk) return out.push(ncSkip(id, name, vName, 'No finished week stored yet.'));
-    const miss = [...ncWMissing(W, ncChans(view), [wk], 'rev').map(x => x + ' (PPC & Organic)'), ...ncSdMissing(ncChans(view)).map(x => x + ' (Sales Dashboard)')];
+    const miss = [...ncWMissing(W, ncChans(view), [wk], 'rev').map(x => x + ' (weekly product figures)'), ...ncSdMissing(ncChans(view)).map(x => x + ' (Sales Dashboard)')];
     if (miss.length) return out.push(ncSkip(id, name, vName, `${miss.join(', ')}: no sales for ${wLabel(wk)} — not loaded, not $0.`));
-    const a = { label: 'PPC & Organic · ' + wLabel(wk), v: ncWSum(ncWRows(W, view), [wk], 'rev'), at: ncWAt(W) };
+    const a = { label: NC_PPC + ' · ' + wLabel(wk), v: ncWSum(ncWRows(W, view), [wk], 'rev'), at: ncWAt(W) };
     const b = { label: 'Sales Dashboard · ' + (view === 'ALL' ? 'Ridhi + CPC' : vName), v: ncSd(ncChans(view), wk, ncWeekEnd(wk)), at: ncSdAt() };
     out.push(ncRow(id, name, vName, a, b, 'week', {
-      off: 'PPC & Organic adds the Orders workbook per ASIN; the Sales Dashboard uses Seller Central\'s own totals where published (Amazon only on both).' }));
+      off: 'The weekly product figures add the Orders workbook per ASIN; the Sales Dashboard uses Seller Central\'s own totals where published (Amazon only on both).' }));
   });
 
   // --- 5. Overview vs PPC & Organic, by ad type, over the finished weeks BOTH screens hold ---
@@ -646,19 +648,19 @@ function ncUnassigned(W, view, hb) {
 const ncWRowsU = (W, view, hb) => (view === 'ALL' ? Object.values(W.rows) : ncWRows(W, view).concat(ncUnassigned(W, view, hb).rows));
 
 const NC_OV = [
-  ['ovw-sp', 'Sponsored Products ad spend: Overview = PPC & Organic'],
+  ['ovw-sp', 'Sponsored Products ad spend: Overview = weekly product figures'],
   ['ovw-sb', 'Sponsored Brands ad spend (Overview only)'],
   ['ovw-sd', 'Sponsored Display ad spend (Overview only)'],
   ['ovw-total', 'Total ad spend, all types (Overview)'],
-  ['ovw-organic', 'Organic sales: Overview vs PPC & Organic'],
+  ['ovw-organic', 'Organic sales: Overview vs weekly product figures'],
   ['ovw-both', 'Overview: Both = Ridhi + CPC (all types)'],
-  ['ppc-both13', 'PPC & Organic: Both = Ridhi + CPC (same weeks)'],
+  ['ppc-both13', 'Weekly product figures: Both = Ridhi + CPC (same weeks)'],
 ];
 function ncOvChecks(W, adBs) {
   const out = [];
   const name = id => (NC_OV.find(x => x[0] === id) || [id, id])[1];
   const skipAll = (vName, why, ids) => (ids || NC_OV.slice(0, 5).map(x => x[0])).forEach(id => out.push(ncSkip(id, name(id), vName, why)));
-  if (!ncMay('trends') || !ncAdsOk()) { NC_VIEWS.forEach(([, vName]) => skipAll(vName, 'Overview or PPC & Organic is not in your access.')); return out; }
+  if (!ncMay('trends') || !ncAdsOk()) { NC_VIEWS.forEach(([, vName]) => skipAll(vName, 'Overview or Product Performance is not in your access.')); return out; }
   const OV = {};
   adBs.forEach(b => { OV[b] = ncOvDays(b); });
   const hb = ncHealthBrands();
@@ -679,11 +681,11 @@ function ncOvChecks(W, adBs) {
     const why = [];
     bs.forEach(b => {
       if (!adDays(b).length) why.push(`${NC_BRAND[b]}: Overview ad figures not loaded`);
-      if (!W || !ncWeeks(W).some(w => ncWHas(W, b, w, 'spend'))) why.push(`${NC_BRAND[b]}: PPC & Organic ad figures not loaded`);
+      if (!W || !ncWeeks(W).some(w => ncWHas(W, b, w, 'spend'))) why.push(`${NC_BRAND[b]}: weekly ad figures per product not loaded`);
     });
     if (why.length) return skipAll(vName, ncAnd(why.join(' · ') + ' — not $0.', 'ads', 'match', 'ppc'));
     const weeks = ncWeeks(W).filter(w => wWeekDone(w) && bs.every(b => ovHas(b, w) && ncWHas(W, b, w, 'spend'))).slice(-13);
-    if (!weeks.length) return skipAll(vName, `No finished week both screens hold (${ovAt(bs)}; PPC & Organic ${ppAt(bs)}).`);
+    if (!weeks.length) return skipAll(vName, `No finished week both screens hold (${ovAt(bs)}; weekly product figures: ${ppAt(bs)}).`);
     wins[view] = weeks;
     const sub = span(weeks);
     /* UNASSIGNED INCLUDED (22 Nov 2026). PPC & Organic's rows with no brand are in its "All" but in neither brand. Here a brand also
@@ -695,9 +697,9 @@ function ncOvChecks(W, adBs) {
       ? ` · incl. ${unas.n} unassigned ASIN${unas.n === 1 ? '' : 's'} (${ncMoney(ncWSum(unas.rows, weeks, 'spend'))})`
       : ` · incl. ${unas.n} unassigned ASIN${unas.n === 1 ? '' : 's'} Listing Health puts under ${vName} (${ncMoney(ncWSum(unas.rows, weeks, 'spend'))})`;
     const A = (label, v) => ({ label: `Overview · ${label}`, v, at: ovAt(bs) });
-    const B = (label, v) => ({ label: `PPC & Organic · ${label}`, v, at: ppAt(bs) });
+    const B = (label, v) => ({ label: `${NC_PPC} · ${label}`, v, at: ppAt(bs) });
     const sp = ncRow('ovw-sp', name('ovw-sp'), vName, A('Sponsored Products', ovSum(bs, weeks, 'sp')), B('Sponsored Products' + unasTxt, ncWSum(pRows, weeks, 'spend')), 'sp',
-      { off: 'The same Sponsored Products spend should match: the Overview reads Amazon\'s campaign totals (else the nightly ads cache), PPC & Organic the advertised-product report per ASIN — see "Why they differ" below, week by week.' });
+      { off: 'The same Sponsored Products spend should match: the Overview reads Amazon\'s campaign totals (else the nightly ads cache), the weekly product figures the advertised-product report per ASIN — see "Why they differ" below, week by week.' });
     sp.sub = sub;
     out.push(sp);
     // week by week: Overview SP · Amazon's per-ASIN report as the nightly cached it (adsAsin) · PPC & Organic's brand rows · its unassigned rows
@@ -712,7 +714,7 @@ function ncOvChecks(W, adBs) {
     const sb = ncNote('ovw-sb', name('ovw-sb'), vName, A('Sponsored Brands', ovSum(bs, weeks, 'sb')), { note: 'Only the Overview has Sponsored Brands (Amazon\'s campaign totals). Days before those totals count none.' });
     const sd = ncNote('ovw-sd', name('ovw-sd'), vName, A('Sponsored Display', ovSum(bs, weeks, 'sd')), { note: 'Only the Overview has Sponsored Display (Amazon\'s campaign totals). Days before those totals count none.' });
     const tot = ncNote('ovw-total', name('ovw-total'), vName, A('SP + SB + SD', ncR2(ovSum(bs, weeks, 'sp') + ovSum(bs, weeks, 'sb') + ovSum(bs, weeks, 'sd'))),
-      { note: `What the Overview's Ad Spend row adds up for these weeks. PPC & Organic has Sponsored Products only (${ncMoney(ncWSum(pRows, weeks, 'spend'))}).` });
+      { note: `What the Overview's Ad Spend row adds up for these weeks. The weekly product figures have Sponsored Products only (${ncMoney(ncWSum(pRows, weeks, 'spend'))}).` });
     [sb, sd, tot].forEach(r => { r.sub = sub; out.push(r); });
     // organic: total sales less ad sales, over the same weeks, each screen its own way (the sums floored at 0, as both do)
     const ovS = bs.every(b => weeks.every(w => ovSalesHas(b, w)));
@@ -726,11 +728,11 @@ function ncOvChecks(W, adBs) {
     const org = ncRow('ovw-organic', name('ovw-organic'), vName,
       A('Seller Central sales − all ad types\' 7-day ad sales', X),
       B('workbook sales − Sponsored Products\' 30-day ad sales', Y), 'defn',
-      { missing: ncAnd(`${!ovS ? 'Overview sales' : 'PPC & Organic sales or ad sales'} not loaded for every one of these weeks — not $0.`, 'trend', 'daily', 'match', 'ppc'),
+      { missing: ncAnd(`${!ovS ? 'Overview sales' : 'Weekly product sales or ad sales'} not loaded for every one of these weeks — not $0.`, 'trend', 'daily', 'match', 'ppc'),
         ok: 'The two definitions give the same figure for these weeks.',
-        off: `Definition differs — needs a manager decision. Overview: Seller Central sales less every ad type's 7-day ad sales. PPC & Organic: Orders-workbook sales less Sponsored Products' 30-day ad sales.`
+        off: `Definition differs — needs a manager decision. Overview: Seller Central sales less every ad type's 7-day ad sales. Weekly product figures: Orders-workbook sales less Sponsored Products' 30-day ad sales.`
           + (Z != null ? ` Of the ${ncMoney(ncR2(X - Y))} gap, ${ncMoney(ncR2(X - Z))} is the sales source (Seller Central vs workbook) and ${ncMoney(ncR2(Z - Y))} the ad-sales definition.` : '') });
-    if (Z != null) org.extra = { label: 'PPC & Organic on the Overview definition (its workbook sales − all ad types\' 7-day ad sales)', v: Z };
+    if (Z != null) org.extra = { label: NC_PPC + ' on the Overview definition (their workbook sales − all ad types\' 7-day ad sales)', v: Z };
     org.sub = sub;
     out.push(org);
   });
@@ -745,8 +747,8 @@ function ncOvChecks(W, adBs) {
       const r1 = ncRow('ovw-both', name('ovw-both'), 'Both', { label: 'Overview · Both', v: all(), at: ovAt(['SP', 'CPC']) },
         { label: 'Overview · Ridhi + CPC', v: ncR2(one('SP') + one('CPC')), at: ovAt(['SP', 'CPC']) }, 'exact', { off: 'The Overview\'s Both is not its two brands added.' });
       const n = Object.values(W.rows).filter(r => r.brand !== 'SP' && r.brand !== 'CPC').length;
-      const r2 = ncRow('ppc-both13', name('ppc-both13'), 'Both', { label: 'PPC & Organic · Both (every row)', v: ncWSum(ncWRows(W, 'ALL'), weeks, 'spend'), at: ppAt(['SP', 'CPC']) },
-        { label: 'PPC & Organic · Ridhi + CPC', v: ncR2(ncWSum(ncWRows(W, 'SP'), weeks, 'spend') + ncWSum(ncWRows(W, 'CPC'), weeks, 'spend')), at: ppAt(['SP', 'CPC']) }, 'exact',
+      const r2 = ncRow('ppc-both13', name('ppc-both13'), 'Both', { label: NC_PPC + ' · Both (every row)', v: ncWSum(ncWRows(W, 'ALL'), weeks, 'spend'), at: ppAt(['SP', 'CPC']) },
+        { label: NC_PPC + ' · Ridhi + CPC', v: ncR2(ncWSum(ncWRows(W, 'SP'), weeks, 'spend') + ncWSum(ncWRows(W, 'CPC'), weeks, 'spend')), at: ppAt(['SP', 'CPC']) }, 'exact',
         { off: `"All" also counts ${n} row${n === 1 ? '' : 's'} with no brand — those show in Both but in neither brand.` });
       [r1, r2].forEach(r => { r.sub = sub; out.push(r); });
     }
@@ -880,8 +882,8 @@ function ncDiagHtml() {
   const tbl = (head, rows) => `<div class="nc-scroll"><table class="nc-tbl"><thead><tr>${head.map((h, i) => `<th${i > 1 ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   let html = '';
   if ((d.sp || []).length) {
-    html += '<h3>Sponsored Products: Overview vs PPC & Organic, week by week</h3><p class="muted">Overview − Amazon\'s per-ASIN report = spend the per-ASIN report does not carry (its rows with no ASIN are skipped). Per-ASIN report − PPC & Organic = spend lost merging it in (an ASIN in both brands\' reports keeps one cell).</p>'
-      + tbl(['Brand', 'Week', 'Overview SP', 'Amazon per-ASIN report', 'PPC & Organic (brand rows)', '+ unassigned', 'Gap after unassigned', 'Overview − per-ASIN report', 'Per-ASIN report − PPC', 'ASINs in both brands\' reports'],
+    html += '<h3>Sponsored Products: Overview vs weekly product figures, week by week</h3><p class="muted">Overview − Amazon\'s per-ASIN report = spend the per-ASIN report does not carry (its rows with no ASIN are skipped). Per-ASIN report − weekly product figures = spend lost merging it in (an ASIN in both brands\' reports keeps one cell).</p>'
+      + tbl(['Brand', 'Week', 'Overview SP', 'Amazon per-ASIN report', 'Weekly product figures (brand rows)', '+ unassigned', 'Gap after unassigned', 'Overview − per-ASIN report', 'Per-ASIN report − product figures', 'ASINs in both brands\' reports'],
         d.sp.map(x => {
           const p = ncR2(x.ppc + x.unas), gap = ncR2(x.ov - p);
           return `<tr><td>${ncEsc(x.view)}</td><td>${ncEsc(x.label)}</td><td class="num">${m(x.ov)}</td><td class="num">${m(x.cache)}</td><td class="num">${m(x.ppc)}</td>`
@@ -977,11 +979,11 @@ function ncRender() {
       ${kpi('', 'Last checked', NC.at ? ncHm(NC.at) : busy ? '…' : '—', NC.at ? new Date(NC.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · this browser' + (c.skip ? ` · ${c.skip} not loaded / no access` : '') + (c.note ? ` · ${c.note} shown only` : '') + (c.defn ? ` · ${c.defn} definition differs` : '') : 'checking…')}
     </div>
     ${ncDaysHtml()}
-    <section class="nc-sec"><h2>Checks</h2><p class="muted">Ridhi, CPC and Both. "Explained" means the gap is the documented reason on the right and within the allowed gap.</p>
+    <section class="nc-sec"><h2>Checks</h2><p class="muted">Ridhi, CPC and Both. "Explained" means the gap is the documented reason on the right and within the allowed gap. "Weekly product figures" are the sales and ad spend kept per product per week: Product Performance, Profit & Margin and the Forecast add them up.</p>
       <div class="nc-scroll"><table class="nc-tbl"><thead><tr><th>Brand</th><th class="num">Value A</th><th class="num">Value B</th><th class="num">Difference</th><th class="num">%</th><th>Result</th><th>Why</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="muted">${busy ? 'Checking…' : 'Not checked yet.'}</td></tr>`}</tbody></table></div></section>
     ${ncDiagHtml()}
-    <section class="nc-sec"><h2>Rule book</h2><p class="muted">${NC_RULES.length} numbers — one line each; open one for its source, formula, day cut-off, what is in and out, brands, rounding and freshness. The same text is in docs/sales-metrics.md.</p>
+    <section class="nc-sec"><h2>Rule book</h2><p class="muted">${NC_RULES.length} numbers — one line each; open one for its source, formula, day cut-off, what is in and out, brands, rounding and freshness. "Overview" is Advertising › Overview. The same text is in docs/sales-metrics.md.</p>
       <div class="nc-rules">${NC_RULES.map(rule).join('')}</div>
       <h2 style="margin-top:16px">Worked out in more than one place</h2><ul class="nc-risk">${NC_RISKS.map(t => `<li>${ncEsc(t)}</li>`).join('')}</ul></section>
   </div>`;

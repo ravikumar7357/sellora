@@ -23,8 +23,9 @@
  * month of orders does not change while you are looking at it; re-reading 190,000 rows on every
  * visit would be pure waiting.
  *
- * The three exclusions are the backend's, so these totals and the Sales Dashboard's cannot disagree:
- * MCF orders, cancelled rows and other marketplaces are all left out.
+ * The three exclusions are the backend's, the same as for the Sales Dashboard's own workbook days: MCF orders, cancelled rows and
+ * other marketplaces are all left out. (The two can still differ a little: for the days Seller Central has published, the Sales
+ * Dashboard shows Amazon's own totals.)
  */
 const SA_CHUNK = 250;   // SKU rows per sarows document
 const SA_NAME = { SP: 'Ridhi', CPC: 'CPC' };
