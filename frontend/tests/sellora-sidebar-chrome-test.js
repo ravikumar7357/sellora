@@ -451,11 +451,13 @@ async function runSales() {
   await sleep(600);
   await rawClick('#navMini');
   await sleep(200);
-  await rawClick('#tabHealth');                                                             // another screen of the module that is open (the Dashboard is inside its own module now)
+  await rawClick('#grpDash');                                                               // a module's button stays in sight while the menu folds (the Dashboard is a module of two screens since 2 Jan 2027)
   await sleep(400);
-  const c2 = await ev(`window.__during.filter(x => x.on === 'tabHealth')`);
-  ok('a click on a screen while the menu is still folding opens it (Listing Health)', c2.length === 1 && (await Hm('TAB_NOW')) === 'health', { c2, now: await Hm('TAB_NOW') });
+  const c2 = await ev(`window.__during.filter(x => x.on === 'grpDash')`);
+  ok('a click on a module while the menu is still folding opens it (Dashboard)', c2.length === 1 && (await ev(`document.getElementById('secDash').classList.contains('open')`)), { c2, open: await ev(`[...document.querySelectorAll('#sideNav .navsec.open')].map(s => s.id)`) });
   timed('…and the click did land while it was still folding', c2.length === 1 && c2[0].folding, c2);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });   // the panel it opened is shut again
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(1200);
   await send('Animation.setPlaybackRate', { playbackRate: 1 });
   await send('Animation.disable');
