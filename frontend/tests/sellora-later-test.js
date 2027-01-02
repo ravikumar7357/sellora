@@ -272,7 +272,7 @@ async function loader() {
     const panes = {}, pane = t => panes[t] || (panes[t] = { t, hide: false, classList: { add: c => { if (c === 'hide') { panes[t].hide = true; W.hid.push(t); } }, remove: () => {} }, after: el => { W.card = el; el.at = t; W.cards++; } });
     const el = () => { const e = { className: '', innerHTML: '', cls: [], classList: { add: c => e.cls.push(c) }, querySelector: () => ({ classList: { add: c => e.cls.push('bar ' + c) }, style: { setProperty: () => {} } }), remove() { if (W.card === e) W.card = null; } }; return e; };
     const env = {
-      $: id => pane(id.slice(4)), capId: t => t, NAV_GROUPS: [{ key: 'ads', tabs: ['st', 'camp', 'today', 'weekly'] }, { key: 'sales', tabs: ['sales'] }],
+      $: id => pane(id.slice(4)), capId: t => t, NAV_GROUPS: [{ key: 'ads', tabs: ['st', 'camp', 'today', 'weekly'] }, { key: 'sales', tabs: ['sales'] }, { key: 'inv', tabs: ['age', 'invguard'], head: { dataset: { ads: 'invguard' } } }],
       showTab: t => { W.opened.push(t); pane(t).hide = false; }, adlCard: T => Object.assign(el(), { words: T }), ADL_TXT: { st: ['Reading your search terms', '', 'table'], camp: ['Opening your campaigns', '', 'table'] },
       pkError: x => JSON.stringify(x), auth: { currentUser: o.signedOut ? null : {} },
       fetch: f => { W.fetched.push(f); return o.answer(W.fetched.length); },
@@ -294,6 +294,7 @@ async function loader() {
 
   let W = world({ answer: () => Promise.resolve(text()) });
   ok('a page outside the Advertising menu never waits, and nothing is fetched', W.adsCodeWait('sales') === false && !W.fetched.length);
+  ok('Inventory Age does not wait either: its menu does not name it as a page with Advertising\'s code', W.pick('age') === false && !W.fetched.length && !W.pane('age').hide);
   const waits = W.pick('st');
   ok('an Advertising page waits: true, and until its code is in it is not open: its pane is hidden again', waits === true && W.adsCodeWaits('st') && W.pane('st').hide && !W.opened.length);
   ok('…in its place stands the loading card with the page\'s own words, its bar going to and fro', waitCard(W, 'st') && W.card.words[0] === 'Reading your search terms');
@@ -308,6 +309,11 @@ async function loader() {
   W = world({ answer: () => Promise.resolve(text()) });
   W.pick('weekly');
   ok('a page with no loading words of its own waits under general ones', waitCard(W, 'weekly') && W.card.words[0] === 'Opening this page');
+  W = world({ answer: () => Promise.resolve(text()) });
+  const guard = W.pick('invguard');
+  ok('Inventory Guard, opened first from the Inventory menu, waits for the same code: its pane hidden, a loading card in its place', guard === true && W.adsCodeWaits('invguard') && W.pane('invguard').hide && !!W.card && W.card.at === 'invguard' && !W.opened.length);
+  await tick(); await tick();
+  ok('…and is opened when the code is in', W.opened.join() === 'invguard' && W.fetched.length === 1 && W.ran === 1 && W.card === null && !W.pane('invguard').hide);
   W = world({ answer: () => Promise.resolve(text()) });
   W.pick('st'); W.pick('camp');
   ok('another Advertising page picked while it loads: its own card, in its place, and the first page\'s card is gone', waitCard(W, 'camp') && W.card.words[0] === 'Opening your campaigns' && W.pane('camp').hide && W.pane('st').hide);

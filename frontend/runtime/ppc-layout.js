@@ -523,7 +523,8 @@
     if (ADS) return ADS;
     const g = $('grpAds');
     if (!g) return [];
-    ADS = (g.dataset.tabs || '').split(',').map(s => s.trim()).filter(t => t && t !== 'weekly');
+    // …and the pages of another menu that its heading names (data-ads): Inventory Guard, under Inventory since 2 Jan 2027
+    ADS = [g.dataset.tabs].concat(qa('.navgrp[data-ads]').map(h => h.dataset.ads)).join(',').split(',').map(s => s.trim()).filter(t => t && t !== 'weekly');
     return ADS;
   }
   const paneOf = t => (t ? $('pane' + cap(t)) : null);
@@ -538,7 +539,7 @@
   const MENU = {
     secResearch: [['Products', ['link', 'new', 'pr']], ['Keywords', ['kw']]],
     secSales: [['Analyse', ['ba']]],
-    secInv: [['Stock', ['age']]],
+    secInv: [['Stock', ['age', 'invguard']]],
     secReimb: [['Results', ['reimb']], ['Claims', ['rbclaim', 'reimbShip']]],
     secSocial: [['TikTok', ['tiktok']], ['Posts', ['carousel']]],
   };

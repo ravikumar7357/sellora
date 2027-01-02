@@ -174,7 +174,7 @@
       <a id="tabLhist" class="nav" href="#lhist">Listing History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="today,trends,weekly,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals,invguard">
+    <div class="navwrap"><button class="navgrp" id="grpAds" type="button" aria-controls="secAds" data-grp="ads" data-tabs="today,trends,weekly,ppcn,yoy,st,camp,cbuild,ngram,plc,daypart,budgets,ppch,deals">
       <span class="caret">&#9656;</span> <span class="navlbl">Advertising</span></button>
     <div class="navsec" id="secAds">
       <!-- THE ADVERTISING DROP-DOWN (1 Dec 2026): the Listing menu's columns (styles.css "THE LISTING DROP-DOWN"), four groups,
@@ -195,16 +195,19 @@
       <a id="tabDaypart" class="nav" href="#daypart">Dayparting</a>
       <a id="tabBudgets" class="nav" href="#budgets">Budgets</a></div>
       <div class="navcol"><div class="navcol-h num">Plan</div>
-      <a id="tabInvguard" class="nav" href="#invguard">Inventory Guard</a>
       <a id="tabDeals" class="nav" href="#deals">Deal Calendar</a></div>
       <div class="navcol"><div class="navcol-h num">Records</div>
       <a id="tabPpch" class="nav" href="#ppch">PPC History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age">
+    <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age,invguard" data-ads="invguard">
       <span class="caret">&#9656;</span> <span class="navlbl">Inventory</span></button>
     <div class="navsec" id="secInv">
+      <!-- Inventory Guard moved here from Advertising › Plan (2 Jan 2027): same id, address, title and right. data-ads (on the heading
+           above) names the pages of another menu that still have Advertising's code and look: ads/ads-code.js and
+           runtime/ppc-layout.js both read it. -->
       <a id="tabAge" class="nav" href="#age">Inventory Age</a>
+      <a id="tabInvguard" class="nav" href="#invguard">Inventory Guard</a>
     </div></div>
 
     <!-- Reimbursement (24 Nov 2026): its own group and its own right ('reimb'). Overview, To Claim and Shipments (they come
