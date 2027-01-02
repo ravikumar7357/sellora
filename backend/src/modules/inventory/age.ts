@@ -120,8 +120,9 @@ export async function agePoll_(d: InventoryDeps, brand: Brand, id: string | unde
     if (hasInb) o.inb = inbCols.map(c => (c ? num_(x[c]) : 0));
     return o;
   }).filter(Boolean) as J[]).sort((a, b) => b.total - a.total);   // worst ageing first
+  // EVERY ROW (2 Jan 2027): Apps Script sent the first 3,000 and nobody was told; the pages add these rows up, so each one is sent.
 
-  return { ok: true, status: 'done', rows: out.slice(0, 3000), ageCols: ageCols,
+  return { ok: true, status: 'done', rows: out, ageCols: ageCols,
     storageCol: storageCol, availCol: availCol, inbCols: hasInb ? inbCols : [], headers: headers, total: out.length };
 }
 
