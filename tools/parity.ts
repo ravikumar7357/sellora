@@ -176,7 +176,8 @@ export const IGNORE: Record<string, string[]> = {
  *  lacks is dropped; every value both sides have is still compared. Drop an entry once ridhi-apps main catches up.
  *  traffic:fetch — devA (12 Nov 2026) adds a 5th number per ASIN, buyBoxPageViews (Amazon's buyBoxPercentage ×
  *  pageViews); main still gives 4 [sessions, pageViews, unitsOrdered, orderedProductSales]. The page reads the 5th
- *  (Product Performance "Why did it move?"), so new Sellora keeps it. */
+ *  (Product Performance "Why did it move?"), so new Sellora keeps it.
+ *  age:poll — since 2 Jan 2027 new Sellora sends every row of the stock report; Apps Script stops at 3,000. */
 export const AHEAD: Record<string, (oldBody: unknown, newBody: unknown) => unknown> = {
   'traffic:fetch': (oldBody, newBody) => {
     const o = obj(obj(oldBody).asins), n = obj(newBody), na = obj(n.asins);
@@ -187,6 +188,10 @@ export const AHEAD: Record<string, (oldBody: unknown, newBody: unknown) => unkno
       asins[k] = Array.isArray(v) && v.length > len ? v.slice(0, len) : v;
     }
     return { ...n, asins };
+  },
+  'age:poll': (oldBody, newBody) => {
+    const o = obj(oldBody).rows, n = obj(newBody).rows;
+    return Array.isArray(o) && Array.isArray(n) && o.length === 3000 && n.length > 3000 ? { ...obj(newBody), rows: n.slice(0, 3000) } : newBody;
   },
 };
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});

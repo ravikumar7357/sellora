@@ -1,11 +1,13 @@
 /* OUR OWN TEST (never touched by the sync): INVENTORY AGE IN ADVERTISING'S LOOK (2 Jan 2027), in a real browser (headless Chrome) with real
  * clicks. The stand-ins are in tests/sellora-ads-harness.js, the two reports are made up here; nothing is saved and nothing is asked of Amazon.
  *   (a) the page wears the look: the same colours as the Overview, one slim bar with the brand switch, the two views, the search, one lime
- *       button and the ⋯ menu; each brand's time under the bar; no dot, because the dot speaks of sales and ads;
+ *       button and the ⋯ menu; the dot beside the title names each brand's stock report, never sales or ads;
  *   (b) every control still does what it did: the brand, the view, the search ("/" too), a box, a parent's SKUs, the sort, Export in ⋯;
  *   (c) the help behind the ⓘ has the page's own words;
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
+ *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
+ *   (h) a kept report that cannot be read: said, with "Try again", and never called "No snapshot yet";
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
 'use strict';
 const { canRun, start, sleep } = require('./sellora-ads-harness.js');
@@ -51,8 +53,14 @@ let H = null;
   ok('Inventory Age wears the look, in the very colours of the Overview', a.ads && (await ev(TOKENS)) === ads, { now: await ev(TOKENS), ads });
   ok('one slim bar in place of the card: Both, Ridhi, CPC; Parent ASINs, Child ASINs; the search; no Filters button, for there are none', a.bar && a.one === 1 && !a.old && a.pill.join() === 'Both,Ridhi,CPC' && a.views.join() === 'Parent ASINs,Child ASINs' && a.q && !a.f, a);
   ok('…and Refresh both brands is its one lime button; Export waits in the ⋯ menu', a.inBar && a.go === 'rgb(201, 255, 73)' && !a.csv, a);
-  ok('each brand\'s own time stands under the bar, the one past a week marked', a.shown && a.under && !a.meta && /Ridhi updated/.test(a.when) && /CPC updated/.test(a.when) && a.late.length === 1 && /^CPC/.test(a.late[0]), a);
-  ok('no dot here (it speaks of sales and ads); the help is there', !a.dot && a.help, a);
+  const DOT = `(() => { const b = document.querySelector('.sx-dot-btn'); return { level: (b.className.match(/is-(\\w+)/) || [])[1], words: b.querySelector('.sx-dot-txt').textContent, days: b.querySelector('.sx-dot-days').textContent }; })()`;
+  const dt = await ev(DOT);
+  ok('the dot names each brand\'s own stock report; one is past a week, so it is orange', a.dot && a.help && !a.meta && dt.level === 'amber' && dt.words === 'Stock report is old' && /^Ridhi \d+ [A-Z][a-z]{2}, CPC \d+ [A-Z][a-z]{2}$/.test(dt.days) && !/sales|ads/i.test(dt.words + dt.days), dt);
+  await click('.sx-dot-btn');
+  await sleep(300);
+  const dp = await H.txt('.sx-fresh-pop');
+  ok('…its details: both reports with their time, and what the colours mean here', /Ridhi: Amazon's report of \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(dp) && /CPC: .*over a week old/.test(dp) && /at most 7 days/.test(dp) && !/sales reach/.test(dp), dp);
+  await key('Escape');
   await shot('inventory-age-look');
 
   console.log('== (b) every control does what it did ==');
@@ -60,7 +68,7 @@ let H = null;
   const r0 = await rows();
   await click('#paneAge .sx-bpill button[data-b="CPC"]');
   await sleep(300);
-  ok('CPC in the brand switch: its 6 parents alone, and its time alone', r0 === 30 && (await rows()) === 6 && !/Ridhi/.test(await H.txt('#ageWhen')) && (await ev(`document.getElementById('ageBrandView').value`)) === 'CPC', [r0, await rows()]);
+  ok('CPC in the brand switch: its 6 parents alone, and its report alone in the dot', r0 === 30 && (await rows()) === 6 && /^CPC [^,]+$/.test((await ev(DOT)).days) && (await ev(`document.getElementById('ageBrandView').value`)) === 'CPC', [r0, await rows()]);
   await click('#ageViewChild');
   await sleep(300);
   ok('Child ASINs: one row a SKU', (await rows()) === 12, await rows());
@@ -127,6 +135,53 @@ let H = null;
   ok('dark: the boxes, the cards and the rows are dark', d.every(x => x < 60), d);
   await shot('inventory-age-dark');
   await theme('light');
+
+  console.log('== (g) the loading card ==');
+  await H.send('Page.reload');
+  await H.signedIn();
+  await ev('window.__FB.wait = 1500');
+  await Hm(`AGE_LOADED = false; showTab('age')`);
+  await until(`!!document.querySelector('#paneAge .adl')`, 8000, 'the loading card');
+  const l1 = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'), c = P.querySelector('.adl'); return { t: c.querySelector('.adl-t').textContent, steps: [...c.querySelectorAll('.adl-steps li')].map(x => x.textContent), bar: vis(P.querySelector('.sx-bar')), under: vis(document.getElementById('ageResult')), n: P.querySelectorAll('.adl').length }; })()`);
+  ok('while the kept reports are read: one card under the bar, with this page\'s words and its two reads; the page\'s own blocks wait', l1.t === 'Opening your inventory age' && l1.steps.join() === 'Product names,The last stock reports' && l1.bar && !l1.under && l1.n === 1, l1);
+  await shot('inventory-age-loading');
+  await until(`!document.querySelector('#paneAge .adl')`, 20000, 'the card gone');
+  ok('…gone when they are in, and the page says there is no snapshot yet', await ev(`/No snapshot yet/.test(document.getElementById('ageKpis').textContent) && !document.getElementById('paneAge').classList.contains('adl-on')`));
+  await ev('window.__FB.wait = 0');
+  await Hm(`showTab('dash')`);
+  await sleep(300);
+  await Hm(`showTab('age')`);
+  await sleep(150);
+  ok('opened again: no card, the page is there at once', !(await ev(`!!document.querySelector('#paneAge .adl')`)));
+
+  console.log('== (h) a kept report that cannot be read ==');
+  const seen = `(() => { ${VIS} const g = id => document.getElementById(id); return { say: vis(g('ageUnread')) ? g('ageUnread').innerText.replace(/\\s+/g, ' ').trim() : '', none: /No snapshot yet/.test(g('ageKpis').textContent), table: vis(g('ageCard')),
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`;
+  await ev(`window.__FB_REFUSE = p => p.startsWith('age/')`);
+  await Hm(`AGE.SP = AGE.CPC = null; AGE_LOADED = false; ensureAge()`);
+  await until(`/Could not load the stock reports/.test(document.getElementById('ageUnread').textContent)`, 8000, 'the page says it');
+  const f1 = await ev(seen);
+  ok('neither brand could be read: said in the page\'s place, with Try again; no "No snapshot yet" and no empty table', /Could not load the stock reports/.test(f1.say) && /Try again/.test(f1.say) && !f1.none && !f1.table, f1);
+  await until(`/could not be read/.test(document.querySelector('.sx-dot-btn .sx-dot-txt').textContent)`, 8000, 'the dot').catch(() => {});
+  const d1 = await ev(DOT);
+  ok('…and the dot is red and says so', d1.level === 'red' && d1.words === 'A stock report could not be read', d1);
+  await shot('inventory-age-unread');
+  await Hm(`AGE.SP = { cols: ${J(COLS)}, rows: ${J(rowsOf('SP', 24))}, at: new Date() }; delete AGE_UNREAD.SP; renderAge()`);
+  const f2 = await ev(seen);
+  ok('one brand is there: its figures, and one line over them for the other', /^CPC's last stock report could not be read: .* The figures below are without it\. Try again$/.test(f2.say) && f2.table && !f2.none, f2);
+  await size(390, 844, true);
+  await sleep(300);
+  await shot('inventory-age-unread-phone');
+  ok('…nothing wider than a phone', (await ev(seen)).wide <= 1);
+  await size(1440, 900);
+  await ev(`window.__FB_REFUSE = null`);
+  await click('#ageUnread [data-pkretry]');
+  await until(`document.getElementById('ageUnread').classList.contains('hide')`, 8000, 'read again');
+  ok('Try again, and it can be read: the words go', (await ev(seen)).say === '');
+  await Hm(`AGE.SP = { cols: ${J(COLS)}, rows: ${J(rowsOf('SP', 24))}, at: new Date(), left: 12 }; renderAge()`);
+  const lf = await H.txt('#ageSub');
+  await Hm(`AGE.SP.left = 0; renderAge()`);
+  ok('SKUs that did not fit when the report was saved are counted beside the table; none, and nothing is said', /12 SKUs with the fewest units did not fit and are not in these figures/.test(lf) && !/did not fit/.test(await H.txt('#ageSub')), lf);
 
   console.log('== (f) the page after it, and the off switch ==');
   await Hm(`showTab('dash')`);
