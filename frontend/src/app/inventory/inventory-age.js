@@ -260,6 +260,12 @@ const AGE_F = typeof pkFilters === 'function' ? pkFilters('age', {
   },
   def: AGE_F_DEF, views: 'ageViews', redraw: () => renderAge(),
 }) : null;
+// Another view's link, followed while this page is open (as on Budgets, ads/budgets.js): the whole view it names, and nothing of the one before.
+window.addEventListener('hashchange', () => {
+  if (!AGE_F || !AGE_LOADED || TAB_NOW !== 'age' || $('paneAge').classList.contains('hide') || tabFromHash() !== 'age') return;
+  AGE_F.set(Object.assign({}, AGE_F_DEF, pkHashGet('age')), true);
+  renderAge();
+});
 
 // The colour an age bucket wears, by its first day, green → red: ag-b0 0-90 … ag-b5 456+ (styles.css, INVENTORY AGE).
 function ageBucketCls(c) {
