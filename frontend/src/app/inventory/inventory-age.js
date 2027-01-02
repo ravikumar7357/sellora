@@ -70,13 +70,16 @@ function totalCols(cols) {
 const agedColsOf = (cols, from = AGED_FROM) => totalCols(cols).filter(c => ageRange(c)[0] >= from);
 
 /* ----- Firestore cache ----- */
-// Read both brands' cached snapshots (age/SP, age/CPC) into AGE, expanding the compact keys saveAgeCache wrote.
-async function loadAgeCache() {
-  for (const b of ['SP', 'CPC']) {
+// A kept snapshot that could not be read: brand → the error. Without it a failed read looked like "No snapshot yet".
+const AGE_UNREAD = {};
+// Read both brands' cached snapshots (age/SP, age/CPC) into AGE, expanding the compact keys saveAgeCache wrote. only: these brands.
+async function loadAgeCache(only) {
+  for (const b of only || ['SP', 'CPC']) {
     try {
       // --- load data ---
       const snap = await getDoc(doc(db, 'age', b));
-      if (!snap.exists()) continue;
+      delete AGE_UNREAD[b];
+      if (!snap.exists()) continue;                                 // none saved yet: the page says so
       const d = snap.data(), cols = d.cols || [];
       // --- expand the compact row keys (see saveAgeCache) ---
       AGE[b] = {
@@ -92,9 +95,18 @@ async function loadAgeCache() {
           age: Object.fromEntries(cols.map((c, k) => [c, (r.a || [])[k] || 0])),
         })),
       };
-    } catch (e) { /* no cache yet — the tab just starts empty */ }
+    } catch (e) { if (!AGE[b]) AGE_UNREAD[b] = e; }                 // (figures already on the page stay)
   }
   AGE_LOADED = true;
+}
+// The brands on screen whose snapshot could not be read, and why: [{ what, why }], for the page kit's words (core/page-kit.js pkUnread).
+const ageLost = pick => Object.keys(AGE_UNREAD).filter(b => pick === 'ALL' || b === pick)
+  .map(b => ({ what: `${BRAND_NAME[b]}'s last stock report`, why: pkUnreadWhy(AGE_UNREAD[b]) || 'your account is not allowed to read it' }));
+// "Try again", and the next opening: only what could not be read is asked for again.
+async function ageAgain() {
+  pkAloud('age', '');                                               // said again if it fails again
+  await loadAgeCache(Object.keys(AGE_UNREAD));
+  renderAge();
 }
 // Write one brand's snapshot to Firestore age/{brand} with compact keys and at most 1500 rows. at: when Amazon was asked for
 // the report, as the backend says it; left out = now.
@@ -129,7 +141,7 @@ async function ensureAge() {
       ageMsg('Loading the last snapshot…');
       await loadAgeCache();
       ageMsg('');
-    }
+    } else if (Object.keys(AGE_UNREAD).length) await loadAgeCache(Object.keys(AGE_UNREAD));
   } finally { ageLoading(-1); }                                     // gone before the page draws, or says what failed
   renderAge();
 }
@@ -180,9 +192,12 @@ $('ageGo').onclick = async () => {
       if (!rows.length) throw new Error(ageEmptyWhy(brand));          // the last good figures and their time stay, here and as saved
       const asked = c.at && !isNaN(Date.parse(c.at)) ? new Date(c.at) : null;
       AGE[brand] = { cols, rows, at: asked || new Date() };
+      delete AGE_UNREAD[brand];
       if (asked && c.shared) shared.push(`${asked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${BRAND_NAME[brand]})`);
-      await saveAgeCache(brand, cols, rows, asked);
-      renderAge();
+      renderAge();                                                  // drawn first: a save that fails does not hide new figures
+      try { await saveAgeCache(brand, cols, rows, asked); } catch (e) {
+        failed.push(`${BRAND_NAME[brand]}: the new figures are on this screen but were not saved, so the next visit shows the ones before (${saveErrWhy(e)})`);
+      }
     } catch (e) { failed.push(`${BRAND_NAME[brand]}: ${e.message || e}`); }
   }
   AGE_LOADED = true;
@@ -231,13 +246,14 @@ const agePct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
 // A snapshot older than this many days wears amber, here and in the dot beside the title (runtime/ppc-layout.js stockState).
 const AGE_OLD_DAYS = 7;
-// What the dot says of this page: each brand on screen, its report's day and time in words, and whether it is old. null until the kept ones are read.
+// What the dot says of this page: each brand on screen, its report's day and time in words, whether it is old, and whether it could not be read (lost).
+// null until the kept ones are read.
 function ageReports() {
   if (!AGE_LOADED) return null;
   const pick = $('ageBrandView').value;
   return (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).map(b => {
     const at = AGE[b] && AGE[b].at;
-    return { name: BRAND_NAME[b], day: at ? at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', at: at ? ageStamp(at) : '', old: !!at && Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5 };
+    return { name: BRAND_NAME[b], lost: !at && b in AGE_UNREAD, day: at ? at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', at: at ? ageStamp(at) : '', old: !!at && Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5 };
   });
 }
 // The meta line's right side: when each brand on screen was last pulled; amber once older than a week.
@@ -245,7 +261,7 @@ function renderAgeWhen(pick) {
   const list = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   $('ageWhen').innerHTML = list.map(b => {
     const at = AGE[b] && AGE[b].at;
-    if (!at) return `<span>${BRAND_NAME[b]}: no snapshot yet</span>`;
+    if (!at) return `<span>${BRAND_NAME[b]}: ${b in AGE_UNREAD ? 'could not be read' : 'no snapshot yet'}</span>`;
     const old = Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5;
     const t = ageStamp(at);
     return `<span class="${old ? 'is-old' : ''}" title="${ageEsc(at.toLocaleString())}">${BRAND_NAME[b]} updated <b>${t}</b></span>`;
@@ -264,9 +280,16 @@ function renderAge() {
   const pick = $('ageBrandView').value;
   renderAgeWhen(pick);
   const brands = (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).filter(b => AGE[b]);
+  // --- what could not be read, with "Try again": in the page's place when nothing else is there, else over the figures ---
+  const lost = ageLost(pick), say = lost.length ? pkUnread(lost) : '', aloud = say ? pkAloud('age', say) : '';      // (read aloud once, not at every filter)
+  $('ageUnread').classList.toggle('hide', !lost.length);
+  $('ageUnread').innerHTML = !lost.length ? '' : !brands.length
+    ? pkError({ title: lost.length > 1 ? 'Could not load the stock reports' : `Could not load ${lost[0].what}`, why: [...new Set(lost.map(x => x.why))].map(w => w.charAt(0).toUpperCase() + w.slice(1) + '.').join(' '), retry: pkRetry('age', ageAgain) })
+    : `<p class="ag-lost"${aloud}><span class="err">${pkEsc(say)}</span> The figures below are without it. ${pkRetryBtn('age', ageAgain)}</p>`;
+  $('ageCard').classList.toggle('hide', !brands.length);            // (no table to show: no empty card with its pills)
   if (!brands.length) {
     $('ageResult').classList.remove('hide');
-    $('ageKpis').innerHTML = '<div class="ag-first"><b>No snapshot yet</b>Hit “Refresh both brands” to pull the FBA '
+    $('ageKpis').innerHTML = lost.length === (pick === 'ALL' ? 2 : 1) ? '' : '<div class="ag-first"><b>No snapshot yet</b>Hit “Refresh both brands” to pull the FBA '
       + 'inventory age report from Amazon. It takes a few minutes per brand; after that the tab opens straight away.</div>';
     $('ageMix').classList.add('hide');
     $('ageMix').innerHTML = '';

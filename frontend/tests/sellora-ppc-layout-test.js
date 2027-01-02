@@ -41,6 +41,7 @@ const SR = (a, b) => [{ name: 'Ridhi', day: '1 Jan', at: '1 Jan, 14:05', old: fa
 eq('a stock page\'s dot: both reports fresh, each brand\'s day', L.stockState(SR()), { level: 'green', words: 'Stock report is fresh', days: 'Ridhi 1 Jan, CPC 31 Dec' });
 eq('…one over a week old', L.stockState(SR(0, { old: true })).level + ': ' + L.stockState(SR(0, { old: true })).words, 'amber: Stock report is old');
 eq('…one missing', L.stockState(SR(0, { at: '', day: '' })), { level: 'amber', words: 'A stock report is missing', days: 'Ridhi 1 Jan, CPC none' });
+eq('…one that could not be read: red, and told apart from none', L.stockState(SR(0, { at: '', day: '', lost: true })), { level: 'red', words: 'A stock report could not be read', days: 'Ridhi 1 Jan, CPC not read' });
 eq('…none at all, or still being read: never green', [L.stockState(SR(1, { at: '', day: '' })).words, L.stockState(null).level, L.stockState(SR(), true).level], ['No stock report yet', 'wait', 'wait']);
 eq('the target line, with the page\'s counts', L.tgtLineText(2, 46), 'Set target ACoS for 2 brands · 46 term rows not judged');
 eq('…one of each', L.tgtLineText(1, 1), 'Set target ACoS for 1 brand · 1 term row not judged');

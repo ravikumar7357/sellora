@@ -97,10 +97,11 @@
     const words = level === base ? LEVEL_WORDS[level] : level === own ? ownWords || LEVEL_WORDS[level] : 'Newer data is in';
     return { level, words, days };
   }
-  /* The same for a page whose figures are one stock report a brand (PAGES' stock). S: [{ name, day, at, old }] of the brands on screen, null while they are
-   * read. Never "sales to …, ads to …": it names the stock's own day. Orange: one is over a week old, or missing. */
+  /* The same for a page whose figures are one stock report a brand (PAGES' stock). S: [{ name, day, at, old, lost }] of the brands on screen, null while they are
+   * read. Never "sales to …, ads to …": it names the stock's own day. Orange: one is over a week old, or missing; red: one could not be read (lost). */
   function stockState(S, busy) {
     if (busy || !S) return { level: 'wait', words: 'Checking', days: '' };
+    if (S.some(x => x.lost)) return { level: 'red', words: 'A stock report could not be read', days: S.map(x => `${x.name} ${x.lost ? 'not read' : x.day || 'none'}`).join(', ') };
     if (!S.some(x => x.at)) return { level: 'amber', words: 'No stock report yet', days: '' };
     const old = S.some(x => x.old), miss = S.some(x => !x.at);
     return { level: old || miss ? 'amber' : 'green', words: old ? 'Stock report is old' : miss ? 'A stock report is missing' : 'Stock report is fresh', days: S.map(x => `${x.name} ${x.day || 'none'}`).join(', ') };
@@ -862,10 +863,10 @@
     if (m && isNightlyMsg(m.textContent)) box.appendChild(mk('p', 'sx-fresh-msg', esc(m.textContent)));
     if (!devOn()) [...box.querySelectorAll('*')].filter(x => !x.children.length && /test site/i.test(x.textContent)).forEach(x => x.remove());
     const S = (PAGES[t] || {}).stock ? app('stock', t) || [] : null;
-    if (S) S.forEach(x => box.appendChild(mk('p', 'sx-fresh-msg', `<b data-sx>${esc(x.name)}</b>: ${x.at ? 'Amazon\'s report of ' + esc(x.at) : 'no report yet'}${x.old ? ', over a week old' : ''}`)));
+    if (S) S.forEach(x => box.appendChild(mk('p', 'sx-fresh-msg', `<b data-sx>${esc(x.name)}</b>: ${x.at ? 'Amazon\'s report of ' + esc(x.at) : x.lost ? 'the last report could not be read' : 'no report yet'}${x.old ? ', over a week old' : ''}`)));
     if (!box.childNodes.length) box.appendChild(mk('p', 'sx-fresh-msg', 'This page names no data dates.'));
     D.appendChild(box);
-    D.appendChild(mk('p', 'sx-fresh-key', S ? 'Green: every stock report is at most 7 days old. Orange: one is older, or missing. Grey: they are being read.' : 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
+    D.appendChild(mk('p', 'sx-fresh-key', S ? 'Green: every stock report is at most 7 days old. Orange: one is older, or missing. Red: one could not be read. Grey: they are being read.' : 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
   }
 
   /* ---------------------------------------------------------------- 6 + 11a. the help drawer: every note of the page */

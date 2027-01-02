@@ -7,6 +7,7 @@
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
  *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
+ *   (h) a kept report that cannot be read: said, with "Try again", and never called "No snapshot yet";
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
 'use strict';
 const { canRun, start, sleep } = require('./sellora-ads-harness.js');
@@ -152,6 +153,30 @@ let H = null;
   await Hm(`showTab('age')`);
   await sleep(150);
   ok('opened again: no card, the page is there at once', !(await ev(`!!document.querySelector('#paneAge .adl')`)));
+
+  console.log('== (h) a kept report that cannot be read ==');
+  const seen = `(() => { ${VIS} const g = id => document.getElementById(id); return { say: vis(g('ageUnread')) ? g('ageUnread').innerText.replace(/\\s+/g, ' ').trim() : '', none: /No snapshot yet/.test(g('ageKpis').textContent), table: vis(g('ageCard')),
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`;
+  await ev(`window.__FB_REFUSE = p => p.startsWith('age/')`);
+  await Hm(`AGE.SP = AGE.CPC = null; AGE_LOADED = false; ensureAge()`);
+  await until(`/Could not load the stock reports/.test(document.getElementById('ageUnread').textContent)`, 8000, 'the page says it');
+  const f1 = await ev(seen);
+  ok('neither brand could be read: said in the page\'s place, with Try again; no "No snapshot yet" and no empty table', /Could not load the stock reports/.test(f1.say) && /Try again/.test(f1.say) && !f1.none && !f1.table, f1);
+  const d1 = await ev(DOT);
+  ok('…and the dot is red and says so', d1.level === 'red' && d1.words === 'A stock report could not be read', d1);
+  await shot('inventory-age-unread');
+  await Hm(`AGE.SP = { cols: ${J(COLS)}, rows: ${J(rowsOf('SP', 24))}, at: new Date() }; delete AGE_UNREAD.SP; renderAge()`);
+  const f2 = await ev(seen);
+  ok('one brand is there: its figures, and one line over them for the other', /^CPC's last stock report could not be read: .* The figures below are without it\. Try again$/.test(f2.say) && f2.table && !f2.none, f2);
+  await size(390, 844, true);
+  await sleep(300);
+  await shot('inventory-age-unread-phone');
+  ok('…nothing wider than a phone', (await ev(seen)).wide <= 1);
+  await size(1440, 900);
+  await ev(`window.__FB_REFUSE = null`);
+  await click('#ageUnread [data-pkretry]');
+  await until(`document.getElementById('ageUnread').classList.contains('hide')`, 8000, 'read again');
+  ok('Try again, and it can be read: the words go', (await ev(seen)).say === '');
 
   console.log('== (f) the page after it, and the off switch ==');
   await Hm(`showTab('dash')`);
