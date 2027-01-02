@@ -49,8 +49,15 @@ function pfMsg(text, bad) {
 
 /* ---------- storage ----------
  * One document. 3,600 ASINs at a cost and a short note is well inside Firestore's 1 MB, and it is
- * the ONLY copy of a number nothing can regenerate — so it is written whole, every time, rather
- * than patched field by field. */
+ * the ONLY copy of a number nothing can regenerate.
+ * ONLY WHAT CHANGED IS WRITTEN (2 Jan 2027). Every save used to write the whole list as this page had read it, so two people typing costs
+ * on two computers each took the other's away again, and the percentages of the cost model with them. Now a save writes the costs of the
+ * products it is about, or the percentages, and leaves the rest as it is there; what others saved meanwhile comes back with it. A long import is the
+ * exception: one write for each of thousands of products is too much for one save, so it writes the list as it was read a moment before,
+ * with its own rows in it. */
+const PF_MANY = 60;                       // more products than this in one save: the whole list, just read
+let PF_SAVING = Promise.resolve();        // one save after the other: the same cost typed twice stays the second one
+const PF_WAIT = new Map();                // ASIN → its cost on its way to the database (null: cleared)
 // Read audit/costs once into COST, COST_AT and PF_MODEL (the defaults stay when nothing is stored).
 async function loadCosts() {
   if (PF_LOADED) return;
@@ -67,14 +74,41 @@ async function loadCosts() {
     PF_LOADED = true;
   } catch (e) { PF_UNREAD = readErrWhy(e); }   // said when the tab draws; the next opening reads again
 }
-// Write the whole of COST and the model to audit/costs, stamped with now and who saved it.
-async function saveCosts() {
+// Save to audit/costs the costs of these products (costs: { ASIN: its record, or null to clear it }), or the percentages (model): nothing else.
+// Stamped with now and who saved it. COST and PF_MODEL then hold what is saved there, the others' changes included.
+async function saveCosts({ costs = {}, model = null }) {
   listMustBeRead('audit/costs');                // never over costs that did not load (core/save-errors.js)
-  COST_AT = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  await setDoc(doc(db, 'audit', 'costs'), {
-    c: COST, model: PF_MODEL, at: COST_AT, n: Object.keys(COST).length,
-    by: ME.email, saved: serverTimestamp(),
-  });
+  const mine = new Map(Object.entries(costs)), pct = { ...(model || PF_MODEL) };
+  mine.forEach((rec, asin) => PF_WAIT.set(asin, rec));
+  const into = (list, from) => { from.forEach((rec, asin) => { if (rec) list[asin] = rec; else delete list[asin]; }); return list; };
+  const before = PF_SAVING;
+  let done;
+  PF_SAVING = new Promise(resolve => { done = resolve; });
+  await before;
+  try {
+    const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const ref = doc(db, 'audit', 'costs'), stamp = { at, by: ME.email, saved: serverTimestamp() };
+    let list = {}, now = pct;
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(ref), was = snap.exists() ? snap.data() : {};
+      list = into({ ...was.c }, mine);
+      now = model || !was.model ? pct : { ...PF_DEFAULT_MODEL, ...was.model };
+      const n = Object.keys(list).filter(asin => list[asin]).length;
+      if (!snap.exists()) { tx.set(ref, { c: list, model: pct, n, ...stamp }); return; }
+      const put = { n, ...stamp };
+      if (model) put.model = pct;
+      if (mine.size > PF_MANY) put.c = list;
+      else mine.forEach((rec, asin) => { put['c.' + asin] = rec; });       // (null: the database layer takes the product out)
+      tx.update(ref, put);
+    });
+    COST_AT = at;
+    PF_MODEL = now;
+    mine.forEach((rec, asin) => { if (PF_WAIT.get(asin) === rec) PF_WAIT.delete(asin); });
+    COST = into(list, PF_WAIT);                 // (with the ones typed since, still on their way)
+  } catch (e) {
+    mine.forEach((rec, asin) => { if (PF_WAIT.get(asin) === rec) PF_WAIT.delete(asin); });
+    throw e;
+  } finally { done(); }
 }
 
 // Opening the tab: load the parent names, the listings, the costs and the weekly cache, then draw.
@@ -378,7 +412,7 @@ $('pfTable').addEventListener('click', e => {
     COST[asin] = { ...(COST[asin] || {}), c: Math.round(value * 100) / 100, at: sdToday(), by: ME.email };
   }
   renderProfit();
-  saveCosts().then(() => pfMsg('Saved.')).catch(err => pfMsg(saveErrWords(err), true));
+  saveCosts({ costs: { [asin]: COST[asin] || null } }).then(() => { renderProfit(); pfMsg('Saved.'); }).catch(err => pfMsg(saveErrWords(err), true));
 });
 
 // The pickers redraw at once; the filter box waits a quarter of a second after the last keystroke.
@@ -426,7 +460,8 @@ $('pmSave').onclick = async () => {
   $('pfModelModal').classList.add('hide');
   renderProfit();
   try {
-    await saveCosts();
+    await saveCosts({ model: PF_MODEL });
+    renderProfit();
     pfMsg('Cost model saved — every row is costed on it.');
   } catch (err) {
     pfMsg('Could not save the model: ' + saveErrWhy(err) + '.', true);
@@ -596,16 +631,19 @@ $('pfImpFile').onchange = async ev => {
 $('pfImpSave').onclick = async () => {
   if (!PF_IMP_STAGED || !PF_IMP_STAGED.length) return;
   let added = 0, updated = 0;
+  const costs = {};
   PF_IMP_STAGED.forEach(entry => {
     if (pfCostOf(entry.asin)) updated++; else added++;
     COST[entry.asin] = { ...(COST[entry.asin] || {}), c: entry.c, at: sdToday(), by: ME.email };
     if (entry.note) COST[entry.asin].note = entry.note;
+    costs[entry.asin] = COST[entry.asin];
   });
   PF_IMP_STAGED = null;
   $('pfImpModal').classList.add('hide');
   renderProfit();
   try {
-    await saveCosts();
+    await saveCosts({ costs });
+    renderProfit();
     pfMsg(`Imported — ${added} new, ${updated} updated.`);
   } catch (err) {
     pfMsg('Could not save the import: ' + saveErrWhy(err) + '.', true);
