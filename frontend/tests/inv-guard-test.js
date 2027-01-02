@@ -366,6 +366,16 @@ if (require.main === module) (async () => {
   ok('…and a campaign pause is flagged, not pre-ticked, when one of its products has a deal in 7 days (CP10)', model(R).cards.camp.some(c => c.cid === 'CP10' && !c.rows[0].tick && /Deal starts 5 Dec/.test(c.rows[0].note)));
   ok('campaign safety never takes a campaign whose product is back in stock (S7\'s CP7: card 5 enables it instead)', !model(R).cards.camp.some(c => c.cid === 'CP7'));
   ok('"data as of": the stock time, the units / ads dates, the Overview\'s brand 7 days', /Stock/.test(R.els.igAsOf.innerHTML) && /Units &amp; ad figures/.test(R.els.igAsOf.innerHTML) && /\(Overview\)/.test(R.els.igAsOf.innerHTML));
+  // (2 Jan 2027: the levels in one line, and Inventory Age's report among the dates)
+  const LV = R.els.igMain.innerHTML;
+  ok('the levels stand over the lists in one line, in the page\'s own numbers', /<p class="atg-line ig-lvl"><b>Levels:<\/b> act under 5 days of stock, watch under 10, too much over 90; ready to advertise from 20 units\./.test(LV), (LV.match(/<p class="atg-line ig-lvl">.*?<\/p>/) || [''])[0]);
+  const igs = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8'), part = (x, y) => igs.slice(igs.indexOf(x), igs.indexOf(y, igs.indexOf(x)));
+  const lvl = (list, sets, may = true, lost = false) => new Function('IG', 'staFbLost', 'staInt', 'igSet', 'staEsc', 'staBrandName', 'adsCanSt', part('function igLevelsHtml(', '// "Data as of": each') + '\nreturn igLevelsHtml;')(
+    {}, () => lost, String, b => Object.assign({ low: 5, watch: 10, over: 90, ready: 20 }, sets[b]), String, b => b, () => may)(list);
+  ok('…both brands with the same levels share the line; with their own, one each', /Levels, both brands:/.test(lvl(['SP', 'CPC'], {})) && (lvl(['SP', 'CPC'], { CPC: { low: 1, ready: 1 } }).match(/<p /g) || []).length === 2 && /act under 1 day of stock.*from 1 unit\./.test(lvl(['SP', 'CPC'], { CPC: { low: 1, ready: 1 } })));
+  ok('…"Change" is there for who may change them; no line when the settings could not be read', /data-iglvl="CPC"/.test(lvl(['CPC'], {})) && !/Change/.test(lvl(['CPC'], {}, false)) && lvl(['CPC'], {}, true, true) === '');
+  const ag = (me, A) => new Function('ME', 'igWhen', part('function igAgeAsOf(', '/* ---------- stale stock') + '\nreturn igAgeAsOf;')(me, t => t.slice(0, 10))({ age: { SP: A } }, 'SP', (l, v) => l + ': ' + (v || 'not read'));
+  ok('"data as of" has Inventory Age\'s report, for who may open that page', ag({ tabs: ['age'] }, { rows: [], at: new Date('2026-12-20T09:00:00Z') }) === 'Inventory Age: 2026-12-20' && ag({ admin: true }, null) === 'Inventory Age: not read' && ag({ tabs: ['st'] }, null) === '');
   R.run(`igDrawerOpen('B0A2')`);
   // (3 Dec: the page kit's drawer: pkDrBody)
   ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.pkDrBody.innerHTML) && /FC transfer/.test(R.els.pkDrBody.innerHTML)

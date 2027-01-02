@@ -97,6 +97,12 @@ let H = null;
     await guard([]);
     const both = await look();
     ok('…an account with no brand picked: both, as before', both.picks === 'ALL,SP,CPC' && both.on === 'ALL' && !both.shut && both.parts > 1 && both.other, both);
+    const lines = await ev(`[...document.querySelectorAll('#igMain .ig-lvl')].map(p => p.innerText.replace(/\\s+/g, ' ').trim())`);
+    ok('the levels stand in one line over its lists, for both brands while they are the same', lines.length === 1 && /^Levels, both brands: act under 5 days of stock, watch under 10, too much over 90; ready to advertise from 20 units\. Change$/.test(lines[0]), lines);
+    await ev(`document.querySelector('#igMain [data-iglvl]').click()`);
+    await sleep(700);
+    const win = await ev(`({ open: !document.getElementById('stSet').classList.contains('hide'), at: document.activeElement.id, seen: (r => r.top >= 0 && r.bottom <= innerHeight)(document.getElementById('igSetLow').getBoundingClientRect()) })`);
+    ok('…"Change" opens Lists & settings at these levels', win.open && win.at === 'igSetLow' && win.seen, win);
   });
 
   await part('on: the other brand is view only', async () => {

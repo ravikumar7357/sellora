@@ -615,7 +615,7 @@ function renderInvGuard() {
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igNoStockHtml() || igUnreadHtml() + igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   const now = igNow(M), alone = igTableFirst();
-  $('igMain').innerHTML = igUnreadHtml() + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
+  $('igMain').innerHTML = igUnreadHtml() + igLevelsHtml([b]) + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
     + igMoreHtml(M, now) + igForecastFold(igForecastHtml(M)) + (alone ? '' : igProductsFold(M, igTableHtml(M, S))) + igLostHtml(M);
   if (igTableSeen()) igTableKit([['igTable', 'igCols']]);
   igActBar();
@@ -656,7 +656,7 @@ function igRenderBoth(S) {
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   const both = o => IG_BRANDS.map(x => sec(x, o[x])).join('');
   const lost = all ? '' : igNoStockHtml();
-  $('igMain').innerHTML = lost || igUnreadHtml() + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
+  $('igMain').innerHTML = lost || igUnreadHtml() + igLevelsHtml(IG_BRANDS) + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>'
     + (all ? igFirstHtml(all, now, IG_BRANDS.map(x => sec(x, by[x].empty || cards[x])).join('')) + igMoreHtml(all, now) + igForecastFold(both(fc)) + (alone ? '' : igProductsFold(all, both(tb)))
       + Ms.map(M => igLostHtml(M)).join('') : IG_BRANDS.map(x => sec(x, by[x].empty)).join(''));
@@ -704,6 +704,16 @@ function igXlBoth() {
   return Object.assign({}, S0, { brand: specs.map(s => s.brand).join(' + '), sheets, totals,
     sources: specs.flatMap(s => s.sources.map(([k, v]) => [`${s.brand} · ${k}`, v])), note: specs.map(s => s.note).filter(Boolean).join(' · ') });
 }
+/* THE LEVELS IN ONE LINE (2 Jan 2027), over the lists they make: the days of stock each brand is judged by, and "Change" (for who may change them), which
+ * opens Lists & settings on that brand, at these fields. Two brands with the same levels share one line. None in the demo, which has levels of its own, nor
+ * while the settings could not be read: the page says that itself. */
+function igLevelsHtml(brands) {
+  if (IG.demo || staFbLost()) return '';
+  const words = s => `act under ${staInt(s.low)} day${s.low === 1 ? '' : 's'} of stock, watch under ${staInt(s.watch)}, too much over ${staInt(s.over)}; ready to advertise from ${staInt(s.ready)} unit${s.ready === 1 ? '' : 's'}`;
+  const L = brands.map(b => [b, words(igSet(b))]), same = L.length > 1 && L.every(x => x[1] === L[0][1]);
+  const line = (b, name, t) => `<p class="atg-line ig-lvl"><b>Levels${name ? `, ${staEsc(name)}` : ''}:</b> ${t}.${adsCanSt() ? ` <button type="button" class="atg-set" data-iglvl="${b}" aria-haspopup="dialog" title="Lists &amp; settings, one set of levels for each brand">Change</button>` : ''}</p>`;
+  return same ? line(brands[0], 'both brands', L[0][1]) : L.map(([b, t]) => line(b, L.length > 1 ? staBrandName(b) : '', t)).join('');
+}
 // "Data as of": each store's own time; stock over 24 h red.
 function igAsOfHtml(S, M) {
   const st = S.stock[IG.brand];
@@ -717,9 +727,16 @@ function igAsOfHtml(S, M) {
     + item('Units & ad figures', S.wAt ? `${when(S.wAt)} · from ${staShortDay(S.wFrom || S.today)}` : '', !S.wAt)
     + item('Product ads', (S.ag[b] || {}).stAt ? when(S.ag[b].stAt) + ' · 30 days' : '', !(S.ag[b] || {}).rows)
     + item('Campaigns', S.entAt ? when(S.entAt) : '', !S.entAt)
+    + igAgeAsOf(S, b, item)
     + (x7 ? `<span class="ads-asof-i"><b>${staEsc(staBrandName(b))} 7 days</b> ad spend <em>${staMoney0(x7.spend)}</em> · ad sales <em>${staMoney0(x7.sales)}</em> (Overview)</span>` : '')
     + (late ? `<span class="ads-asof-w">${!st ? 'No stock data readable' : h == null ? 'The stock\'s time is unknown' : `Stock data is ${Math.round(h)} hours old (read ${staEsc(igWhen(st.at))})`}: no pause is offered until it is under ${IG_STALE_H} h old</span>`
       + `<span class="ads-asof-f ig-rs">${igRsHtml()}</span>` : '') + '</div>';
+}
+// …and Inventory Age's report, which the old stock on this page is counted from: for who may read it, and never in the demo.
+function igAgeAsOf(S, b, item) {
+  if (S.demo || !(ME.admin || (ME.tabs || []).includes('age'))) return '';
+  const A = (S.age || {})[b];
+  return item('Inventory Age', A && A.at ? igWhen(A.at instanceof Date ? A.at.toISOString() : A.at) : A && A.rows ? 'read · its time unknown' : '');
 }
 /* ---------- stale stock: the app's own refresh, right here (3 Dec 2026) ----------
  * A pause rests on stock under IG_STALE_H hours old. "Refresh stock now" is the Forecast's Refresh stock (foRsGo): Amazon's FBA
@@ -1314,6 +1331,8 @@ function igWire() {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     const mk = e.target.closest('[data-igmark]');
     if (mk) { igMark(mk.dataset.id, mk.dataset.igmark, mk); return; }   // Postpone / Remove / Undo: with both brands on screen too
+    const lv = e.target.closest('[data-iglvl]');
+    if (lv) { staSetOpen(lv.dataset.iglvl); const f = document.getElementById('igSetLow'); if (f) { f.scrollIntoView({ block: 'center' }); if (!f.disabled) f.focus({ preventScroll: true }); } return; }
     if (igBothRoute(e)) return;
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
