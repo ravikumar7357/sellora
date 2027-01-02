@@ -1059,7 +1059,7 @@ function acxRecord(old, a, roleKey) {
   old = old || {};
   const keepS = (old.tabs || []).filter(t => !ALL_SELLORA.includes(t)), keepE = (old.replTabs || []).filter(t => !ALL_ERP.includes(t));
   /* admin is the ERP side's to give or take */
-  const rec = { admin: SIDE === 'erp' ? !!a.admin : old.admin === true, brands: old.brands || [], prod: !!old.prod };
+  const rec = { admin: SIDE === 'erp' ? !!a.admin : old.admin === true, brands: SIDE === 'sellora' && Array.isArray(a.brands) ? a.brands : (old.brands || []), prod: !!old.prod };
   if (rec.admin) { rec.tabs = old.tabs || []; rec.replTabs = old.replTabs || []; rec.repl = !!old.repl; RIGHTS.forEach(([k]) => { rec[k] = old[k] === true; }); }
   else {
     /* the other side's half stays exactly as it was */
@@ -1074,6 +1074,23 @@ function acxRecord(old, a, roleKey) {
   rec.accessRole = SIDE === 'erp' ? (roleKey || '') : String(old.accessRole || '');
   rec.selloraRole = SIDE === 'sellora' ? (roleKey || '') : String(old.selloraRole || '');
   return rec;
+}
+/* THE BRAND A PERSON SEES IN ADVERTISING (perms.brands; none = both). Only the old form, out of sight, had the ticks. Sellora's side only,
+ * never for an admin (who always sees both). A display limit, not a lock: core/access.js adBrands. A box or role change keeps it. */
+const ACX_BRANDS = [['', 'Both brands'], ['SP', 'Ridhi only'], ['CPC', 'Cotton Print Club only']];
+const acxBrandOf = p => { const b = ((acxOld(p.email) || {}).brands || []).filter(x => x === 'SP' || x === 'CPC'); return b.length === 1 ? b[0] : ''; };
+const acxBrandHtml = p => { const now = acxBrandOf(p); return `<div class="move-box" data-brandbox><label for="acx-pBrand">Brand in Advertising</label><select id="acx-pBrand">`
+  + ACX_BRANDS.map(([k, l]) => `<option value="${k}"${k === now ? ' selected' : ''}>${l}</option>`).join('')
+  + `</select><button class="btn" type="button" data-brand>Save brand</button><p class="muted">Hides the other brand on the Advertising pages. Dayparting, Inventory Guard, N-Gram Analysis and PPC History can still show both, and so do the other modules. It keeps figures off the screen; it is not a lock.</p></div>`; };
+function wireBrand(body, p) {
+  const btn = body.querySelector('[data-brand]');
+  if (!btn) return;
+  btn.onclick = () => {
+    const to = $('pBrand').value, name = ACX_BRANDS.find(x => x[0] === to)[1];
+    if (to === acxBrandOf(p)) { toast('Already ' + name); return; }
+    acxDo(`${p.email}: ${name.toLowerCase()} in Advertising? It changes when they open Sellora next.`,
+      () => acxWrite(p.email, Object.assign({}, personAccess(acxOld(p.email) || {}), { brands: to ? [to] : [] }), p.role || '__special'), p.email + ' — ' + name);
+  };
 }
 /** Nothing left anywhere: no screen in either app, no right, not admin. */
 const acxBare = rec => !rec.admin && !(rec.tabs || []).length && !(rec.replTabs || []).length && !rec.repl && !RIGHTS.some(([k]) => rec[k] === true);
@@ -1535,7 +1552,8 @@ function renderPersonDrawer() {
   if (p.role) {
     const r = p.role === 'owner' ? null : roleByKey(p.role);
     body.innerHTML = `<div class="callout info">${IC.info}<div>${p.role === 'owner' ? 'The owner always has everything.' : `This person gets exactly what <b>${esc(r.name)}</b> has. To change it for everyone in the role, edit the role; to give only this person something different, move them to Special cases.`}</div></div><div style="height:12px"></div>`
-      + accessBlocks(a) + (r ? roleNotes(r) : '');
+      + accessBlocks(a) + (r ? roleNotes(r) : '') + (r && !r.admin && SIDE === 'sellora' ? acxBrandHtml(p) : '');
+    wireBrand(body, p);
     foot.innerHTML = p.role === 'owner' ? '' : `<select class="sm" id="acx-pMove" aria-label="Change role">${roleOptions(p.role, true)}</select><button class="btn sm" type="button" data-move>Change</button>
       <span class="left"></span><button class="btn sm ghost" type="button" data-role>Open role</button><button class="btn sm danger" type="button" data-remove>Remove</button>`;
     if (p.role !== 'owner') {
@@ -1573,7 +1591,8 @@ function renderPersonDrawer() {
         ${near.diff.plus.length ? '<p class="muted" style="margin:4px 0 6px">Has, but the role does not</p><div class="diff-row">' + near.diff.plus.map(x => chip('plus', x, '+')).join('') + '</div>' : ''}
         ${near.diff.minus.length ? '<p class="muted" style="margin:10px 0 6px">The role has, but this person does not</p><div class="diff-row">' + near.diff.minus.map(x => chip('minus', x, '−')).join('') + '</div>' : ''}
       </div>` : '')
-    + `<div class="move-box"><select id="acx-pMove" aria-label="Move to a role"><option value="">Move to a role…</option>${roleOptions('', false)}</select><button class="btn" type="button" data-move>Move</button></div>`;
+    + `<div class="move-box"><select id="acx-pMove" aria-label="Move to a role"><option value="">Move to a role…</option>${roleOptions('', false)}</select><button class="btn" type="button" data-move>Move</button></div>` + (SIDE === 'sellora' ? acxBrandHtml(p) : '');
+  wireBrand(body, p);
   if (near) $('pMove').value = near.role.key;
   foot.innerHTML = `<button class="btn sm danger" type="button" data-remove>Remove</button><span class="left"></span><button class="btn primary" type="button" data-edit>${IC.edit} Edit boxes</button>`;
   body.querySelector('[data-move]').onclick = () => {

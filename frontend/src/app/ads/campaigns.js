@@ -94,7 +94,8 @@ async function campsMoreWait() {
   await STA_MORE_P;
   CAMPS.hold = false;
 }
-const campsBrands = () => (CAMPS.brand === 'ALL' ? ['SP', 'CPC'] : [CAMPS.brand]);
+// The brands on view: only those this account may see (adBrands, core/access.js: the brand set for the person in Settings → Access).
+const campsBrands = () => (CAMPS.brand === 'ALL' ? staMyBrands() : [CAMPS.brand]);
 // adPortfolios, once per visit (adPortfolios, else side_adPortfolios). A cache not written yet is not an error.
 let CAMPS_PF_LOADING = null;
 function campsPfLoad(again) {
@@ -462,6 +463,7 @@ function campsTabsDraw() {
 // Draw the page: loading, an error, empty, or the level.
 function renderCamps() {
   if (!$('paneCamp') || adsLeft('camp')) return;
+  if (typeof adBrandPick === 'function') CAMPS.brand = adBrandPick(CAMPS.brand);   // an account of one brand: its own, whatever the address says
   campsWinDraw();
   campsTabsDraw();
   if ($('campsBrand')) $('campsBrand').value = CAMPS.brand;
@@ -499,7 +501,7 @@ function renderCamps() {
     $('campsTitle').textContent = 'No ad figures';
     $('campsSub').textContent = '';
     const fix = [campsWin() !== '30' ? '<button type="button" class="sta-btn sm" data-campswin="30">Show 30 days</button>' : '',
-      CAMPS.brand !== 'ALL' ? '<button type="button" class="sta-btn sm" data-campsbrand="ALL">Show both brands</button>' : ''].filter(Boolean).join(' ');
+      CAMPS.brand !== 'ALL' && staMyBrands().length > 1 ? '<button type="button" class="sta-btn sm" data-campsbrand="ALL">Show both brands</button>' : ''].filter(Boolean).join(' ');
     body.innerHTML = `<tbody><tr><td>${pkEmpty(`No keyword or target figures for ${CAMPS.brand === 'ALL' ? 'either brand' : staBrandName(CAMPS.brand)} in ${campsWin() === '30' ? 'these 30 days' : 'the last ' + staWinDef(campsWin()).t}.`, fix)}</td></tr></tbody>`;
     adsKit(() => pkHashSet('camp', campsQuery()));
     return;
