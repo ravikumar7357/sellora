@@ -398,12 +398,13 @@ function renderSales() {
   const LABEL = { SP: 'Ridhi', CPC: 'CPC', ALL: 'All (Ridhi + CPC)' };
   $('sdBrandLabel').textContent = LABEL[SD_CH] || LABEL.SP;
 
-  /* Period comparison — the same three windows, each against its own last-year equivalent. */
+  /* Period comparison — the same three windows, each against its own last-year equivalent. The %Δ of MTD and YTD is the cards' own (2 Jan 2027): finished
+   * days on both sides. It used to count today here and not there, so one screen gave the same figure two answers. */
   const row = (name, i, fmt) => `<tr><td class="ui-strong">${name}</td>`
     + `<td class="num">${fmt(T[i])}</td><td class="num">${fmt(Y[i])}</td>`
     + `<td class="num">${fmt(W[i])}</td><td class="sd-ly num">${fmt(Wl[i])}</td><td class="num">${sdDelta(W[i], Wl[i])}</td>`
-    + `<td class="num">${fmt(M[i])}</td><td class="sd-ly num">${fmt(Ml[i])}</td><td class="num">${sdDelta(M[i], Ml[i])}</td>`
-    + `<td class="num">${fmt(Yr[i])}</td><td class="sd-ly num">${fmt(Yrl[i])}</td><td class="num">${sdDelta(Yr[i], Yrl[i])}</td></tr>`;
+    + `<td class="num">${fmt(M[i])}</td><td class="sd-ly num">${fmt(Ml[i])}</td><td class="num">${sdDelta(Mc[i], Ml[i])}</td>`
+    + `<td class="num">${fmt(Yr[i])}</td><td class="sd-ly num">${fmt(Yrl[i])}</td><td class="num">${sdDelta(Yrc[i], Yrl[i])}</td></tr>`;
   $('sdPeriodBody').innerHTML = row('Sales', 0, sdMoney) + row('Quantity', 1, sdNum) + row('Order items', 2, sdNum);
 
   /* Monthly comparison — this year's months against the same months last year. */

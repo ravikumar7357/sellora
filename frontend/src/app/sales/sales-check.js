@@ -68,7 +68,7 @@ const NC_RULES = [
     screens: 'Sales Dashboard (cards, period table, monthly table), Dashboard (MTD / YTD cards)',
     source: 'As Sales (the nightly history holds last year).', formula: 'sdLastYear(date) = year − 1, same month-day. sdDelta / dashDelta: (now − was) ÷ was × 100, ▲ / ▼.',
     day: 'PT. 29 Feb has no last-year day.', incl: 'As Sales.', brand: 'As Sales.', round: '1 decimal; "—" when last year is 0 (never "+100%").',
-    fresh: 'As Sales. NOTE the period table compares MTD / YTD INCLUDING today with last year up to yesterday; the cards use complete days on both sides.' },
+    fresh: 'As Sales. MTD and YTD show today too; their %Δ is worked out on complete days on both sides, on the cards and in the period table alike (since 2 Jan 2027).' },
   { name: 'Expected — month', line: 'Where the month lands if the last 7 complete days keep up.', screens: 'Sales Dashboard',
     source: 'As Sales.', formula: 'MTD to yesterday + (Last 7 days ÷ 7) × (days in month − complete days so far). On the 1st: (Last 7 days ÷ 7) × days in month. Compared with the whole of last month, and with the same number of days of last month.',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole $; %Δ 1 decimal.', fresh: 'As Sales.' },
