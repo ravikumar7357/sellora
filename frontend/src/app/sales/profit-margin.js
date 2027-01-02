@@ -37,6 +37,7 @@ let PF_MODEL = { ...PF_DEFAULT_MODEL };   // the percentages in use, from audit/
 let COST = {};            // ASIN → { c: landed unit cost USD, note, at, by }
 let COST_AT = '';         // when the costs were last saved, "YYYY-MM-DD HH:MM" (UTC)
 let PF_LOADED = false;    // audit/costs has been read once
+let PF_UNREAD = '';       // why it could not be read, in words; '' when it was
 let PF_EDIT = null;
 
 // The message line under the controls: grey normally, red when bad is true; blank text clears it.
@@ -62,8 +63,9 @@ async function loadCosts() {
       if (data.model) PF_MODEL = { ...PF_DEFAULT_MODEL, ...data.model };
     }
     listRead('audit/costs');
-  } catch (e) { /* no access, or nothing stored yet — the tab says so when it draws */ }
-  PF_LOADED = true;
+    PF_UNREAD = '';
+    PF_LOADED = true;
+  } catch (e) { PF_UNREAD = readErrWhy(e); }   // said when the tab draws; the next opening reads again
 }
 // Write the whole of COST and the model to audit/costs, stamped with now and who saved it.
 async function saveCosts() {
@@ -85,6 +87,15 @@ async function ensureProfit() {
   if (!WEEKLY.at && !Object.keys(WEEKLY.rows).length) await loadWeekly();
   pfMsg('');
   renderProfit();
+}
+/* WHAT COULD NOT BE READ (2 Jan 2027). A cost list that did not load looked like a list nobody had typed anything in: "— set —" on every row and $0 in
+ * the boxes above. Now the page names what is missing and why, with "Try again", and says "no unit cost" only when the list was read and has none.
+ * The names come from Listing Health: without them the rows are there, by their ASIN. */
+const pfUnread = () => pkUnread([{ what: 'the unit costs', why: PF_UNREAD }, { what: 'the weekly sales', why: W_UNREAD ? W_UNREAD_WHY || 'something went wrong' : '' }].concat(pkListsBad(true)));
+async function pfAgain() {
+  pkReadAgain();
+  if (W_UNREAD) { W_NIGHT_RUN = 0; await loadWeekly(); }     // (last night's run is folded in again after the store: ads/ppc-organic.js)
+  await ensureProfit();
 }
 
 /** The landed unit cost recorded for an ASIN, or null. Never 0 — 0 is a cost somebody typed. */
@@ -220,6 +231,11 @@ function renderProfitKpis(rows) {
   const cogs = costed.reduce((acc, row) => acc + row.m.cogs, 0);
   const ads = costed.reduce((acc, row) => acc + row.m.ads, 0);
   const cover = salesAll > 0 ? salesCosted / salesAll * 100 : 0;
+  // no row with a cost: there is no money to add up, which is not $0
+  const none = !costed.length, usd = value => (none ? '—' : money(value));
+  const why = PF_UNREAD ? 'The unit costs could not be read, so there is no profit to show.'
+    : !Object.keys(COST).some(pfCostOf) ? 'No unit costs typed yet, so there is no profit to show. Click a <b>Unit cost</b> in the table to type one, or press <b>Import costs</b> for many.'
+      : 'None of these rows has a unit cost yet, so there is no profit to show for them.';
   const tile = (label, val, colour) => `<div class="metric"><div class="v${colour ? ` ${colour}` : ''}">${val}</div>`
     + `<div class="l">${label}</div></div>`;
   const weeks = pfWeeks();
@@ -227,16 +243,16 @@ function renderProfitKpis(rows) {
     <div class="kpihead"><span class="kpiname">Profit — ${weeks.length} week(s)</span>
       <span class="kpiwhen">${weeks.length ? weeks[0] + ' → ' + weeks[weeks.length - 1] : 'no weekly data yet'}</span></div>
     <div class="metrics">
-      ${tile('Sales (costed rows)', money(salesCosted))}
-      ${tile('COGS', money(cogs))}
-      ${tile('Ad spend', money(ads))}
-      ${tile('Profit', money(profit), profit >= 0 ? 'ui-pos' : 'ui-neg')}
+      ${tile('Sales (costed rows)', usd(salesCosted))}
+      ${tile('COGS', usd(cogs))}
+      ${tile('Ad spend', usd(ads))}
+      ${tile('Profit', usd(profit), none ? '' : profit >= 0 ? 'ui-pos' : 'ui-neg')}
       ${tile('Margin', salesCosted > 0 ? (profit / salesCosted * 100).toFixed(1) + '%' : '—')}
       ${tile('ROI on goods', cogs > 0 ? Math.round(profit / cogs * 100) + '%' : '—')}
-      ${tile('Sales covered', Math.round(cover) + '%', cover >= 80 ? 'ui-pos' : 'ui-neg')}
-      ${tile('ASINs with no cost', (rows.length - costed.length).toLocaleString('en-US'))}
+      ${tile('Sales covered', PF_UNREAD ? '—' : Math.round(cover) + '%', PF_UNREAD ? '' : cover >= 80 ? 'ui-pos' : 'ui-neg')}
+      ${tile('ASINs with no cost', PF_UNREAD ? '—' : (rows.length - costed.length).toLocaleString('en-US'))}
     </div></div>
-    ${cover < 99.5 ? `<div class="ui-note sa-basis-full sa-tuck">
+    ${none && rows.length ? `<div class="ui-note sa-basis-full sa-tuck">${why}</div>` : !none && cover < 99.5 ? `<div class="ui-note sa-basis-full sa-tuck">
       Every figure above covers ONLY the rows that have a unit cost — ${money(salesAll - salesCosted)} of sales is
       not in them. Filter to <b>Missing a cost</b> to see what is left out; nothing is estimated on your behalf.</div>` : ''}`;
 }
@@ -249,11 +265,18 @@ function renderProfit() {
   const money = value => (value < 0 ? '-$' : '$') + Math.round(Math.abs(value)).toLocaleString('en-US');
   const money2 = value => (value < 0 ? '-$' : '$') + Math.abs(value).toFixed(2);
   // --- nothing to cost yet ---
+  const unread = pfUnread();
+  // the message line: what could not be read, with "Try again", then what the table holds
+  const say = text => {
+    pfMsg(text);
+    if (unread) $('pfMsg').innerHTML = `<span class="err"${pkAloud('profit', unread)}>${esc(unread)}</span> ${pkRetryBtn('profit', pfAgain)} ${esc(text)}`;
+  };
   if (!WEEKLY.at && !Object.keys(WEEKLY.rows).length) {
     $('pfKpis').innerHTML = '';
-    $('pfTable').innerHTML = '<tbody><tr><td class="ui-empty">'
-      + 'No weekly sales data is cached yet. Open <b>Product Performance</b> once and let it load — '
-      + 'this tab costs the same figures.'
+    say('');
+    $('pfTable').innerHTML = '<tbody><tr><td class="ui-empty">' + (W_UNREAD ? 'Nothing to cost until the weekly sales are read.'
+      : 'No weekly sales data is cached yet. Open <b>Product Performance</b> once and let it load — '
+      + 'this tab costs the same figures.')
       + '</td></tr></tbody>';
     return;
   }
@@ -273,9 +296,9 @@ function renderProfit() {
     const cell = html => `<td class="num">${html}</td>`;
     const costCell = `<td class="num"><span data-pf="${esc(row.asin)}" `
       + `class="pfcost sa-pf-edit"`
-      + ` title="${row.unitCost ? 'Landed cost of one unit. Click to change.'
+      + ` title="${PF_UNREAD ? 'The unit costs could not be read.' : row.unitCost ? 'Landed cost of one unit. Click to change.'
         : 'No unit cost recorded — click to type one. Until then this row has no profit figure.'}">`
-      + `${row.unitCost ? money2(row.unitCost) : '<span class="muted">— set —</span>'}</span></td>`;
+      + `${row.unitCost ? money2(row.unitCost) : `<span class="muted">${PF_UNREAD ? 'not read' : '— set —'}</span>`}</span></td>`;
     // an uncosted row: the real figures, the cost cell, and one wide note instead of the money columns
     if (!m) {
       return `<tr><td class="ui-mono">${esc(row.asin)}</td>`
@@ -285,7 +308,7 @@ function renderProfit() {
         + cell(row.rev > 0 ? (row.spend / row.rev * 100).toFixed(1) + '%' : '<span class="ui-dim">—</span>')
         + costCell
         + `<td class="ui-note" colspan="7">`
-        + (row.u ? 'no unit cost — nothing here is guessed' : 'nothing sold in this window')
+        + (!row.u ? 'nothing sold in this window' : PF_UNREAD ? 'its unit cost could not be read' : 'no unit cost — nothing here is guessed')
         + `</td></tr>`;
     }
     const good = m.profit >= 0;
@@ -314,8 +337,8 @@ function renderProfit() {
     + '</tbody>';
   // --- the message line ---
   const nCost = Object.keys(COST).filter(asin => pfCostOf(asin)).length;
-  pfMsg(`${rows.length} row(s)${rows.length > 400 ? ' · showing the top 400 by sales' : ''}`
-    + ` · ${nCost.toLocaleString('en-US')} ASIN(s) have a unit cost`
+  say(`${rows.length} row(s)${rows.length > 400 ? ' · showing the top 400 by sales' : ''}`
+    + (PF_UNREAD ? '' : ` · ${nCost.toLocaleString('en-US')} ASIN(s) have a unit cost`)
     + (COST_AT ? ` · costs last saved ${COST_AT}` : '')
     + ` · fees are the ${PF_MODEL.ref}% / ${PF_MODEL.fba}% model, not Amazon's settled figures.`);
 }
@@ -327,6 +350,7 @@ $('pfTable').addEventListener('click', e => {
   const el = e.target.closest('[data-pf]');
   if (!el) return;
   const asin = el.dataset.pf;
+  if (PF_UNREAD) return;                        // (the line above says so, with "Try again": a cost typed now could not be saved)
   if ($('pfView').value === 'parent') {
     pfMsg('A cost belongs to ONE child ASIN — two sizes of the same product do not cost the same. '
       + 'Switch to “By child ASIN” to type it.', true);
