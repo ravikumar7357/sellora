@@ -166,16 +166,20 @@ async function tkCreate(o) {
   }
   return { t };
 }
-/** Change one task: read it fresh, apply fn (null = nothing to do), write it back — in one transaction (two people never overwrite each other). */
+/** Change one task: read it fresh, apply fn (null = nothing to do), and write back only the fields it changed (2 Jan 2027: the whole task before, so
+ *  a comment saved at the same moment as a move took the move away again, or the move the comment). Two comments in the same half second are the
+ *  one thing that can still cost one of them: they are one field. */
 async function tkUpdate(id, fn) {
   if (!tkWritable()) { const t = TK.tasks[id]; if (!t) return null; const n = fn(JSON.parse(JSON.stringify(t))); if (n) TK.tasks[id] = n; return n; }
   const ref = doc(db, 'history', id);
   const out = await runTransaction(db, async tx => {
     const s = await tx.get(ref);
     if (!s.exists()) throw new Error('This task is no longer there.');
-    const n = fn(s.data());
+    const was = JSON.parse(JSON.stringify(s.data())), n = fn(JSON.parse(JSON.stringify(was)));
     if (!n) return null;
-    tx.set(ref, n);
+    const put = {};
+    Object.keys(n).forEach(k => { if (JSON.stringify(n[k]) !== JSON.stringify(was[k])) put[k] = n[k] === undefined ? null : n[k]; });
+    if (Object.keys(put).length) tx.update(ref, put);
     return n;
   });
   if (out) TK.tasks[id] = out;

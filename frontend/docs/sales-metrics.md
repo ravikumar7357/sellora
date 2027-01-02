@@ -357,7 +357,7 @@ Unit cost × units sold.
 
 - **Screens:** Profit & Margin
 - **Data source:** Unit costs typed per ASIN (audit/costs) × WEEKLY units.
-- **Formula:** unit cost × units; a parent adds child by child (only children with a cost).
+- **Formula:** unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).
 - **Day cut-off:** Profit & Margin's weeks.
 - **Included / excluded:** Rows with a cost only.
 - **Brands:** As Profit & Margin.
@@ -371,7 +371,7 @@ Sales less estimated fees, ads, COGS, returns, overhead and salary.
 - **Screens:** Profit & Margin
 - **Data source:** pfMoney(cell, unit cost).
 - **Formula:** sales − referral − FBA − ad spend − COGS − returns (10 % of COGS) − overhead (10 % of sales) − salary (10 % of sales).
-- **Day cut-off:** Profit & Margin's weeks (the newest is the running week).
+- **Day cut-off:** Profit & Margin's weeks: finished ones only, Sunday to Saturday (since 2 Jan 2027).
 - **Included / excluded:** Costed rows; gross ordered sales; returns only as the modelled %.
 - **Brands:** As Profit & Margin.
 - **Rounding:** Whole $; per unit 2 decimals.
@@ -719,11 +719,11 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     26 Dec 2026 these hold on the Advertising pages only for a brand with no target TACoS typed in; with one, all three go by it.
 11. **CVR is two different numbers under one name** — units ÷ sessions (PPC & Organic) vs ad orders ÷ clicks (Overview,
     Placement, Search terms). Fixture: 10 units / 200 sessions = 5 %; 30 ad orders / 400 clicks = 7.5 %.
-12. **Profit & Margin overstates a partly-costed parent's profit.** The parent keeps ALL its children's sales and ad spend but
-    only the costed children's units. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → parent profit $161;
-    the costed half alone is $53. (`pfRows`, the `cell` line.)
-13. **Profit & Margin's "Last week" is the running week, and "Last 52 weeks" covers 26** — the week list is `WEEKLY.weeks`
-    (26 Sunday keys including the running week).
+12. *(Mended 2 Jan 2027: a partly-costed parent in Profit & Margin is its costed children only: their units, sales and ad spend, with the share of
+    its sales that is. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → profit $53, "50% of its sales". It was $161, all $400
+    of sales against the costs of one child.)*
+13. *(Mended 2 Jan 2027: Profit & Margin adds up finished weeks only, so "Last week" is the last full Sunday to Saturday. The weekly store keeps
+    26 weeks, the running one among them: the longest choice is "Last 25 weeks", and "Last 52 weeks", which also added up 26, is gone.)*
 14. **Week lists use the browser's date, not PT.** `wWeeksList` (PPC & Organic, Profit & Margin) uses the local (Indian) date, so
     on Sunday morning in India the newest column is a week that has not started in the US.
 15. **Sales Dashboard Custom Range is empty on the 1st, mornings in India.** `sdDefaults` takes the month start from the local date

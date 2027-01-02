@@ -46,7 +46,8 @@ function makeWorld(opt) {
     getDoc: async ref => ({ exists: () => ref.path in store, data: () => clone(store[ref.path]) }),
     setDoc: async (ref, data, o) => { writes.push(ref.path); store[ref.path] = o && o.merge ? merge(store[ref.path] || {}, data) : clone(data); },
     getDocs: async q => { const docs = Object.entries(store).filter(([p, d]) => p.startsWith(q.c + '/') && (!q.w || d[q.w.f] === q.w.v)).map(([p, d]) => ({ id: p.slice(q.c.length + 1), data: () => clone(d) })); return { forEach: fn => docs.forEach(fn) }; },
-    runTransaction: async (db, fn) => fn({ get: async ref => ({ exists: () => ref.path in store, data: () => clone(store[ref.path]) }), set: (ref, data) => { writes.push(ref.path); store[ref.path] = clone(data); } }),
+    runTransaction: async (db, fn) => fn({ get: async ref => ({ exists: () => ref.path in store, data: () => clone(store[ref.path]) }), set: (ref, data) => { writes.push(ref.path); store[ref.path] = clone(data); },
+      update: (ref, put) => { writes.push(ref.path); Object.entries(put).forEach(([k, v]) => { const p = k.split('.'), last = p.pop(), o = p.reduce((x, f) => x[f] || (x[f] = {}), store[ref.path]); if (v === null) delete o[last]; else o[last] = clone(v); }); } }),
     SD: { at: '', d: {} }, sdToday: () => '2026-11-25',
   };
   vm.createContext(ctx);
