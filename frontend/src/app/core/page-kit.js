@@ -129,6 +129,22 @@ function pkShort(v, sym) {
   const n = Number(v), x = (n < 0 ? '−' : '') + (sym == null ? '$' : sym) + Math.round(Math.abs(n)).toLocaleString('en-US');
   return `<span class="pk-short" title="${pkEsc(x)}">${pkEsc(t)}</span>`;
 }
+/* ACTIONS AT A GLANCE, FOR ANY PAGE (2 Jan 2027; the Overview's card, ads/ads-cards.js ovcFirst, was the only one): a short list of what to do first, each
+ * line a link to its own rows. The page works out its lines; this draws them, and looks at no figure.
+ *   o.title   the card's heading
+ *   o.list    the lines, or null while they are on their way (grey lines): { href, tip, tone: 'down' | 'up' | 'join', icon (SVG), name, sub, v (words, '' = none) }
+ *   o.none    the words when there is nothing to do;  o.of: how many there are in all ("4 of 9" when more than shown)
+ *   o.more    { href, t, tip }: the way to the whole list */
+const pkGlanceEsc = s => pkEsc(s).replace(/&#39;/g, "'");            // (every attribute below is in double quotes)
+function pkGlance(o) {
+  const e = pkGlanceEsc, L = o.list;
+  const row = x => `<li><a class="ovf-a" href="${e(x.href)}" title="${e(x.tip)}"><span class="ovf-ic is-${x.tone}">${x.icon}</span>`
+    + `<span class="ovf-t"><b>${e(x.name)}</b><small>${e(x.sub)}</small></span><span class="ovf-v">${x.v || ''}</span></a></li>`;
+  return `<div class="ovc-h"><h3 class="ui-card-title">${e(o.title)}</h3></div>`
+    + (!L ? `<ul class="ovf" aria-busy="true">${'<li><span class="ovf-a"><span class="ovf-ic"></span><span class="ovf-t"><span class="adh-skel"></span></span></span></li>'.repeat(4)}</ul>`
+      : L.length ? `<ul class="ovf">${L.map(row).join('')}</ul>` : `<p class="ovf-none">${e(o.none)}</p>`)
+    + `<div class="ovf-f"><span>${L && o.of > L.length ? `${L.length} of ${o.of}` : ''}</span><a class="adt-sk-see" href="${e(o.more.href)}"${o.more.tip ? ` title="${e(o.more.tip)}"` : ''}>${e(o.more.t)}</a></div>`;
+}
 /* MONEY AT STAKE, ONE LOOK on the Overview (ads-health.js stakePaint) and Search Term Analysis (#stSum's first cell): the
  * figure each page works out, then up to two small chips: "+ $X provisional" (overlap cost against a lead that no unit cost or
  * target proves profitable yet) and "+ $Y not judged" (small terms, fewer than 3 clicks and no order, kept only as a total).
