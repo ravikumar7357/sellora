@@ -49,6 +49,12 @@ function adBrands() {
   if (ME.admin || !ME.brands.length) return ['SP', 'CPC'];
   return ME.brands.filter(b => b === 'SP' || b === 'CPC');
 }
+/** The brand a page shows for this account when b ('SP', 'CPC' or 'ALL') is asked for by a pick or an address: b itself when the
+ *  account may see it, its own brand when it has one only, else both. */
+function adBrandPick(b) {
+  const may = adBrands();
+  return may.includes(b) ? b : may.length === 1 ? may[0] : 'ALL';
+}
 // The same answer under the name the Ad Console and Placement tabs call it by.
 const tBrands = () => adBrands();
 /** Trim a brand <select> to what this account may see, and lock it when only one is left. */
@@ -124,7 +130,7 @@ function applyPerms() {
   // here rather than in each tab's render, so an ad tab added later cannot quietly forget it.
   // The other pickers — Deal Calendar, Listing Audit, Listing Health, BSR, Age — are deliberately
   // NOT in this list: the restriction is about ad figures, not about the catalogue.
-  ['tBrand', 'wBrand', 'stBrand', 'plcBrand', 'ppchBrand', 'ngBrand']
+  ['tBrand', 'wBrand', 'stBrand', 'plcBrand', 'ppchBrand', 'ngBrand', 'campsBrand']
     .forEach(id => { try { applyBrandPicker(id); } catch (e) { /* that tab may not exist */ } });
   // --- menu groups, and the tab to open ---
   syncNavGroups(allowed);

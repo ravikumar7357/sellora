@@ -10,6 +10,7 @@
  * A source with no line yet: the copy is left out, naming "<PART>_SOURCE=<source> (not built yet)". */
 import type { Services } from '../services.ts';
 import type { PartName, PartRunner } from './erp-copy.ts';
+import { mirrorSkipOf } from './live.ts';
 import { ordersFromAmazon } from '../erp/orders-amazon.ts';
 import { replCatalogSource, replStockSource } from '../erp/repl.ts';
 import { catalogFromAmazon } from '../erp/catalog-amazon.ts';
@@ -22,7 +23,9 @@ export type SourceMaker = (s: Services) => PartRunner | { missing: string[] };
 
 export const SOURCE_RUNNERS: Partial<Record<`${PartName}:${string}`, SourceMaker>> = {
   'orders:amazon': s => (s.orders && s.props
-    ? ordersFromAmazon({ sp: s.sp, fetch: s.fetch, sleep: s.sleep, orders: s.orders, props: s.props, log: s.log })
+    ? ordersFromAmazon({ sp: s.sp, fetch: s.fetch, sleep: s.sleep, orders: s.orders, props: s.props, log: s.log,
+      // the product sales are built here (timer nightlysales, its switch): yesterday's orders are wanted as soon as the US day is over
+      afterMidnight: mirrorSkipOf(s.config).includes('dailyAsin') })
     : { missing: ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'] }),
   'catalog:repl': replCatalogSource,
   'stock:repl': replStockSource,

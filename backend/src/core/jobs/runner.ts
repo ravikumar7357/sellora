@@ -15,6 +15,8 @@
  *                        NEVER deleted: the runner finishes a run by updating that very row. An old 'running' row is a
  *                        crashed run: counted and listed (at most 20) for a person to look at. The trim reads and writes
  *                        job_runs only — never job_cursor (no lease is looked at). dryRun: the same count, nothing deleted.
+ *   log.lastStart(job)   when the job's newest run began, whatever came of it (a skipped one did not run): null = it never ran. The
+ *                        scheduler asks it whether a job with a fixed hour missed that hour (scheduler.ts, LATE).
  *   ended                WHO IS TOLD when a run ended, ok or failed (24 Dec 2026: a mail when a job fails, core/jobs/job-mails.ts; src/index.ts sets
  *                        it, so a run by hand tells nobody). The runner does not wait for it, and nothing it does can reach the job.
  * LIVE UPDATES: every finished job_runs row (ok, failed, kept_old, skipped) publishes job:<name>; its cache_doc writes
@@ -76,6 +78,8 @@ export interface JobRunLog {
   start(job: string, at: Date): Promise<string>;
   finish(id: string, run: Omit<JobRun, 'job' | 'startedAt'> & { finishedAt: Date }): Promise<void>;
   trim(o: TrimOptions): Promise<TrimResult>;
+  /** When its newest run began (running, ok, failed or kept_old; not a skipped one), or null. */
+  lastStart(job: string): Promise<Date | null>;
 }
 
 export class MemoryJobRunLog implements JobRunLog {
@@ -105,6 +109,10 @@ export class MemoryJobRunLog implements JobRunLog {
     return { deleted: gone.length, staleRunning: stale.length,
       stale: stale.slice(0, TRIM_STALE_LIST).map(x => ({ job: x.r.job, startedAt: x.r.startedAt.toISOString() })) };
   }
+  async lastStart(job: string): Promise<Date | null> {
+    const at = [...this.runs.values()].filter(r => r.job === job && r.status !== 'skipped').map(r => r.startedAt.getTime());
+    return at.length ? new Date(Math.max(...at)) : null;
+  }
 }
 
 /** sellora.job_runs (supabase/migrations/0001_foundation.sql). */
@@ -132,6 +140,13 @@ export class SupabaseJobRunLog implements JobRunLog {
     return { deleted: Number(d.deleted) || 0, staleRunning: Number(d.stale_running) || 0,
       stale: (d.stale ?? []).map(x => ({ job: String(x.job), startedAt: new Date(x.started_at).toISOString() })) };
   }
+  async lastStart(job: string): Promise<Date | null> {
+    const { data, error } = await this.db.from('job_runs').select('started_at').eq('job', job).not('status', 'eq', 'skipped')
+      .order('started_at', { ascending: false }).limit(1);
+    if (error) throw new Error('job_runs read: ' + error.message);
+    const row = (data as { started_at: string }[] | null)?.[0];
+    return row ? new Date(row.started_at) : null;
+  }
 }
 
 export interface RunnerDeps {
@@ -148,8 +163,12 @@ export interface RunOptions {
   /** How long the lease is held at most (a crashed run frees it after this). Default 30 minutes. */
   leaseMs?: number;
   /** Batch 12 (additive): why this run started off its schedule — 'kick' (services.kick: a person's "Run now") or 'chain'
-   *  (the job's own againInMs). Kept in the run's details as `via`. */
-  via?: 'kick' | 'chain';
+   *  (the job's own againInMs); 'late' (2 Jan 2027) — its fixed hour passed while the server was not there. Kept in the run's
+   *  details as `via`. */
+  via?: 'kick' | 'chain' | 'late';
+  /** Asked once the lease is held, before anything is written: false = the run is not needed any more, and it leaves no row. Under the
+   *  lease, so two servers that ask at the same moment can never both run it. */
+  still?: () => Promise<boolean>;
 }
 
 export const DEFAULT_LEASE_MS = 30 * 60_000;
@@ -190,6 +209,7 @@ export class JobRunner {
         lease = await this.deps.leases.tryLock('job:' + job, opts.leaseMs ?? DEFAULT_LEASE_MS);
         if (!lease) return await this.skipped(job, startedAt, 'its lease is held (running elsewhere)');
       }
+      if (opts.still && !(await opts.still())) return { job, status: 'skipped', startedAt, finishedAt: startedAt, details: { why: 'not needed any more' } };
       id = await this.deps.log.start(job, startedAt);
       const res = await askedBy('job:' + job, work);   // its Amazon calls are noted under its name
       const details = opts.via ? { ...(res.details ?? {}), via: opts.via } : res.details;

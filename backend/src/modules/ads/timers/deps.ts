@@ -43,6 +43,8 @@ export interface TimerDeps extends AdsDeps {
   pageDocs: Services['pageDocs'];
   /** The weekly store's documents, saved as the page saves them (core/db/weekly-save.ts): the timer `weeksave` alone. */
   weeklySave: Services['weeklySave'];
+  /** sellora.page_data(): the live feed's figures and how its last reads went, read-only (the timer `figures` alone). */
+  liveFigures: Services['liveFigures'];
   /** Ctrl-C on a by-hand run (HandIo.signal). Only waits that are safe to cut short use it (stopWait_): the live job's
    *  2-minute watch of Apps Script's caches (12-0). A tick's own waits never do. */
   stop?: AbortSignal;
@@ -69,6 +71,7 @@ export function timerDeps(s: Services, nm: Naming, o: { log?: TimerLog; now?: ()
     erpStock: s.erpStock,
     pageDocs: s.pageDocs,
     weeklySave: s.weeklySave,
+    liveFigures: s.liveFigures,
     ...(o.stop ? { stop: o.stop } : {}),
   };
 }

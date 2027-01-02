@@ -62,7 +62,7 @@ async function setup(o: { env?: Record<string, string>; mirror?: boolean } = {})
 }
 
 test('switch 1 line: the six listing names, then matchBiz; with it only matchbiz goes live (match keeps matchAds and waits); the doc names the same line', () => {
-  same(SALES_FROM_AMAZON, ['matchBiz']);
+  same(SALES_FROM_AMAZON, ['matchBiz', 'daily', 'weekly', 'dailyAsin', 'v2_weekly', 'v2_dailyAsin']);   // switch 2's five: sales-nightlysales.test.ts
   same(SALES_MIRROR_SKIP_LINE, 'MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwScout,matchBiz');
   same(SALES_MIRROR_SKIP_LINE, LISTING_MIRROR_SKIP_LINE + ',matchBiz');
   same([MATCH_BIZ_TIMER.writes, MATCH_TIMER.writes], [['matchBiz'], ['matchAds']]);

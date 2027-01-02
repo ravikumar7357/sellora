@@ -116,7 +116,8 @@ hourly run always ends inside the job's 50-minute lease and two runs never overl
 ## Source amazon: orders (`ORDERS_SOURCE=amazon`, `core/erp/orders-amazon.ts`)
 Sellora's own pull of `GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL`, translated from InvSync.gs's `ord` + `hist`
 steps: Pacific-day windows; the 10 ERP columns (MCF = 1 for a Non-Amazon sales channel); history from 2025-01-01 in
-30-day windows, oldest first, before any rolling pull; then the last 20 Pacific days every 6 hours; per month the rows
+30-day windows, oldest first, before any rolling pull; then the last 20 Pacific days every 6 hours (and, while the product
+sales are built here, `nightlysales`, once more at the first hourly run after Pacific midnight); per month the rows
 outside the window stay, Order ID + SKU de-duplicated (new wins), sorted by purchase time; a report not ready is asked
 again next run (its id kept in job_cursor `ORDERS_AMAZON_STATE`), CANCELLED = no orders, FATAL or 45 minutes = that part
 fails. The report type is on the read-only list (`SP_REPORT_TYPES_READ`).

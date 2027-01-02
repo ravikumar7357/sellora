@@ -16,7 +16,13 @@
  * trigger (kwscout:run → kwsKick 1 s later; aiLearnStyle's next step 60 s later). A run whose result has againInMs is kicked
  * again that much later ('chain'). Both do nothing unless TIMERS = 1 and the job is planned here (live); a kick replaces
  * the job's waiting kick (as kwsAsk_ deleted the old kwsKick trigger); every run goes through the runner and its lease
- * like any run (a held lease = skipped); stop() cancels every waiting kick and chain, so no timer is left behind. */
+ * like any run (a held lease = skipped); stop() cancels every waiting kick and chain, so no timer is left behind.
+ * LATE (2 Jan 2027): a job with fixed hours ({ atHours }) whose hour passed while the server was not there (a deploy, a restart)
+ * runs later the same day, ONCE: a few minutes after the start (LATE_AFTER_MS), one such job after the other, through the
+ * runner (details.via = 'late'). job_runs says whether it is late, and is asked again under the job's lease, so it never runs
+ * twice for one hour. Not late: a job that began at its hour or after it, whatever came of it (a failed run, one cut off by a
+ * restart: started again by itself it could stop the server again and again); a job that never ran here (one switched on today waits for its
+ * hour); an hour of yesterday. Two missed hours of one day are one run. The other schedules come round again by themselves. */
 import type { JobResult, JobRun, JobRunner, RunOptions } from './runner.ts';
 import { liveReport } from './live.ts';
 
@@ -59,6 +65,22 @@ export function nextRun(s: Schedule, after: Date, tz: string): Date {
   throw new Error('this schedule never fires: ' + JSON.stringify(s));
 }
 
+/** A late run waits this long after the start: longer than deploy-sellora.sh waits for a new version to be healthy, and after
+ *  several deploys in a row it comes once, after the last one. */
+export const LATE_AFTER_MS = 5 * 60_000;
+/** A run that began this little before its hour is that hour's run (a timer that fires a moment early, a run by hand just before). */
+export const LATE_EARLY_MS = 5 * 60_000;
+
+/** The last of a job's fixed hours that has come today, on the clock of `tz`; null = none yet, or no fixed hours. */
+export function lastHourToday(s: Schedule, at: Date, tz: string): Date | null {
+  if (!('atHours' in s)) return null;
+  for (let t = Math.floor(at.getTime() / 60_000) * 60_000; ; t -= 60_000) {
+    const w = wall(tz, new Date(t));
+    if (due(s, w.h, w.m)) return new Date(t);
+    if (w.h === 0 && w.m === 0) return null;
+  }
+}
+
 export interface SchedulerDeps {
   runner: JobRunner;
   tz: string;
@@ -67,6 +89,8 @@ export interface SchedulerDeps {
   only?: readonly string[];
   /** MIRROR_SKIP as a list (core/jobs/live.ts mirrorSkipOf). */
   mirrorSkip?: readonly string[];
+  /** When a job's newest run began (the runner's log: lastStart). Without it no job is ever late. */
+  lastRun?: (job: string) => Promise<Date | null>;
   logger?: { info(o: object, msg: string): void };
   now?: () => Date;
   setTimer?: (fn: () => void, ms: number) => unknown;
@@ -79,6 +103,8 @@ export class Scheduler {
   /** The planned jobs by name (kick looks them up) and each one's waiting kick or chained run (one at most). */
   private jobs = new Map<string, JobDef>();
   private kicks = new Map<string, unknown>();
+  /** The one timer that looks for late jobs after the start. */
+  private late: unknown;
   readonly planned = new Map<string, Date>();
   constructor(deps: SchedulerDeps) { this.deps = deps; }
 
@@ -97,9 +123,11 @@ export class Scheduler {
       this.deps.logger?.info({ jobs: ready.filter(j => !only.includes(j)).map(j => j.name), only: only.map(j => j.name) },
         only.length ? 'TIMERS is not 1: only the TIMERS_ONLY jobs run on their own' : 'TIMERS is not 1: no job runs on its own (run them by hand)');
       for (const j of only) this.plan(j);   // planned, but not kickable: kick() still needs TIMERS = 1
+      this.lookForLate(only);
       return only.length;
     }
     for (const j of ready) { this.jobs.set(j.name, j); this.plan(j); }
+    this.lookForLate(ready);
     return ready.length;
   }
 
@@ -112,6 +140,38 @@ export class Scheduler {
       void this.deps.runner.runJob(j.name, j.run, j).then((r: JobRun) => { if (this.timers.has(j.name)) { this.plan(j); this.chain(j, r); } });
     }, Math.max(0, at.getTime() - now.getTime())));
     this.deps.logger?.info({ job: j.name, next: at.toISOString() }, 'job planned');
+  }
+
+  /** After every job is planned (so an hour that comes between the two is in one of them): one timer, when an hour of today has passed. */
+  private lookForLate(jobs: JobDef[]): void {
+    const now = (this.deps.now ?? (() => new Date()))();
+    const maybe = this.deps.lastRun ? jobs.filter(j => lastHourToday(j.schedule, now, this.deps.tz)) : [];
+    if (!maybe.length) return;
+    const set = this.deps.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+    this.late = set(() => void this.runLate(maybe), LATE_AFTER_MS);
+  }
+
+  /** One after the other: their hours are apart so that they do not all work at once. */
+  private async runLate(jobs: JobDef[]): Promise<void> {
+    for (const j of jobs) {
+      if (!this.timers.has(j.name)) return;   // stopped
+      if (this.deps.runner.isRunning(j.name) || !(await this.isLate(j)) || !this.timers.has(j.name)) continue;
+      this.deps.logger?.info({ job: j.name }, 'job runs late: its hour passed while the server was not there');
+      this.chain(j, await this.deps.runner.runJob(j.name, j.run, { ...j, via: 'late', still: () => this.isLate(j) }));
+    }
+  }
+
+  private async isLate(j: JobDef): Promise<boolean> {
+    const hour = lastHourToday(j.schedule, (this.deps.now ?? (() => new Date()))(), this.deps.tz);
+    if (!hour) return false;
+    try {
+      const last = await this.deps.lastRun!(j.name);
+      return last !== null && last.getTime() < hour.getTime() - LATE_EARLY_MS;
+    } catch (e) {
+      // not known = not run: it waits for its next hour, as before
+      this.deps.logger?.info({ job: j.name, error: String(e instanceof Error ? e.message : e).slice(0, 300) }, 'could not see whether the job is late');
+      return false;
+    }
   }
 
   /** Run a planned job once, delayMs from now (its waiting kick, if any, is replaced). false = nothing will happen: TIMERS is
@@ -147,6 +207,8 @@ export class Scheduler {
   stop(): void {
     for (const t of this.timers.values()) this.clear(t);
     for (const t of this.kicks.values()) this.clear(t);
+    if (this.late !== undefined) this.clear(this.late);
+    this.late = undefined;
     this.timers.clear();
     this.kicks.clear();
     this.jobs.clear();
