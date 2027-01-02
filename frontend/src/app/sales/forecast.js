@@ -505,12 +505,14 @@ async function foStoreLoad() {
   try {
     const snap = await getDoc(doc(db, FO_DOC[0], FO_DOC[1]));
     const s = snap.exists() ? snap.data() : {};
-    FO.store = { settings: Object.assign({}, local.settings, s.settings || {}), setBy: s.setBy || '', setAt: s.setAt || 0 };
+    FO.store = { settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
   } catch (e) { FO.store = Object.assign({ settings: {} }, local); FO.storeNote = 'Saved in this browser only (the shared copy could not be read).'; }
 }
+// patch.settings: the levels that were changed (sales/sales-alerts.js alLevels); one that could not be shared the last time goes with it
 async function foStoreSave(patch) {
-  foLsSet({ settings: patch.settings || {} });
-  try { await setDoc(doc(db, FO_DOC[0], FO_DOC[1]), patch, { merge: true }); FO.storeNote = ''; }
+  const settings = FO.store.settings, own = Object.assign({}, (foLsGet() || {}).own, patch.settings);
+  foLsSet({ settings, own });
+  try { await setDoc(doc(db, FO_DOC[0], FO_DOC[1]), Object.assign({}, patch, { settings: own }), { merge: true }); FO.storeNote = ''; foLsSet({ settings }); }
   catch (e) { FO.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 /** Load once per visit (force: Refresh): the per-product weeks and days and the stock (viLoad), last year (alSdLoad), the Inventory Age
@@ -1036,9 +1038,9 @@ function foStart() {
     if (act === 'csv') { foCsvDownload(foFor(FO.brand)); return; }
     if (act === 'salert') { if (typeof AL !== 'undefined') { AL.brand = t.dataset.foB || AL.brand; try { localStorage.setItem('alBrand', AL.brand); } catch (err) { /* this visit */ } } foDrawerClose(); if (typeof showTab === 'function') showTab('salert'); return; }
     if (act === 'save-set' || act === 'reset-set') {
-      const s = {};
-      if (act === 'save-set') document.querySelectorAll('#foPane [data-fo-set]').forEach(inp => { const v = Math.round(Number(inp.value)); if (isFinite(v) && v >= 0 && v <= 365 && v !== FO_DEF[inp.dataset.foSet]) s[inp.dataset.foSet] = v; });
-      FO.store.settings = s; FO.store.setBy = typeof alWho === 'function' ? alWho() : ''; FO.store.setAt = Date.now();
+      const s = act === 'save-set' ? alLevels(FO_DEF, FO.store.settings, '#foPane [data-fo-set]', 'foSet', v => Math.round(v), 365) : Object.assign({}, FO_DEF);
+      if (!Object.keys(s).length && !(foLsGet() || {}).own) { FO.msg = 'Nothing to save: no level was changed.'; foRender(); return; }
+      FO.store.settings = Object.assign({}, FO.store.settings, s); FO.store.setBy = typeof alWho === 'function' ? alWho() : ''; FO.store.setAt = Date.now();
       await foStoreSave({ settings: s, setBy: FO.store.setBy, setAt: FO.store.setAt });
       FO.msg = FO.storeNote || (act === 'save-set' ? 'Lead times saved.' : 'Back to 60 days.');
       foRender();
