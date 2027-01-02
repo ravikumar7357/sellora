@@ -609,6 +609,3 @@ triggers of every timer already live here from the sales and PPC steps (for exam
 `decStart` / `decTick`). The other sales and PPC timers move as `docs/runbook.md` ("Ads timers") says, once Vishesh's
 split is in. `aiLearnStyleTick` (style)
 moves on its own when someone adds its caches to `MIRROR_SKIP` (it costs money).
-
-Note: `infra/server/README.md` still says `TIMERS=0` (step 10 and the `TIMERS_ONLY` part). #35 is merged (21 Dec) but did
-not change those lines, so they still need an update.

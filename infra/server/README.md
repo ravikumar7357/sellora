@@ -1,31 +1,34 @@
 # Sellora on the shared Ridhi droplet: the files and the order of work
 
-Written 9 Dec 2026 (batch 0, Vansh). **Nothing here is installed yet.** The team decided (9 Dec, 17:05): **no new
-droplet.** Sellora goes on the shared Ridhi droplet (`143.244.134.189`) in `/opt/sellora`, added exactly the way
-Flowmerce and Creator Setu were (ridhi-apps: `flowmerce-main/droplet/`, `Creator-Setu/droplet/`).
+Written 9 Dec 2026 (batch 0, Vansh), brought up to date 2 Jan 2027. The team decided (9 Dec): **no new droplet.** Sellora
+runs on the shared Ridhi droplet (`143.244.134.189`) in `/opt/sellora`, added the way Flowmerce and Creator Setu were
+(ridhi-apps: `flowmerce-main/droplet/`, `Creator-Setu/droplet/`).
 
 Sellora runs as two containers, `sellora-backend` and `sellora-frontend`, next to R-one, the ERP pages, Flowmerce,
-Creator Setu and RidhiHR360. They are reached only through the shared front door (nginx in `/opt/edge`), on Sellora's
-**own subdomain**:
+Creator Setu and RidhiHR360. They are reached only through the shared front door (nginx in `/opt/edge`), **under the
+ERP's own address**:
 
-| You open | You get |
-|---|---|
-| `https://<subdomain>/` | the Sellora page |
-| `https://<subdomain>/backend/health` | is the backend up (no key, nothing private) |
-| `https://<subdomain>/backend/exec?…` | the backend routes the page calls |
+| You open | You get | The front door asks |
+|---|---|---|
+| `https://erp.ridhiblockprint.info/sellora/` | the Sellora page | `sellora-frontend:8080`, with `/sellora` taken off |
+| `https://erp.ridhiblockprint.info/sellora/backend/health` | is the backend up (no key, nothing private) | `sellora-backend:3000`, with `/sellora/backend` taken off |
+| `https://erp.ridhiblockprint.info/sellora/backend/exec?…` | the backend routes the page calls | the same |
 
-Old Sellora (Firebase + Apps Script) keeps running unchanged. Until a route is switched (one at a time, after parity),
-the page still asks Apps Script for everything.
+These rules are kept in the ERP side's front-door files on the droplet. **Not in use:** `front-door-sellora.conf` and
+`install-front-door.sh` (below). They are for an address of Sellora's own, which was planned first;
+the file still holds a placeholder name, so the installer refuses it.
+
+Old Sellora (Firebase + Apps Script) keeps running unchanged, at its own address, until switch day.
 
 ## The files
 
 | File | What it is | On the droplet |
 |---|---|---|
-| `docker-compose.yml` | the two containers: no published port, memory caps, health checks, read-only, the three switches **forced to 0**, the ERP's database keys **forced empty** | `/opt/sellora/` |
+| `docker-compose.yml` | the two containers: no published port, memory caps, health checks, read-only, the three switches **forced** (`AMAZON_WRITES` and `MAIL_OUT` to 0, `TIMERS` to 1) | `/opt/sellora/` |
 | `deploy-sellora.sh` | switches to `test-<commit>` or `live-<commit>`, waits until both are healthy, goes back to the last good tag by itself (root-owned); keeps the logs of the containers it replaces in `/opt/sellora/logs` (docs/runbook.md, "The server's logs") | `/opt/sellora/` |
 | `setup-deploy-sellora-user.sh` | run once with sudo: the `deploy-sellora` login (and, optionally, `sellora-ops`) | `/opt/sellora/` |
-| `front-door-sellora.conf` | Sellora's own front-door file (its subdomain) | `/opt/sellora/`, copied to `/opt/edge/conf.d/sellora.conf` by the next one |
-| `install-front-door.sh` | puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |
+| `front-door-sellora.conf` | not in use (above): the front-door file for an address of Sellora's own | `/opt/sellora/` (the setup script wants it there) |
+| `install-front-door.sh` | not in use (above): puts that file live, runs `nginx -t`, takes it away again if nginx refuses, reloads only if the test passed | `/opt/sellora/` |
 | `sellora` | the Sellora command: `health`, `logs`, `erp-copy`, `mirror`, `reimb`, `adsjobs`, `job-runs`, `keywords`, `copy-once`, `parity` | `/opt/sellora/` (root-owned) |
 | `.env.example` | the list of setting NAMES (no values) | becomes `/opt/sellora/.env` |
 | `../../.github/workflows/deploy-test.yml`, `deploy-live.yml` | checks, build, push to ghcr.io, deploy as `deploy-sellora` (TEST: by itself after CI passes on a push to main, or by hand; LIVE: by hand only) | GitHub |
@@ -44,85 +47,82 @@ container with the same 1 GB cap.
 **Step 1 below checks the room first.** If `free -m` shows under about **1.3 GB available**, stop: nothing is deployed
 until the senior decides (a bigger droplet, or less for Sellora).
 
-## Who does what, in order (nothing is public until step 11)
+## From an empty server to a working page, in order
 
-**The senior** picks the subdomain and decides any resize. **Pranesh** only adds the DNS record. **No private key is ever
-sent to anyone**: only `.pub` files travel.
+Four roles; one person can hold several. **Server:** someone of the ERP team with sudo on the droplet. **Code:** whoever
+works on this repository. **GitHub admin:** whoever owns it on GitHub. **Keys:** whoever holds each value. **No private key
+is ever sent to anyone**: only `.pub` files travel.
 
-0. **The senior:** picks the subdomain (for example `sellora.<the company's domain>`).
-   **Pranesh:** adds a DNS **A record** for it → `143.244.134.189`.
-   **Vansh:** sets that name in git, in every place of `infra/server/front-door-sellora.conf` (it ships with the
-   placeholder `sellora.CHANGE-ME.invalid`, which `install-front-door.sh` refuses), and pushes.
-1. **ERP teammate (sudo):** `free -m` and `sudo docker stats --no-stream`. Send the numbers to Vansh. Under about 1.3 GB
-   "available": **stop** here (Memory, above).
-2. **ERP teammate (sudo):** `sudo install -d -o ridhi -g ridhi /opt/sellora`. Copy the 7 files of `infra/server/`
+1. **Server:** `free -m` and `sudo docker stats --no-stream`. Under about 1.3 GB "available": **stop** here (Memory, above).
+2. **Server:** `sudo install -d -o ridhi -g ridhi /opt/sellora`. Copy the 7 files of `infra/server/`
    (`docker-compose.yml`, `deploy-sellora.sh`, `setup-deploy-sellora-user.sh`, `front-door-sellora.conf`,
    `install-front-door.sh`, `sellora`, `.env.example`) from the sellora repository's `main` into `/opt/sellora/`. They
    must keep Unix line endings (git does that for this folder; if copied by hand from Windows:
-   `sed -i 's/\r$//' /opt/sellora/*`).
-3. **Ravi, on his own PC:** the deploy key.
+   `sed -i 's/\r$//' /opt/sellora/*`). **A deploy never copies these files:** after a change of one in git, it is copied
+   again by hand (docs/runbook.md, "The server's logs").
+3. **GitHub admin, on their own PC:** the deploy key.
    `ssh-keygen -t ed25519 -C sellora-ci -f $HOME\.ssh\sellora_deploy` (empty passphrase; do not overwrite another
    project's key). The **private** file `sellora_deploy` goes **straight into GitHub** (step 7) and nowhere else. Only
-   `sellora_deploy.pub` goes to the ERP teammate, who puts it in `/opt/sellora/deploy-key.pub`.
-4. **Optional — `sellora-ops` (the ERP team may say no):** Vansh and Vishesh each make a personal key on their own PC,
-   `ssh-keygen -t ed25519 -C vansh-sellora-ops -f $HOME\.ssh\sellora_ops` (Vishesh: `-C vishesh-sellora-ops`), and send
-   **only the `.pub`** to the ERP teammate, who puts both lines in `/opt/sellora/ops-keys.pub` (one per line). Each key can
+   `sellora_deploy.pub` goes to the server person, who puts it in `/opt/sellora/deploy-key.pub`.
+4. **Optional — `sellora-ops` (the ERP team may say no):** each person who should run `sellora` commands makes a personal key
+   on their own PC, `ssh-keygen -t ed25519 -C <name>-sellora-ops -f $HOME\.ssh\sellora_ops`, and sends **only the `.pub`**
+   to the server person, who puts the lines in `/opt/sellora/ops-keys.pub` (one per line). Each key can
    then run **only** `/opt/sellora/sellora` with its checked words: no shell, no port forwarding, no other sudo.
    Without `ops-keys.pub` the next step simply skips it.
-5. **ERP teammate (sudo):** `sudo bash /opt/sellora/setup-deploy-sellora-user.sh`. It ends with
+5. **Server:** `sudo bash /opt/sellora/setup-deploy-sellora-user.sh`. It ends with
    "DONE: deploy-sellora can only run …" (and "DONE: sellora-ops …" if step 4 was done). If it prints an ssh allow-list
    (`allowusers …`), add `deploy-sellora` (and `sellora-ops`) to it, as was done for `deploy-setu`.
-6. **ERP teammate:** the droplet already signs in to GitHub's image store (ghcr.io) for R-one, Flowmerce and Setu. That
-   sign-in must also read the two new private images `ghcr.io/ravikumar7357/sellora-backend` and `…/sellora-frontend`
+6. **Server:** the droplet already signs in to GitHub's image store (ghcr.io) for R-one, Flowmerce and Setu. That
+   sign-in must also read the two private images `ghcr.io/ravikumar7357/sellora-backend` and `…/sellora-frontend`
    (a classic token with `read:packages` covers them; a fine-grained one needs them added). Step 9 shows it: the pull
    fails if not.
-7. **Ravi (GitHub admin):** in the sellora repository, Settings → Environments: `sellora-test` and `sellora-live`
+7. **GitHub admin:** in the sellora repository, Settings → Environments: `sellora-test` and `sellora-live`
    (branch `main` only; `sellora-live` with a **required reviewer**). In **both**, three secrets:
    `SELLORA_DEPLOY_HOST` = `143.244.134.189`, `SELLORA_DEPLOY_KNOWN_HOSTS` = the same line as in `flowmerce-production`,
    `SELLORA_DEPLOY_SSH_KEY` = the whole private `sellora_deploy` file from step 3 (check the row says "now" afterwards).
-   Then he may delete the private file from his PC (a lost key is replaced by making a new one: steps 3 and 5 again).
-8. **The settings, typed on the server** (any time; the backend also starts with an empty `.env` and `/health` lists
-   what is missing). The ERP teammate opens `sudo nano /opt/sellora/.env` (mode 600, root only); the person who holds
+   Then the private file can be deleted from the PC (a lost key is replaced by making a new one: steps 3 and 5 again).
+8. **Keys: the settings, typed on the server** (any time; the backend also starts with an empty `.env` and `/health` lists
+   what is missing). The server person opens `sudo nano /opt/sellora/.env` (mode 600, root only); whoever holds
    each value types or pastes it there — never in chat, git, GitHub or a file on a PC. Start from `.env.example`.
-   - **Vansh:** `API_KEY`, `WRITE_KEY`, `REQUIRE_SIGNIN` (exactly as in old Sellora's Script Properties: docs/runbook.md),
-     the Amazon, Ads and other keys from the same Script Properties, `APPS_SCRIPT_URL`, the `PARITY_*` values,
-     `CORS_ORIGINS=https://<subdomain>`, `STORAGE_BUCKET=listing-images-test`.
-   - **Vishesh:** `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
-   - **Vansh, once the ERP team's endpoint is live:** `ERP_SYNC_URL` (on this test server the TEST address, ending in
-     `/test-backend/erp-sync`; https, the public address — never http, even though it is the same droplet) and
-     `ERP_SYNC_TOKEN` (the TEST token, from Umesh / Ravi by hand). Until then they stay empty: only the ERP copy is left
-     out, and `sellora health` names them. Sellora holds no login to the ERP's database.
+   - From old Sellora's Script Properties: `API_KEY`, `WRITE_KEY`, `REQUIRE_SIGNIN` (exactly as there: docs/runbook.md), the
+     Amazon, Ads and other keys. Also `APPS_SCRIPT_URL`, the `PARITY_*` values, `CORS_ORIGINS=https://erp.ridhiblockprint.info`
+     and `STORAGE_BUCKET=listing-images-test`.
+   - From Supabase: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`.
+   - Only when a source is `erp-sync` (`ORDERS_SOURCE`, `CATALOG_SOURCE`, `STOCK_SOURCE`): `ERP_SYNC_URL` (on this test server
+     the TEST address, ending in `/test-backend/erp-sync`; https, the public address — never http, even though it is the same
+     droplet) and `ERP_SYNC_TOKEN` (the TEST token, from the ERP team by hand). Sellora holds no login to the ERP's database.
+   - `MIRROR_SKIP`: the timers that run here (docs/fill-listing.md). Empty = none of them, only the core jobs.
    - One setting per line, no spaces around `=`, a value with a `$` in single quotes. A changed `.env` takes effect with
      `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
-9. **Vansh:** Actions → "Sellora — deploy TEST" → Run workflow on `main`. The checks run first (about 10 minutes), then
+9. **Code:** Actions → "Sellora — deploy TEST" → Run workflow on `main`. The checks run first, then
    the images are built and pushed as `test-<commit>` and the droplet switches to them; it waits up to 3 minutes for
    both to be healthy. If they never come up on the first try they are stopped, so they can't eat the droplet's memory.
-10. **Check (ERP teammate with sudo, or Vansh / Vishesh through `sellora-ops`):** `sudo /opt/sellora/sellora health`
-    (or `ssh -t sellora-ops@143.244.134.189 health`). It must show both containers `(healthy)` and
-    **`switches AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=0`**.
-11. **ERP teammate (sudo):** the certificate for the subdomain, issued the same way as for `erp.ridhiblockprint.info`
-    (the `/opt/edge` process; never a Sellora script; the DNS record from step 0 must answer first). Then
-    `sudo bash /opt/sellora/install-front-door.sh`, and open `https://<subdomain>/backend/health` and
-    `https://<subdomain>/`.
-12. **ERP teammate, a few times on the first day:** `sudo docker stats --no-stream` (every project) and
-    `sudo docker inspect -f '{{.State.OOMKilled}} restarts={{.RestartCount}}' sellora-backend`. Send them to Vansh.
+   After that every merge to `main` whose checks pass is deployed by itself.
+10. **Check (server, or `sellora-ops`):** `sudo /opt/sellora/sellora health` (or `ssh -t sellora-ops@143.244.134.189 health`). It
+    must show both containers `(healthy)` and **`switches AMAZON_WRITES=0  MAIL_OUT=0  TIMERS=1`**.
+11. **Server:** the two rules of the table at the top, in the ERP side's own front-door file for `erp.ridhiblockprint.info`
+    (bodies up to 16 MB, `/sellora/backend/events` never buffered, no query values in the access log: every request carries the
+    key in its address). `nginx -t` first, reload only if it passes. Then open `https://erp.ridhiblockprint.info/sellora/backend/health`
+    and `https://erp.ridhiblockprint.info/sellora/`.
+12. **Server, a few times on the first day:** `sudo docker stats --no-stream` (every project) and
+    `sudo docker inspect -f '{{.State.OOMKilled}} restarts={{.RestartCount}}' sellora-backend`.
 
 ## How the page finds the backend
 
 The page and the backend share one address, so there is no CORS between them. The page's switch
-(`frontend/config/backend.js`) keeps `newBackendUrl: ''` until a route moves (Step 3 of docs/migration-plan.md, after
-parity). Then it becomes the **full** address `https://<subdomain>/backend/exec` — full, because the switch builds it
-with `new URL(newBackendUrl)` and no base: a relative `/backend/exec` would fall back to Apps Script without a sign. The
-switch copies the query string; the front door takes `/backend` off, so the backend sees `/exec?…` exactly as on a PC.
-`/backend/events` (the live connection, docs/live-updates.md) is never buffered or compressed, and the front door's log
-keeps paths only, never the query values (every request carries the key in its address).
+(`frontend/config/backend.js`) holds the backend's **full** address, `https://erp.ridhiblockprint.info/sellora/backend/exec` — full,
+because the switch builds it with `new URL(newBackendUrl)` and no base: a relative address would fall back to Apps Script without
+a sign. Its `default` says which backend answers a route that is not listed (`new` since 14 Dec 2026). The switch copies the query
+string; the front door takes `/sellora/backend` off, so the backend sees `/exec?…` exactly as on a PC.
+`/sellora/backend/events` (the live connection, docs/live-updates.md) must never be buffered or compressed there, and the front
+door's log must keep paths only, never the query values (every request carries the key in its address).
 
-## The cache copy every 15 minutes (17 Dec 2026)
-`TIMERS` stays `0` (forced in `docker-compose.yml`). One line in `/opt/sellora/.env`,
-`TIMERS_ONLY=cacheMirror,jobRunsTrim`, lets the backend run **only** two jobs on its own: the cache copy from Apps Script
-every 15 minutes (`sellora.cache_doc`; reads Apps Script only, no Amazon call, and an answer that has not changed is not
-written again) and the daily `job_runs` trim. The backend refuses to start with any other name there. It takes effect at the
-next deploy. Check: `sudo /opt/sellora/sellora logs backend 300 | grep -i mirror`. Off again: empty that line and redeploy.
+## What runs by itself
+`TIMERS` is `1` (forced in `docker-compose.yml` since 19 Dec 2026): the cache copy from Apps Script every 15 minutes
+(`sellora.cache_doc`; reads Apps Script only, and an answer that has not changed is not written again), the orders, catalog and
+stock every hour, the daily `job_runs` trim, and the timers whose caches are all in `MIRROR_SKIP` (docs/fill-listing.md). Check:
+`sudo /opt/sellora/sellora adsjobs status` and `sudo /opt/sellora/sellora logs backend 400 | grep "job planned"`. To stop the timers
+but not the core jobs, empty `MIRROR_SKIP` and redeploy. (`TIMERS_ONLY` counts only where `TIMERS` is `0`.)
 
 ## The `sellora` command
 
@@ -148,25 +148,23 @@ one-off container of the live image with the same settings, forced switches and 
 
 - **A bad release:** the deploy goes back by itself. By hand: `sudo /opt/sellora/deploy-sellora.sh <an older tag>` (the
   one before is kept on the droplet; the tags are in `/opt/sellora/deploy.log`).
-- **The front door:** `sudo bash /opt/sellora/install-front-door.sh --remove` (tests nginx, reloads only if it passes;
-  the file is kept in `/opt/sellora/`). Nothing of any other project changes.
+- **The front door:** the ERP side takes Sellora's two rules (the table at the top) out of its own file, `nginx -t` first.
 - **Stop Sellora only:** `cd /opt/sellora && sudo env IMAGE_TAG="$(cat .last_good)" docker compose down` (every other project
-  keeps running; the subdomain gives a 502).
+  keeps running; Sellora's two addresses give a 502).
 - **Remove `sellora-ops`:** `sudo userdel -r sellora-ops && sudo rm /etc/sudoers.d/sellora-ops`.
 
 ## Safety rules
 
 - Never add `ports:` to the compose file. Never edit `/opt/edge/docker-compose.yml`, `rone.conf` or another project's
-  folder. Sellora's front-door file is its own, `conf.d/sellora.conf`.
-- The three switches stay forced to `0` in `docker-compose.yml`. Turning one on is a reviewed change to that file, on
+  folder from here: Sellora's rules at the front door are changed by the ERP side.
+- `AMAZON_WRITES` and `MAIL_OUT` stay forced to `0` in `docker-compose.yml`. Turning one on is a reviewed change to that file, on
   go-live day only (docs/ownership.md, "Batch 10 — the go-live rule"). `.env` cannot turn them on.
 - `JOB_MAILS` is not one of the three: it sends one kind of mail only (a job failed) to `ALERT_TO`, changes nothing anywhere, and is off
   until `.env` says `JOB_MAILS=1` (docs/runbook.md, "Mails when a job fails").
 - `SELLORA_COMMIT`, `SELLORA_BUILT_AT`, `NODE_ENV`, `HOST` and `PORT` are not put in `.env` (an empty line there would hide
   the image's own value).
 
-## Not tested yet
+## How these files are checked
 
-Written, checked by `tools/infra-server.test.js` on every PC, and in CI also by `bash -n`, `docker compose config`,
-`nginx -t` on the front-door file, and `wget` inside both built images. The first real run happens on the droplet, one
-step at a time, as above.
+By `tools/infra-server.test.js` on every PC, and in CI also by `bash -n`, `docker compose config`, `nginx -t` on the unused front-door
+file, and `wget` inside both built images.
