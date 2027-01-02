@@ -45,6 +45,9 @@
  *      c. a locked "Apply to Amazon" button shows wherever a page offers a change, with its lock and why in a few words (hidden until
  *         26 Dec 2026); what it waits for, step by step, is behind the ⓘ. The lock is the page's own (ads/search-terms.js staApplySteps).
  *
+ * INVENTORY'S TWO PAGES WEAR IT TOO (2 Jan 2027): a menu heading in src/index.html names the pages of its own that get this layout. data-ads:
+ * pages that run on Advertising's code (Inventory Guard). data-look: pages with a code of their own (Inventory Age; its look: the CSS, 21.).
+ *
  * Off switch: localStorage 'sellora.layout' = 'classic', then reload: the page exactly as before.
  * The page's own values are read (never written) through window.__sxApp, which the build adds at the end of the app's module. */
 /* global document, localStorage, Event, MutationObserver, requestAnimationFrame, getComputedStyle, setTimeout, setInterval, console, module */
@@ -210,6 +213,14 @@
       apply: true, actions: ['#igBulkBtn', '#igDemoBtn'], review: '#igRlBtn', menu: ['#igCsv', '#igXl'], drawer: ['#igFilters'], hide: ['#igLegendBtn'],
       notes: ['#igMain .ig-both', '#igMain .ig-lost', '#igMain .dp-empty > p + p', '#igMain .ig-chead .tt > small', '#igMain .sta-tcard:not(.ig-fc) .sta-thead .tt > small'], brief: [['#igMain .ig-fc .sta-thead .tt > small', 3]],
       old: 'Stock data is old',
+    },
+    // Inventory Age (2 Jan 2027: inventory/inventory-age.js), a page of the Inventory menu. stock: its figures are one report of the stock, not
+    // sales and ads, so the dot has nothing to say here; each brand's time stands under the bar, in the page's own words (#ageWhen).
+    age: {
+      card: '#paneAge > .ag-toolbar', brand: ['#ageBrandView'], inline: ['#ageViewParent^'], search: '#ageFilter', actions: ['#ageGo'], menu: ['#ageCsv'],
+      under: ['#ageMsg', '#ageWhen'], busy: ['#ageMsg'], stock: true,
+      help: { q: 'How long has the stock been at Amazon?', how: 'Every figure comes from Amazon\'s FBA inventory age report, one for each brand. Stock counts as aged from 181 days, and as over a year old from 366 days. '
+        + 'The storage cost is Amazon\'s own estimate for next month, for all of a product\'s stock. Refresh both brands asks Amazon for a new report; until then the page shows the last one, with its time.' },
     },
     ppch: {
       card: '#panePpch > .pk-controls', brand: ['#ppchBrand'], dates: ['#ppchRange'], when: '#ppchWhen', chips: ['#ppchRange'], search: '#ppchFilter',
@@ -523,8 +534,8 @@
     if (ADS) return ADS;
     const g = $('grpAds');
     if (!g) return [];
-    // …and the pages of another menu that its heading names (data-ads): Inventory Guard, under Inventory since 2 Jan 2027
-    ADS = [g.dataset.tabs].concat(qa('.navgrp[data-ads]').map(h => h.dataset.ads)).join(',').split(',').map(s => s.trim()).filter(t => t && t !== 'weekly');
+    // …and the pages of another menu that its heading names (data-ads, data-look): Inventory Guard and Inventory Age (2 Jan 2027)
+    ADS = [g.dataset.tabs].concat(qa('.navgrp[data-ads], .navgrp[data-look]').flatMap(h => [h.dataset.ads || '', h.dataset.look || ''])).join(',').split(',').map(s => s.trim()).filter(t => t && t !== 'weekly');
     return ADS;
   }
   const paneOf = t => (t ? $('pane' + cap(t)) : null);
@@ -809,7 +820,7 @@
   }
   // 8. never "old" while the page is still loading, and never green over an old copy: grey until both are over (dotState).
   function freshState(t, pane) {
-    const F = app('fresh', t), own = ownState(t, pane, F);
+    const F = (PAGES[t] || {}).stock ? null : app('fresh', t), own = ownState(t, pane, F);
     const w = (PAGES[t] || {}).old || (t === 'ppcn' ? 'Sessions are behind' : t === 'trends' ? 'The nightly run may be stuck' : 'Part of the data is old');
     return dotState(F, own, w, pageBusy(t, pane));
   }
@@ -901,7 +912,7 @@
     drawerOpen(id, opener);
   }
   function helpFill(t, D) {
-    const pane = paneOf(t), C = PAGES[t] || {}, P = app('page', t) || {};
+    const pane = paneOf(t), C = PAGES[t] || {}, P = app('page', t) || C.help || {};
     setText(D.title, words($('pageTitle')) || P.t || 'Help');
     setText(D.sub, P.q || words(q('.pk-q', pane)) || '');
     const B = D.body;

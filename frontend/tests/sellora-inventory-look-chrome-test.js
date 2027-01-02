@@ -1,0 +1,148 @@
+/* OUR OWN TEST (never touched by the sync): INVENTORY AGE IN ADVERTISING'S LOOK (2 Jan 2027), in a real browser (headless Chrome) with real
+ * clicks. The stand-ins are in tests/sellora-ads-harness.js, the two reports are made up here; nothing is saved and nothing is asked of Amazon.
+ *   (a) the page wears the look: the same colours as the Overview, one slim bar with the brand switch, the two views, the search, one lime
+ *       button and the ⋯ menu; each brand's time under the bar; no dot, because the dot speaks of sales and ads;
+ *   (b) every control still does what it did: the brand, the view, the search ("/" too), a box, a parent's SKUs, the sort, Export in ⋯;
+ *   (c) the help behind the ⓘ has the page's own words;
+ *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
+ *   (e) dark, and a phone (390 px): nothing wider than the window;
+ *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
+'use strict';
+const { canRun, start, sleep } = require('./sellora-ads-harness.js');
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 900) : '')); } };
+
+const why = canRun();
+if (why) {
+  if (process.env.CI) { console.log('  FAIL the real-browser check cannot run: ' + why + ' — it is required in CI'); console.log('\n0 passed, 1 failed'); process.exit(1); }
+  console.log('  SKIP the real-browser check: ' + why);
+  console.log('\n0 passed, 0 failed (skipped)');
+  process.exit(0);
+}
+
+const J = JSON.stringify;
+const COLS = ['inv-age-0-to-90-days', 'inv-age-91-to-180-days', 'inv-age-181-to-330-days', 'inv-age-331-to-365-days', 'inv-age-366-to-455-days', 'inv-age-456-plus-days'];
+// 24 parents of Ridhi with two SKUs each, 6 of Cotton Print Club: enough rows to scroll the page
+const rowsOf = (b, n) => Array.from({ length: n * 2 }, (_, i) => {
+  const p = Math.floor(i / 2), old = p % 3 === 0 ? 20 + p : 0;
+  return { sku: `${b}-${p}-${i % 2 ? 'L' : 'S'}`, asin: `B0${b}${String(p).padStart(3, '0')}${i % 2}XX`, parent: `B0PAR${b}${String(p).padStart(3, '0')}`, product: `Sample ${b === 'SP' ? 'runner' : 'pillow cover'} ${p}`, available: 200 + i, storage: 10 + p,
+    age: Object.fromEntries(COLS.map((c, k) => [c, [100, 60, 20, 5, old, p % 6 === 0 ? 7 : 0][k]])) };
+});
+const PUT = `(() => { const at = new Date(Date.now() - 2 * 864e5); AGE.SP = { cols: ${J(COLS)}, rows: ${J(rowsOf('SP', 24))}, at }; AGE.CPC = { cols: ${J(COLS)}, rows: ${J(rowsOf('CPC', 6))}, at: new Date(Date.now() - 9 * 864e5) }; AGE_LOADED = true; renderAge(); return true; })()`;
+const TOKENS = `(() => { const m = getComputedStyle(document.querySelector('#appView .main')); return ['--bg', '--ink', '--brand', '--card-line', '--line', '--hover'].map(n => m.getPropertyValue(n).trim()).join(' '); })()`;
+const VIS = 'const vis = e => !!e && e.getClientRects().length > 0;';
+
+let H = null;
+(async () => {
+  H = await start();
+  const { ev, Hm, open, click, key, size, shot, errs, until, theme } = H;
+  const page = async () => { await open('age', 6000); await until(`document.getElementById('ageMsg').textContent === ''`, 15000, 'the kept snapshots read'); await Hm(PUT); await sleep(500); };
+
+  console.log('== (a) the look ==');
+  await open('trends', 8000);
+  const ads = await ev(TOKENS);
+  await page();
+  const a = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'), b = P.querySelector('.sx-bar'), go = document.getElementById('ageGo'), w = document.getElementById('ageWhen');
+    return { ads: document.body.classList.contains('sx-ads'), bar: vis(b), one: [...document.querySelectorAll('#paneAge .sx-bar')].length, old: vis(P.querySelector('.ag-toolbar')), meta: vis(P.querySelector('.ag-meta')),
+      pill: [...b.querySelectorAll('.sx-bpill button')].filter(vis).map(x => x.textContent.trim()), views: [...b.querySelectorAll('.ag-seg .segbtn')].filter(vis).map(x => x.textContent.trim()), q: vis(document.getElementById('ageFilter')),
+      go: getComputedStyle(go).backgroundColor, inBar: b.contains(go), csv: vis(document.getElementById('ageCsv')), f: [...b.querySelectorAll('.sx-fbtn')].some(vis),
+      when: w.textContent, shown: vis(w), under: !!w.closest('.sx-under'), late: [...w.querySelectorAll('.is-old')].map(x => x.textContent), dot: vis(document.querySelector('.sx-dot-btn')), help: vis(document.querySelector('.sx-help-btn')) }; })()`);
+  ok('Inventory Age wears the look, in the very colours of the Overview', a.ads && (await ev(TOKENS)) === ads, { now: await ev(TOKENS), ads });
+  ok('one slim bar in place of the card: Both, Ridhi, CPC; Parent ASINs, Child ASINs; the search; no Filters button, for there are none', a.bar && a.one === 1 && !a.old && a.pill.join() === 'Both,Ridhi,CPC' && a.views.join() === 'Parent ASINs,Child ASINs' && a.q && !a.f, a);
+  ok('…and Refresh both brands is its one lime button; Export waits in the ⋯ menu', a.inBar && a.go === 'rgb(201, 255, 73)' && !a.csv, a);
+  ok('each brand\'s own time stands under the bar, the one past a week marked', a.shown && a.under && !a.meta && /Ridhi updated/.test(a.when) && /CPC updated/.test(a.when) && a.late.length === 1 && /^CPC/.test(a.late[0]), a);
+  ok('no dot here (it speaks of sales and ads); the help is there', !a.dot && a.help, a);
+  await shot('inventory-age-look');
+
+  console.log('== (b) every control does what it did ==');
+  const rows = () => ev(`document.querySelectorAll('#ageTable tbody tr').length`);
+  const r0 = await rows();
+  await click('#paneAge .sx-bpill button[data-b="CPC"]');
+  await sleep(300);
+  ok('CPC in the brand switch: its 6 parents alone, and its time alone', r0 === 30 && (await rows()) === 6 && !/Ridhi/.test(await H.txt('#ageWhen')) && (await ev(`document.getElementById('ageBrandView').value`)) === 'CPC', [r0, await rows()]);
+  await click('#ageViewChild');
+  await sleep(300);
+  ok('Child ASINs: one row a SKU', (await rows()) === 12, await rows());
+  await click('#ageViewParent');
+  await click('#paneAge .sx-bpill button[data-b="ALL"]');
+  await sleep(300);
+  await ev('document.activeElement.blur()');
+  await key('/');
+  ok('"/" puts the cursor in the search', (await ev('document.activeElement.id')) === 'ageFilter');
+  for (const k of 'runner') await key(k);
+  await sleep(400);
+  ok('…typing finds the products', (await ev(`document.getElementById('ageFilter').value`)) === 'runner' && (await rows()) === 24, await rows());
+  await ev(`(() => { const f = document.getElementById('ageFilter'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); f.blur(); })()`);
+  await click('#ageKpis [data-f="year"]');
+  await sleep(300);
+  ok('the box "Over a year old" shows those parents, and wears its ring', (await rows()) === 10 && await ev(`document.querySelector('#ageKpis [data-f="year"]').classList.contains('on') && getComputedStyle(document.querySelector('#ageKpis [data-f="year"]')).boxShadow !== 'none'`), await rows());
+  await click('#ageFocusSeg [data-f="all"]');
+  await click('#ageTable tr.ag-prow');
+  await sleep(300);
+  ok('a parent opens to its SKUs', (await ev(`document.querySelectorAll('#ageTable tr.ag-kid').length`)) === 2);
+  await click('#ageTable thead th[data-k="available"]');
+  await sleep(300);
+  ok('a column sorts', await ev(`document.querySelector('#ageTable thead th[data-k="available"]').classList.contains('is-sorted')`));
+  await click('#paneAge .sx-more-btn');
+  await sleep(250);
+  const m = await ev(`(() => { ${VIS} const b = document.getElementById('ageCsv'), r = b.getBoundingClientRect(), p = b.closest('.sx-menu').getBoundingClientRect(); return { shown: vis(b), inside: r.left >= p.left && r.right <= p.right, t: b.textContent.trim() }; })()`);
+  ok('⋯ holds Export', m.shown && m.inside && m.t === 'Export', m);
+  await key('Escape');
+
+  console.log('== (c) the help ==');
+  await click('.sx-help-btn');
+  await sleep(350);
+  const h = await ev(`(() => { ${VIS} const d = [...document.querySelectorAll('#paneAge .sx-dr-help')].find(vis); return d ? d.textContent.replace(/\\s+/g, ' ') : ''; })()`);
+  ok('the ⓘ says what the page shows and where its figures come from', /Inventory Age/.test(h) && /How long has the stock been at Amazon/.test(h) && /FBA inventory age report/.test(h) && !/Apply to Amazon/.test(h), h);
+  await key('Escape');
+
+  console.log('== (d) the table and the words ==');
+  const T = `(() => { ${VIS} const t = document.getElementById('ageTable'), w = t.parentElement, s = getComputedStyle(w), rr = [...t.querySelectorAll('tbody tr.ag-prow')].map(r => Math.round(r.getBoundingClientRect().height));
+    return { max: s.maxHeight, own: w.scrollHeight - w.clientHeight, rows: [...new Set(rr)], head: Math.round(t.tHead.getBoundingClientRect().top), bar: Math.round(document.querySelector('#paneAge .sx-bar').getBoundingClientRect().bottom), y: scrollY }; })()`;
+  const t0 = await ev(T);
+  ok('the table has no scroll box of its own; its rows are 54 px or a little more', t0.max === 'none' && t0.own <= 1 && t0.rows.every(x => x >= 54 && x <= 62), t0);
+  await ev(`window.scrollTo(0, document.getElementById('ageTable').getBoundingClientRect().top + scrollY + 300)`);
+  await sleep(600);
+  const t1 = await ev(T);
+  ok('scrolled into its rows, its column names stay right under the bar', t1.y > 200 && Math.abs(t1.head - t1.bar) <= 2, t1);
+  await shot('inventory-age-scrolled');
+  await ev('window.scrollTo(0, 0)');
+  const small = `(() => { ${VIS} const out = []; const w = document.createTreeWalker(document.getElementById('paneAge'), NodeFilter.SHOW_TEXT); while (w.nextNode()) { const e = w.currentNode.parentElement; if (w.currentNode.textContent.trim() && vis(e) && parseFloat(getComputedStyle(e).fontSize) < 12) out.push(e.className + ': ' + w.currentNode.textContent.trim().slice(0, 30)); } return [...new Set(out)].slice(0, 8); })()`;
+  ok('no text under 12 px', !(await ev(small)).length, await ev(small));
+
+  console.log('== (e) narrower, dark, a phone ==');
+  const wide = () => ev(`(() => { const W = document.documentElement.clientWidth; return { page: document.documentElement.scrollWidth - W, out: [...document.querySelectorAll('#paneAge .sx-bar *, #paneAge .sx-under *, #ageKpis *, #ageMix *, #paneAge .ag-thead *')].filter(e => e.getClientRects().length && getComputedStyle(e).clipPath === 'none' && e.getBoundingClientRect().right > W + 1).map(e => e.id || e.className).slice(0, 5),
+    cut: [...document.querySelectorAll('#ageKpis .ag-l, #ageKpis .ag-v')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
+  for (const [w, hgt, mob] of [[1280, 800, false], [1100, 800, false], [820, 1100, false], [390, 844, true]]) {
+    await size(w, hgt, mob);
+    await sleep(700);
+    const x = await wide();
+    ok(`${w} px: nothing wider than the window, and no box's name or figure is cut`, x.page <= 1 && !x.out.length && !x.cut.length, x);
+    if (w === 390) await shot('inventory-age-phone', true);
+  }
+  await size(1440, 900);
+  await theme('dark');
+  const d = await ev(`(() => { const lum = c => { const v = (c.match(/[\\d.]+/g) || []).slice(0, 3).map(Number); return (v[0] * 299 + v[1] * 587 + v[2] * 114) / 1000; }; return ['#ageKpis .ag-box', '#ageMix', '#paneAge .ag-tcard', '#ageTable tbody td'].map(s => Math.round(lum(getComputedStyle(document.querySelector(s)).backgroundColor))); })()`);
+  ok('dark: the boxes, the cards and the rows are dark', d.every(x => x < 60), d);
+  await shot('inventory-age-dark');
+  await theme('light');
+
+  console.log('== (f) the page after it, and the off switch ==');
+  await Hm(`showTab('dash')`);
+  await sleep(500);
+  ok('the Dashboard is not in the look', !(await ev(`document.body.classList.contains('sx-ads')`)));
+  ok('no error on any page', !errs.length, errs.slice(0, 3).join(' | '));
+  await ev(`localStorage.setItem('sellora.layout', 'classic')`);
+  await H.send('Page.reload');
+  await H.signedIn();
+  await page();
+  const c = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'); return { bar: !!P.querySelector('.sx-bar'), old: vis(P.querySelector('.ag-toolbar')), meta: vis(P.querySelector('.ag-meta')), when: !!document.getElementById('ageWhen').closest('.ag-meta'), rows: document.querySelectorAll('#ageTable tbody tr').length }; })()`);
+  ok('classic: the card, the line above it and the table, as before', !c.bar && c.old && c.meta && c.when && c.rows === 30, c);
+  await ev(`localStorage.removeItem('sellora.layout')`);
+  console.log('  (screenshots in ' + H.OUT + ')');
+
+  console.log(`\n${pass} passed, ${fail} failed`);
+  H.stop();
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); if (H) H.stop(); console.log(`\n${pass} passed, ${fail + 1} failed`); process.exit(1); });

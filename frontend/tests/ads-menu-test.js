@@ -55,7 +55,7 @@ const invHead = (/<button class="navgrp" id="grpInv"[^>]*>/.exec(html) || [''])[
 ok('Inventory holds Inventory Age, then Inventory Guard, and owns both (data-tabs)', [...inv.matchAll(/<a id="tab(\w+)" class="nav" href="#\w+">([^<]+)<\/a>/g)].map(m => m[2]).join() === 'Inventory Age,Inventory Guard' && / data-tabs="age,invguard"/.test(invHead), invHead);
 ok('…Inventory Guard once in the whole menu, with its old id, address, title and right', (html.match(/id="tabInvguard"/g) || []).length === 1 && /<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>/.test(inv)
   && TABS.includes('invguard') && title.invguard === 'Inventory Guard' && inherit.invguard === 'st');
-ok('…it is named as a page with Advertising\'s code and look (data-ads), Inventory Age is not', / data-ads="invguard"/.test(invHead));
+ok('…it is named as a page with Advertising\'s code and look (data-ads); Inventory Age has the look and its own code (data-look)', / data-ads="invguard" data-look="age"/.test(invHead));
 ok('…and its icon came along', /#tabInvguard\{--ic:url\(/.test(css));
 
 console.log('== hidden screens and empty groups ==');
