@@ -111,16 +111,31 @@ async function saveAgeCache(brand, cols, rows, at) {
   });
 }
 // Called when the tab opens: load the parent names, then the cached snapshots (first time only), and draw.
+// The first time, the loading card of the Advertising pages (ads/ads-loading.js) stands in the page's place, with this page's words;
+// a Refresh never shows it, because the last snapshot stays on screen meanwhile.
 async function ensureAge() {
-  // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
-  // load them so this tab shows the same names, not the raw Amazon product string.
-  await loadParentNames();
-  await loadManualParents();
-  if (AGE_LOADED) return renderAge();
-  ageMsg('Loading the last snapshot…');
-  await loadAgeCache();
-  ageMsg('');
+  const first = !AGE_LOADED;
+  ageLoading(first ? 0 : -1);
+  try {
+    // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
+    // load them so this tab shows the same names, not the raw Amazon product string.
+    await loadParentNames();
+    await loadManualParents();
+    if (!AGE_LOADED) {
+      ageLoading(1);
+      ageMsg('Loading the last snapshot…');
+      await loadAgeCache();
+      ageMsg('');
+    }
+  } finally { ageLoading(-1); }                                     // gone before the page draws, or says what failed
   renderAge();
+}
+// done: how many of the two reads are in; -1: the card goes. Only a look: without it the page says its words as before.
+function ageLoading(done) {
+  try {
+    if (done < 0) adsLoadOff('age');
+    else adsLoadOn('age', { words: ['Opening your inventory age', 'How long each product has been at Amazon', 'table'], after: '.ag-toolbar', steps: adsLoadSteps(['Product names', 'The last stock reports'], done) });
+  } catch (e) { /* the page's own words say it */ }
 }
 
 /* ----- Refresh (both brands) ----- */
