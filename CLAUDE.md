@@ -76,7 +76,7 @@ Before starting a batch, check `git log` and `docs/ownership.md`: never redo a r
     - 19 Dec 2026: the listing timers lm, apm and kws already run there while the cache mirror keeps copying every other
       cache.
     - 21 Dec 2026 (Vishesh, "Sales from Amazon"): the sales parts of match, nightly, v2 and live (the split-out timers
-      `matchbiz`, `nightlySales`, `v2sales`, `liveSales`) run there once their names are in `MIRROR_SKIP`, while Apps
+      `matchbiz`, `nightlysales` (the sales parts of nightly and v2), `liveSales`) run there once their names are in `MIRROR_SKIP`, while Apps
       Script's own timers keep running. Their ads parts (except match's, below), and the holds
       `NIGHTLY_ERP_BUILDS_SHOPSKU` and `LIVE_PAGE_READS_SELLORA`, still move at switch time.
     - 21 Dec 2026 (Vishesh, "PPC from Amazon"): the ads timers `ent`, `match` (since the split it builds only `matchAds`)

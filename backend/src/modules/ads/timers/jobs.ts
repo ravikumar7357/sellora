@@ -14,6 +14,8 @@
  *   30 Dec 2026: adproducts (which product an ad was for, the last 7, 14 and 60 days, for Campaigns' Parents tab; new, no Apps Script twin).
  *   13c split (21 Dec 2026, Vishesh; docs/fill-listing.md "Sales from Amazon"): matchbiz builds matchBiz (sales) and match
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
+ *   2 Jan 2027: nightlysales (Vishesh; docs/fill-listing.md "Sales from Amazon"): the sales halves of nightly and v2 — daily, weekly, dailyAsin,
+ *        v2_weekly, v2_dailyAsin — from Sellora's own orders, twice a day, without an Amazon call (nightly-sales.ts).
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
  *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live).
  *   12a: lm — ListingMatch.gs's lmTick (the Listing cache), the listing module's timer: modules/listing/timers/lm.ts
@@ -42,6 +44,7 @@ import {
 } from './match.ts';
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
+import { NS_CACHES, NS_JOB, NS_KEY, nightlySalesTick, nsReset, nsSummary } from './nightly-sales.ts';
 import { BUD_CACHE, BUD_JOB, BUD_KEY, budReset, budSummary, budTick } from './budgets.ts';
 import { CH_CACHE, CH_JOB, CH_KEY, chReset, chSummary, chTick } from './changes.ts';
 import { AID_CACHE, AID_JOB, AID_KEY, aidReset, aidSummary, aidTick } from './ad-ids.ts';
@@ -259,6 +262,29 @@ export const MATCH_BIZ_TIMER: AdsTimer = {
   summary: st => matchSummary(st, MATCH_BIZ_PART.kinds),
 };
 
+/** The sales halves of nightlyTick and v2Tick, from sellora.orders (nightly-sales.ts). No Amazon call, so a side run may go at any time; it is held against
+ *  the sheets' own figures, so it waits until Apps Script's pass of the day has written them. */
+export const NIGHTLY_SALES_TIMER: AdsTimer = {
+  name: NS_JOB,
+  replaces: 'nightlyTick (Nightly.gs) daily + weekly and v2Tick (V2Nightly.gs) orders: daily, weekly, dailyAsin, v2_weekly, v2_dailyAsin, from Sellora\'s own orders, in the morning and after the US day',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 9 * MIN,
+  stateKey: NS_KEY,
+  writes: NS_CACHES,
+  // Two timers never write one cache (rule 12): on the day the whole nightly goes live here it builds these itself, and this one stops.
+  waiting: skip => (liveCheck(NIGHTLY_TIMER.writes, skip, NIGHTLY_TIMER.waiting(skip)).live ? ['the nightly is live here and builds these caches itself'] : []),
+  tick: nightlySalesTick,
+  appsScriptDone: (ask, d) => appsCachesQuiet(ask, d, 'sales part of the nightly', NS_CACHES, 5),
+  passDone: st => !st.phase || st.phase === 'done',
+  reset: nsReset,
+  needs: s => {
+    const miss = NEEDS['the database (cache, state, job log)']!(s.config).filter(n => !s.config[n]).map(String);
+    return miss.length || (s.cacheDocs && s.props && s.scratch && s.orders) ? miss : ['SUPABASE_URL', 'SUPABASE_SERVICE_KEY'];
+  },
+  noAmazon: true,
+  summary: nsSummary,
+};
+
 /** The 07:00 / 19:00 read that is due by now: today 19:00, today 07:00, or (before 07:00) yesterday 19:00. */
 export function entSlot(d: TimerDeps): string {
   const h = hourLocal(d), today = todayLocal(d);
@@ -458,7 +484,7 @@ export const WEEK_SAVE_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, NIGHTLY_SALES_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */
