@@ -287,6 +287,28 @@ if (require.main === module) (async () => {
     ok('…and the Summary names the level', X.filters[0][1] === 'All portfolios › Runners › SP - Runner - Broad › Runner broad › table runner · broad', X.filters[0][1]);
   }
 
+  console.log('== an account of one brand (Settings → Access) sees that brand only ==');
+  {
+    const ACC = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'access.js'), 'utf8').replace(/\r\n/g, '\n'), fn = n => new RegExp('function ' + n + '\\([\\s\\S]*?\\n\\}').exec(ACC)[0];
+    const as = (brands, admin) => new Function('ME', fn('adBrands') + '\n' + fn('adBrandPick') + '\nreturn { adBrands, adBrandPick };')({ admin: !!admin, brands });
+    for (const [b, mine, other] of [['SP', /Ridhi/, /Cotton Print Club/], ['CPC', /Cotton Print Club/, /Ridhi/]]) {
+      for (const hash of ['', '#camp', '#camp?brand=ALL', '#camp?brand=' + (b === 'SP' ? 'CPC' : 'SP')]) {
+        const S = page({ hash, ctx: as([b]) });
+        await S.C.ensureCamps();
+        const names = rowNames(S);
+        ok(`${b} only, opened at "${hash || 'no address'}": its own campaigns, none of the other brand's`, S.C.CAMPS.brand === b && names.length > 0 && names.every(n => mine.test(n) && !other.test(n)), names);
+      }
+    }
+    const S = page({ hash: '#camp?brand=CPC&win=7', ctx: as(['CPC']) });
+    await S.C.ensureCamps();
+    ok('…no figures in the window: no "Show both brands" button', !/data-campsbrand/.test(tbl(S)), tbl(S));
+    for (const [who, acc] of [['both brands ticked', as(['SP', 'CPC'])], ['none ticked', as([])], ['an admin with one ticked', as(['SP'], true)]]) {
+      const B = page({ ctx: acc });
+      await B.C.ensureCamps();
+      eq(`${who}: both brands, as before`, rowNames(B), ['Runners Ridhi', 'Napkins Ridhi', 'No portfolio Cotton Print Club']);
+    }
+  }
+
   console.log('== portfolios not there, a side run, a failed read ==');
   {
     const S = page({ caches: { adPortfolios: null, side_adPortfolios: PF } });

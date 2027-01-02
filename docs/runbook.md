@@ -165,6 +165,8 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | budgets (23 Dec 2026): each campaign's daily budget and spend, every night; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs budgets` · `sellora adsjobs budgets --until-done` · `sellora adsjobs budgets --reset` |
 | today (24 Dec 2026): Today's list and the Campaign builder's ready words, every night; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs today` · `sellora adsjobs today --reset` (made now) |
 | weeksave (25 Dec 2026): last night's figures saved into the weekly store before anybody opens a page; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs weeksave --reset` (now; while it is not switched on: a look, nothing saved) |
+| nightlysales (2 Jan 2027): the products' sales from Sellora's own orders, in the morning and after the US day; no Amazon call (`docs/fill-listing.md`, switch 2) | `sellora adsjobs nightlysales --until-done` (a side run while it is not switched on) · `sellora adsjobs nightlysales --reset` (a fresh pass now) · `sellora parity --side batch-sales-2` |
+| figures (2 Jan 2027): Sellora's figures against Amazon's, once a day, and a look at the live feed every 10 minutes; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs figures` (the live feed now) · `sellora adsjobs figures --reset` (and the comparison, now) |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
@@ -468,7 +470,8 @@ Sellora asks Amazon for the orders report itself (read-only, with the brand's SP
    SP then CPC (about 24 reports per brand; roughly 1–2 minutes each). It keeps its place: if it stops, run it again and
    it carries on. The details say `history: done: N order lines, 2025-01-01 → <today>` for each brand when finished.
 3. **Then every hour** (`TIMERS=1`) or by hand `sellora erp-copy`: the last 20 Pacific days are pulled again every 6 hours
-   (`rolling: N order lines, …`); in between, `same: next pull after …`.
+   (`rolling: N order lines, …`); in between, `same: next pull after …`. Once `nightlysales` is switched on, also at the first hourly run after
+   US midnight.
 4. **Check:** compare one month of `sellora.orders` with old Sellora for both brands, e.g. in the SQL editor
    `select brand, day_pt, count(*), sum(units), sum(revenue) from sellora.orders where day_pt >= '2026-11-01' group by 1, 2 order by 1, 2;`
    against old Sellora's daily sales page for the same days.

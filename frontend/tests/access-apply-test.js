@@ -43,6 +43,21 @@ console.log('== 1. Settings → Access, Sellora\'s side ==');
   eq('an admin\'s record keeps the field as it was', S.acxRecord(Object.assign({}, REC, { admin: true }), { admin: true, sellora: [], erp: [], rights: [] }, 'owneradmin').adsApply, true);
 }
 
+console.log('== 1b. the brand a person sees in Advertising (perms.brands) ==');
+{
+  const S = side('sellora'), E = side('erp'), had = S.personAccess(REC), set = brands => S.acxRecord(REC, Object.assign({}, had, { brands }), '__special');
+  eq('a brand picked is saved, "both" is saved as none', [set(['CPC']).brands, set([]).brands], [['CPC'], []]);
+  const a = Object.assign({}, set(['CPC'])), b = Object.assign({}, REC, { selloraRole: '__special' });
+  delete a.brands; delete b.brands; delete b.at; delete b.by;
+  ok('…and nothing else in the record changes', Object.keys(b).every(k => JSON.stringify(a[k]) === JSON.stringify(b[k])), { a, b });
+  eq('a box or role change that says nothing of brands keeps the brand', S.acxRecord(REC, had, 'someRole').brands, ['SP']);
+  eq('the ERP\'s side never changes it', E.acxRecord(REC, Object.assign({}, E.personAccess(REC), { brands: ['CPC'] }), 'fgstore').brands, ['SP']);
+  const P = new Function('DATA', 'esc', cut(AX, 'const ACX_BRANDS', 'function wireBrand') + "\nconst acxOld = email => DATA.people.find(p => p.email === email) || null;\nreturn { acxBrandOf, acxBrandHtml };")(
+    { people: [{ email: 'one@example.com', brands: ['CPC'] }, { email: 'two@example.com', brands: ['SP', 'CPC'] }, { email: 'old@example.com' }] });
+  eq('the panel reads the saved brand: one, both ticked, never set', ['one@example.com', 'two@example.com', 'old@example.com'].map(email => P.acxBrandOf({ email })), ['CPC', '', '']);
+  ok('…and shows it picked', /<option value="CPC" selected>/.test(P.acxBrandHtml({ email: 'one@example.com' })) && /<option value="" selected>/.test(P.acxBrandHtml({ email: 'old@example.com' })));
+}
+
 console.log('== 2. the ERP\'s side of the same file ==');
 {
   const E = side('erp'), a = E.personAccess(REC);
