@@ -154,7 +154,7 @@ Last year = the same calendar dates a year earlier; %Δ = (now − LY) ÷ LY.
 - **Included / excluded:** As Sales.
 - **Brands:** As Sales.
 - **Rounding:** 1 decimal; "—" when last year is 0 (never "+100%").
-- **How fresh:** As Sales. NOTE the period table compares MTD / YTD INCLUDING today with last year up to yesterday; the cards use complete days on both sides.
+- **How fresh:** As Sales. MTD and YTD show today too; their %Δ is worked out on complete days on both sides, on the cards and in the period table alike (since 2 Jan 2027).
 
 ### Expected — month
 
@@ -694,9 +694,8 @@ tNightly, an Amazon refresh, AI or any write. `window.salesCheck()` runs the sam
 
 Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can be), so a fix will show up as a changed golden value.
 
-1. **Sales Dashboard period table %Δ ≠ the card %Δ.** The table compares MTD / YTD *including today* with last year *up to
-   yesterday*; the cards compare complete days on both sides. Fixture (1 Nov, 10:00 PT): YTD card ▲36.1 % (1,020.55 vs 750),
-   table ▲42.7 % (1,070.55 vs 750) — same screen, same number, two answers. (`renderSales`, the `row()` helper.)
+1. *(Mended 2 Jan 2027: the Sales Dashboard's period table works its MTD and YTD %Δ out on complete days on both sides, as the cards do.
+   Fixture, 1 Nov, 10:00 PT: both say ▲36.1 % for the year, 1,020.55 vs 750. The table said ▲42.7 %, today counted on one side only.)*
 2. **"Order items" mixes two counts.** Days Seller Central has published carry *Total Order Items*; the newest 1–2 days (and
    carry the workbook's count of *distinct orders*. A 2-line order is 2 on an old day and 1 on a new day.
    Same on the Overview, whose KPI card calls the row "Orders".

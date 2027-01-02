@@ -175,10 +175,10 @@ console.log('== 2. Sales Dashboard: the cards, tables and range on the fixture (
   eq('Expected — month on the 1st: 420.55 ÷ 7 × 30 = $1,802', T(C, 'sdProj'), '$1,802');
   ok('…vs the whole of October ($420.55): ▲328.6% vs Oct', /▲328\.6% vs Oct/.test(T(C, 'sdProjp')), T(C, 'sdProjp'));
   const period = T(C, 'sdPeriodBody');
-  ok('period table, Sales: 50 · 201 · 421 · LY 250 ▲68.2% · MTD 50 · LY $0 — · YTD 1,071 · LY 750', /^Sales \$50 \$201 \$421 \$250 ▲68\.2% \$50 \$0 — \$1,071 \$750 ▲42\.7%/.test(period), period);
-  ok('…its YTD %Δ is ▲42.7% (YTD INCLUDING today vs LY to yesterday) while the card says ▲36.1% — documented, not fixed', /\$1,071 \$750 ▲42\.7%/.test(period));
-  ok('period table, Quantity: 1 · 4 · 9 · LY 5 · MTD 1 · YTD 22 · LY 15', /Quantity 1 4 9 5 ▲80\.0% 1 0 — 22 15 ▲46\.7%/.test(period), period);
-  ok('period table, Order items: 1 · 3 · 8 · LY 5 · YTD 20 · LY 14', /Order items 1 3 8 5 ▲60\.0% 1 0 — 20 14 ▲42\.9%/.test(period), period);
+  ok('period table, Sales: 50 · 201 · 421 · LY 250 ▲68.2% · MTD 50 · LY $0 — · YTD 1,071 · LY 750 ▲36.1%', /^Sales \$50 \$201 \$421 \$250 ▲68\.2% \$50 \$0 — \$1,071 \$750 ▲36\.1%/.test(period), period);
+  ok('…its YTD %Δ is the card\'s own: finished days on both sides (1,020.55 vs 750), not 42.7% with today counted on one side only', /▲36\.1%/.test(T(C, 'sdYtdp')) && !/42\.7%/.test(period), period);
+  ok('period table, Quantity: 1 · 4 · 9 · LY 5 · MTD 1 · YTD 22 · LY 15', /Quantity 1 4 9 5 ▲80\.0% 1 0 — 22 15 ▲40\.0%/.test(period), period);
+  ok('period table, Order items: 1 · 3 · 8 · LY 5 · YTD 20 · LY 14', /Order items 1 3 8 5 ▲60\.0% 1 0 — 20 14 ▲35\.7%/.test(period), period);
   const monthly = T(C, 'sdMonthlyBody');
   ok('monthly: Jan $600 vs $500 ▲20.0%', /Jan \$600 \$500 ▲20\.0%/.test(monthly), monthly);
   ok('monthly: Oct $421 vs $250 ▲68.2%', /Oct \$421 \$250 ▲68\.2%/.test(monthly), monthly);
