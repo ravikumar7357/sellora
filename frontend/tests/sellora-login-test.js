@@ -40,6 +40,37 @@ console.log('== 1. the markup and the styles ==');
   ok('what core/auth.js asks of Firebase is brought in by core/setup.js', names2.every(n => AUTH.includes(n) && new RegExp(`import \\{[^}]*\\b${n}\\b[^}]*\\}\\s*from "https://www\\.gstatic\\.com/firebasejs/[\\d.]+/firebase-auth\\.js"`).test(read('src/app/core/setup.js'))));
 }
 
+/* ---------- 1b. the line before the sign-in screen: the small script right after #bootView, on a stand-in page ---------- */
+console.log('== 1b. Sellora cannot start ==');
+{
+  const html = read('src/index.html'), from = html.indexOf('<script>', html.indexOf('id="bootView"')), code = html.slice(from + 8, html.indexOf('</script>', from));
+  ok('the script comes before the app, and asks for nothing from outside', from > 0 && from < html.indexOf('<script type="module">') && !/https?:|import/.test(code));
+  const boot = () => {
+    const on = {}, timers = [], hid = new Set(), view = { innerHTML: 'Loading Sellora…', classList: { contains: c => hid.has(c) } }, again = {}, B = { reloads: 0, timers, view, hid, again };
+    const document = { readyState: 'loading', getElementById: id => (id === 'bootView' ? view : again), addEventListener: (ev, fn) => { on[ev] = fn; }, removeEventListener: ev => { delete on[ev]; } };
+    const window = { addEventListener: (ev, fn, capture) => { on['window ' + ev] = capture ? fn : null; } };
+    new Function('document', 'window', 'location', 'setTimeout', code)(document, window, { reload: () => { B.reloads++; } }, (fn, ms) => timers.push([fn, ms]));
+    B.arrive = () => ['interactive', 'complete'].forEach(s => { document.readyState = s; if (on.readystatechange) on.readystatechange(); });
+    B.failed = target => on['window error']({ target });
+    return B;
+  };
+  const stuck = B => /Could not load Sellora\. .*try again/.test(B.view.innerHTML) && /<button id="bootAgain" type="button">Try again</.test(B.view.innerHTML);
+  let B = boot();
+  eq('the page is still coming in: no clock runs yet (a slow line is not a blocked one)', B.timers.length, 0);
+  B.arrive();
+  eq('it is in: one clock of 20 seconds, and the line unchanged so far', [B.timers.map(t => t[1]), B.view.innerHTML], [[20000], 'Loading Sellora…']);
+  B.timers[0][0]();
+  ok('20 seconds and no answer: it says it could not load, with a button', stuck(B), B.view.innerHTML);
+  B.again.onclick();
+  eq('the button loads the page again', B.reloads, 1);
+  B = boot(); B.arrive(); B.hid.add('hide'); B.timers[0][0]();
+  eq('Sellora started in time (the line is gone): nothing is said', B.view.innerHTML, 'Loading Sellora…');
+  B = boot(); B.failed({ tagName: 'SCRIPT', type: '' }); B.failed({ tagName: 'IMG' }); B.failed(null);
+  eq('a picture or a side script that fails is not the app failing', B.view.innerHTML, 'Loading Sellora…');
+  B.failed({ tagName: 'SCRIPT', type: 'module' });
+  ok('the app\'s own script could not be loaded: said at once', stuck(B));
+}
+
 /* ---------- 2. the form ---------- */
 const AUTH = read('src/app/core/auth.js');
 const err = (code, message) => Object.assign(new Error(message || 'Firebase: Error (' + code + ').'), { code });
@@ -59,7 +90,7 @@ function screen(o = {}) {
     signOut: () => calls.push(['signOut']), sendEmailVerification: async () => {}, onAuthStateChanged() {}, doc() {}, getDoc: async () => ({ exists: () => false }), loadMyPerms: async () => {}, applyPerms() {}, showMsg() {}, loadSettings: async () => {},
   };
   new Function(...Object.keys(stub), AUTH)(...Object.values(stub));
-  const send = async () => { let stopped = false; const p = $('loginForm').on.submit({ preventDefault() { stopped = true; } }); const during = $('loginBtn').disabled; await p; return { stopped, during }; };
+  const send = async () => { let stopped = false; const p = $('loginForm').on.submit({ preventDefault() { stopped = true; } }); const during = $('loginBtn').disabled, says = $('loginBtn').textContent; await p; return { stopped, during, says }; };
   const msg = () => ($('loginErr').classList.contains('hide') ? '' : ($('loginErr').classList.contains('sigood') ? 'blue: ' : 'red: ') + $('loginErr').textContent);
   const type = (email, pw) => { $('email').value = email; $('pass').value = pw; };
   return { $, calls, send, msg, type, tab, focused: () => $.focused, reset: () => $('resetLink').onclick() };
@@ -81,6 +112,7 @@ function screen(o = {}) {
     eq('a wrong password: "Wrong email or password.", the button free again', [S.msg(), S.$('loginBtn').disabled, r.during], ['red: Wrong email or password.', false, true]);
     S.type(' asha@example.com ', 'right'); r = await S.send();
     eq('the right one: signed in with the address without its spaces, the message gone, the button held meanwhile', [S.msg(), S.calls.at(-1), r.during, S.$('loginBtn').disabled], ['', ['signIn', 'asha@example.com', 'right'], true, false]);
+    eq('the button says so while it is going, then "Sign in" again', [r.says, S.$('loginBtn').textContent], ['Signing in…', 'Sign in']);
     ok('with the tick on, Firebase is asked for nothing but the sign-in, as before', S.calls.every(c => c[0] === 'signIn') && !S.tab.size, S.calls);
   }
   for (const [code, want] of [['auth/wrong-password', 'red: Wrong email or password.'], ['auth/user-not-found', 'red: Wrong email or password.'], ['auth/invalid-email', 'red: Wrong email or password.'],

@@ -42,6 +42,7 @@ $('loginForm').addEventListener('submit', async ev => {
   if (!$('pass').value) { loginSay('Enter your password.'); $('pass').focus(); return; }
   loginSay('');
   $('loginBtn').disabled = true;
+  $('loginBtn').textContent = 'Signing in…';
   try {
     await loginKeep($('keepIn').checked);
     await signInWithEmailAndPassword(auth, email, $('pass').value);
@@ -50,6 +51,7 @@ $('loginForm').addEventListener('submit', async ev => {
     loginSay(/invalid|wrong|not-found/i.test(e.code || '') ? 'Wrong email or password.' : (e.message || String(e)));
   }
   $('loginBtn').disabled = false;
+  $('loginBtn').textContent = 'Sign in';
 });
 $('passShow').onclick = () => loginShow($('pass').type === 'password');
 // Typing takes an old message away.

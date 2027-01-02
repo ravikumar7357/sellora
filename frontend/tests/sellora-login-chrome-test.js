@@ -150,6 +150,7 @@ const DOCS = { 'perms/asha@example.com': { admin: true }, 'perms/new@example.com
     await ev(`window.__AUTH.wait = 700`);
     await enter(); await enter();
     ok('Enter in the password box signs in; while it is going the button cannot be pressed, and a second Enter sends nothing', await ev(`document.getElementById('loginBtn').disabled`));
+    eq('…and it says "Signing in…" meanwhile', await txt('#loginBtn'), 'Signing in…');
     await onApp();
     eq('the app, and the screen the address named (#img), no sign-in screen; Firebase asked once, for the sign-in alone', [await shown('loginView'), await ev('location.hash'), await calls()], [false, '#img', ['sign in asha@example.com']]);
     eq('the password is dots again behind it', await ev(`document.getElementById('pass').type`), 'password');
@@ -204,6 +205,31 @@ const DOCS = { 'perms/asha@example.com': { admin: true }, 'perms/new@example.com
     ok('an account with no rights gets into the app\'s own notice, not an empty page', (await ev(`document.getElementById('appView').innerText.trim().length`)) > 40);
 
     eq('no error on the page', S.errs, []);
+
+    console.log('== Sellora cannot start ==');
+    await ev(`document.getElementById('logoutBtn').click()`); await onLogin();
+    const COULD_NOT = 'Could not load Sellora. Check your internet connection, then try again.';
+    const boot = () => ev(`document.getElementById('bootView').innerText.replace(/\\s+/g, ' ').trim()`);
+    await send('Network.enable');
+    await send('Network.setBlockedURLs', { urls: ['*/fb.js'] });
+    await open('/');
+    await until(`document.getElementById('bootAgain')`, 10000, 'the message');
+    eq('Google\'s sign-in files are blocked: said at once, with a button, and no other screen', [await boot(), await shown('bootView'), await shown('loginView'), await shown('appView')], [COULD_NOT + ' Try again', true, false, false]);
+    await shot('could not load');
+    await S.size(320, 568, true); await sleep(150);
+    ok('…and it fits the smallest phone', await ev('document.documentElement.scrollWidth <= innerWidth'));
+    await S.size(1366, 900);
+    await send('Network.setBlockedURLs', { urls: [] });
+    await click('#bootAgain'); await onLogin();
+    ok('they are back: "Try again" opens the sign-in screen', !(await shown('bootView')));
+    // no failure, only no answer: the 20 seconds cut to 50 ms for this check, while the stand-in answers after 600 ms
+    const cut = await send('Page.addScriptToEvaluateOnNewDocument', { source: 'const real = window.setTimeout; window.setTimeout = (f, ms, ...a) => real(f, ms === 20000 ? 50 : ms, ...a);' });
+    await open('/');
+    await until(`document.getElementById('bootAgain')`, 10000, 'the message');
+    eq('no answer in the time allowed: the same words', await boot(), COULD_NOT + ' Try again');
+    await onLogin();
+    eq('…and when the answer comes after all, the sign-in screen opens by itself', [await shown('bootView'), await shown('loginView')], [false, true]);
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: (cut.result || cut).identifier });
     ok('nothing outside this computer was asked but the pages\' own libraries (blocked here)', S.blocked.every(u => /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|unpkg\.com|m\.media-amazon\.com|images-na\.ssl-images-amazon\.com)\//.test(u)), [...new Set(S.blocked)].slice(0, 8));
   } catch (e) { ok('the run finished', false, e.stack || e.message); await shot('where it stopped').catch(() => {}); }
   S.stop();

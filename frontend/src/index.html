@@ -35,6 +35,28 @@
 <!-- ============ LOGIN ============ -->
 <!-- Shown until Firebase says whether this browser is signed in (core/auth.js): no sign-in flash on a refresh. -->
 <div id="bootView" class="wrap" role="status" style="max-width:340px;margin:30vh auto;text-align:center;color:var(--muted);font-size:14px">Loading Sellora…</div>
+<!-- IF SELLORA CANNOT START (2 Jan 2027). The app's script begins by fetching Google's sign-in files; when those are blocked or the
+     internet is gone, none of it runs, and the line above stayed for ever. So this small script, which needs nothing from outside, says so:
+     at once when the browser reports that the app's script could not be loaded, else 20 seconds after the page itself has arrived. It only
+     changes the line: when the files come after all, the app opens as always (core/auth.js takes the line away). -->
+<script>
+(function () {
+  var view = document.getElementById('bootView'), said = false, WAIT = 20000;
+  function stuck() {
+    if (said || view.classList.contains('hide')) return;
+    said = true;
+    view.innerHTML = '<p style="margin:0 0 16px">Could not load Sellora. Check your internet connection, then try again.</p><button id="bootAgain" type="button">Try again</button>';
+    document.getElementById('bootAgain').onclick = function () { location.reload(); };
+  }
+  function arrived() {
+    if (document.readyState === 'loading') return;
+    document.removeEventListener('readystatechange', arrived);
+    setTimeout(stuck, WAIT);
+  }
+  document.addEventListener('readystatechange', arrived);
+  window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT' && e.target.type === 'module') stuck(); }, true);
+})();
+</script>
 <!-- THE SIGN-IN SCREEN (24 Dec 2026): "Ribbon ride", the first of the ten designs vishesh picked from. Parcels in block prints ride a
      giant S made of ribbon; the card stands beside it, or under it on a phone. All of its look is at the top of styles.css, every rule
      under #loginView; what the form does is in core/auth.js. The drawing is hidden with the screen, so it costs nothing after the
