@@ -24,7 +24,7 @@ Money customers ordered for, on the US portal day — before refunds, without ta
 - **Included / excluded:** Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales).
 - **Brands:** Sales Dashboard toggle: Ridhi (SP) · CPC · All (= Ridhi + CPC). Dashboard "Both" = Ridhi + CPC, the same.
 - **Rounding:** Cents inside; shown as whole dollars (sdMoney).
-- **How fresh:** Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late, so the newest days stay on the workbooks.
+- **How fresh:** Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late; until then the newest days come from Amazon's Sales API, read every 10 minutes.
 
 ### Units (Quantity)
 
@@ -44,7 +44,7 @@ Units ordered on the US portal day.
 How many orders came in — counted two ways, see the note.
 
 - **Screens:** Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items": the side-by-side table and the box under More)
-- **Data source:** day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks' count of DISTINCT order ids for the newest days.
+- **Data source:** day[2]: Business Report "Total Order Items" for days Seller Central has published; the count of DISTINCT orders for the newest days (Amazon's Sales API, else the workbooks).
 - **Formula:** Σ day[2] over the range. Workbook: a new order id = one more (the lines of one order sit together).
 - **Day cut-off:** PT.
 - **Included / excluded:** As Sales.

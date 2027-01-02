@@ -30,14 +30,14 @@ const NC_RULES = [
     incl: 'Amazon.com only (other marketplaces dropped, a blank channel kept). Pending counted. Cancelled dropped. MCF dropped. Refunds NOT taken off (ordered sales).',
     brand: 'Sales Dashboard toggle: Ridhi (SP) · CPC · All (= Ridhi + CPC). Dashboard "Both" = Ridhi + CPC, the same.',
     round: 'Cents inside; shown as whole dollars (sdMoney).',
-    fresh: 'Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late, so the newest days stay on the workbooks.' },
+    fresh: 'Nightly; today from the live top-up (re-read when the tab opens, at most every 10 min). Seller Central publishes a day 1–2 days late; until then the newest days come from Amazon\'s Sales API, read every 10 minutes.' },
   { name: 'Units (Quantity)', line: 'Units ordered on the US portal day.',
     screens: 'Sales Dashboard (period table "Quantity", Custom Range)',
     source: 'As Sales: day[1]; Business Report "Units Ordered" where published.', formula: 'Σ day[1] over the range.',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole units (sdNum).', fresh: 'As Sales.' },
   { name: 'Orders (Order items)', line: 'How many orders came in — counted two ways, see the note.',
     screens: 'Sales Dashboard ("Order items" row, Custom Range), Overview ("Order items" row; its KPI card says "Orders")',
-    source: 'day[2]: Business Report "Total Order Items" for days Seller Central has published; the workbooks\' count of DISTINCT order ids for the newest days.',
+    source: 'day[2]: Business Report "Total Order Items" for days Seller Central has published; the count of DISTINCT orders for the newest days (Amazon\'s Sales API, else the workbooks).',
     formula: 'Σ day[2] over the range. Workbook: a new order id = one more (the lines of one order sit together).',
     day: 'PT.', incl: 'As Sales.', brand: 'As Sales.', round: 'Whole numbers.',
     fresh: 'As Sales — so the newest 1–2 days count orders while older days count order items (mixed in one row).' },
@@ -292,7 +292,7 @@ function ncSd(chans, from, to) {
 }
 // Does the Sales Dashboard hold this channel at all (its own days, or Seller Central's)?
 const ncSdHas = ch => !!(SD && SD.d && SD.d[ch] && Object.keys(SD.d[ch]).length)
-  || (typeof tMatchBizDays === 'function' && Object.keys(tMatchBizDays(ch)).length > 0);
+  || (typeof tAmzDays === 'function' && Object.keys(tAmzDays(ch, {})).length > 0);
 const ncSdMissing = chans => chans.filter(ch => !ncSdHas(ch)).map(ch => NC_BRAND[ch] || ch);
 const ncSdAt = () => 'nightly ' + (SD.at || '—') + (SD_LIVE ? ' · today ' + SD_LIVE : '')
   + (typeof T_MATCH !== 'undefined' && T_MATCH.biz ? ' · Seller Central ' + (T_MATCH.biz.at || '?') : '');
@@ -310,7 +310,7 @@ const ncWeekEnd = w => sdShift(w, 6);
 
 /* ---------- the Overview's figures, rebuilt read-only ----------
  * The Overview draws its saved snapshot (audit/trends) with the nightly caches laid over it when it opens — tNightly: the daily cache
- * (sales), the ads cache (Sponsored Products), then Amazon's own totals (matchBiz sales, matchAds ads), the last one winning — and
+ * (sales), the ads cache (Sponsored Products), then Amazon's own totals (its Sales API for the newest days, matchBiz sales, matchAds ads), the last one winning — and
  * then SAVES the result, which Numbers Check never does. So the same sources are read here, in the same order, into a copy:
  * NC.ov.daily / NC.ov.ads (cache reads), T_MATCH (tMatchEnsure), TREND (loadTrends, sales only). matchAds holds the split by ad
  * type; the ads cache is Sponsored Products only. Per brand and day: sales, sp / sb / sd spend, ad sales, and where the ad figures
@@ -327,8 +327,8 @@ function ncOvDays(b) {
     const c = cell(d);
     c.sp = ncR2(Number(v[2]) || 0); c.sb = 0; c.sd = 0; c.adSales = ncR2(Number(v[4]) || 0); c.ad = 'ads';
   });
-  if (typeof T_MATCH !== 'undefined' && T_MATCH.biz && typeof tMatchBizDays === 'function') {
-    Object.entries(tMatchBizDays(b)).forEach(([d, v]) => { cell(d).sales = ncR2(Number(v[0]) || 0); });
+  if (typeof tAmzDays === 'function') {               // the days the Business Report lacks from Amazon's Sales API, then the report's own
+    Object.entries(tAmzDays(b, {})).forEach(([d, v]) => { if (d < today) cell(d).sales = ncR2(Number(v[0]) || 0); });
   }
   const ma = (typeof T_MATCH !== 'undefined' && T_MATCH.ads && T_MATCH.ads.d && T_MATCH.ads.d[b]) || {};
   Object.entries(ma).forEach(([d, k]) => {

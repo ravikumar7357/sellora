@@ -116,7 +116,7 @@ async function ensureSales() {
   // --- 3. behind the painted screen: Amazon's own totals, a newer nightly run?, then the live top-up ---
   // Seller Central's day totals (sdDays lays them over the Amazon channels). Not awaited: the screen is already painted,
   // and it repaints once when they arrive. At most one round trip every ten minutes, shared with the Ad Console.
-  tMatchEnsure().then(() => { if (T_MATCH.biz && SD.at) renderSales(); }).catch(() => { /* the workbook figures stay */ });
+  tMatchEnsure().then(() => { if ((T_MATCH.biz || tLiveAt()) && SD.at) renderSales(); }).catch(() => { /* the workbook figures stay */ });
   if (SD_BUSY) return;                                  // already working from an earlier visit
   SD_BUSY = (async () => {
     try {
@@ -233,18 +233,16 @@ const sdLastYear = iso => (Number(iso.slice(0, 4)) - 1) + iso.slice(4);
  * AMAZON'S OWN TOTALS WIN (16 Nov 2026). For the two Amazon accounts, every day Seller Central's Business Report holds
  * (the backend's matchBiz cache, shared with the Ad Console through T_MATCH — ads/account-trends.js) replaces the day
  * added up from the Orders workbooks: Ordered Product Sales, Units Ordered and Total Order Items. That is what makes this
- * screen say what Seller Central says. The newest day or two, which Amazon has not published, stay on the workbooks and
- * the live top-up. SD itself — and the copy saved in this browser — keeps the workbook figures.
+ * screen say what Seller Central says. The newest day or two, which the Business Report does not hold yet, and today so far
+ * come from Amazon's Sales API (tAmzDays, 2 Jan 2027); the workbooks and the live top-up show only where that has no figure.
+ * SD itself — and the copy saved in this browser — keeps the workbook figures.
  */
 function sdDays(chan) {
   if (!SD_CHANS.includes(chan)) return {};       // no Shopify: only Ridhi and CPC have days
-  const own = SD.d[chan] || {};
-  const amz = tMatchBizDays(chan), days = Object.keys(amz);
-  if (!days.length) return own;
-  const out = Object.assign({}, own);
-  days.forEach(day => {
-    const v = amz[day];
-    out[day] = [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0];
+  const out = tAmzDays(chan, SD.d[chan]);
+  Object.keys(out).forEach(day => {
+    const v = out[day] || [];
+    if (v.length !== 3) out[day] = [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0];
   });
   return out;
 }
@@ -422,6 +420,7 @@ function renderSales() {
   const legs = Object.entries(SD_MS).map(([leg, took]) => `${leg} ${(took / 1000).toFixed(1)}s`).join(', ');
   $('sdSynced').textContent = (SD.at || '—') + (SD_LIVE ? ` · today refreshed ${SD_LIVE}` : '')
     + (T_MATCH.biz ? ` · Amazon accounts: Seller Central's own totals as at ${T_MATCH.biz.at || '?'}` : '')
+    + (tLiveAt() ? ' · newest days: Amazon\'s own sales, read every 10 minutes' : '')
     + (legs ? ` · read: ${legs}` : ' · read from this browser');
   // "This week in plain English" (sales/sales-insight.js): the box above the cards, for the channel on view — it reads, never writes
   if (typeof viDraw === 'function') viDraw();

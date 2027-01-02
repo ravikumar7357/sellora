@@ -92,13 +92,18 @@ function adsFreshBrands(tab) {
 }
 /* What the dot says for a page: { wait: newer figures are on their way, st: 'ready' | 'failed' | 'wait', sales, ads: the last day with
  * figures of EVERY brand in view ('' when one has none), newer: they are in but not drawn, today, old: the limit in days }.
- * The Overview draws its own store: when that stops earlier than last night's run, its own last day is said. */
+ * The Overview draws its own store, whose newest days come from Amazon and not from last night's run (tAmzEnd); when that stops earlier
+ * than either, its own last day is said. */
 function adsFresh(tab) {
   const A = ADS_ASOF, brands = adsFreshBrands(tab), out = { wait: false, st: A.at && A.st !== 'failed' ? 'ready' : A.st === 'failed' ? 'failed' : 'wait', sales: '', ads: '', newer: false, today: sdToday(), old: ADS_ASOF_OLD };
   const least = k => brands.map(b => (A.d[b] || {})[k] || '').sort()[0] || '';
   out.sales = least('sales');
   out.ads = least('ads');
-  if (tab === 'trends' && out.sales) { const own = tSalesEnd(brands); if (own && own < out.sales) out.sales = own; }
+  if (tab === 'trends' && A.at) {
+    out.sales = brands.map(b => [(A.d[b] || {}).sales || '', tAmzEnd(b)].sort()[1]).sort()[0] || '';
+    const own = tSalesEnd(brands);
+    if (own && own < out.sales) out.sales = own;
+  }
   out.wait = Date.now() - ADS_NET.newer < 1500 || adsAsking(tab);
   out.newer = !!(document.getElementById('baNewer') && adsUses(tab).length);
   return out;

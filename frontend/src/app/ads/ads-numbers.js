@@ -562,8 +562,9 @@ function adsFigLine(pick) {
     + ` · Burning Money <b class="ads-asof-burn">${adsMoney(N.burn)}</b> on ${N.burnN.toLocaleString('en-US')} ${N.burnN === 1 ? 'term row' : ADS_UNITS.rows}`
     + ` · ad spend <b class="ads-asof-tot">${spend}</b></span>`;
 }
-// The bar for some brands ('SP' / 'CPC'), and the brand pick its shared figures are for ('ALL', 'SP', 'CPC').
-function adsAsOfHtml(brands, pick) {
+// The bar for some brands ('SP' / 'CPC'), and the brand pick its shared figures are for ('ALL', 'SP', 'CPC'). id: its element. The
+// Overview's (tAsOf) says how far its own sales reach: its newest days come from Amazon, not from last night's run (tAmzEnd).
+function adsAsOfHtml(brands, pick, id) {
   const A = ADS_ASOF;
   const fig = adsFigLine(pick || (brands.length > 1 ? 'ALL' : brands[0]));
   if (A.st !== 'ready') {
@@ -573,7 +574,8 @@ function adsAsOfHtml(brands, pick) {
   }
   const late = [];
   const items = brands.map(b => {
-    const x = A.d[b] || {}, sl = adsLate(x.sales), al = adsLate(x.ads);
+    const own = id === 'tAsOf' && typeof tAmzEnd === 'function' ? tAmzEnd(b) : '';
+    const x = own > ((A.d[b] || {}).sales || '') ? Object.assign({}, A.d[b], { sales: own }) : A.d[b] || {}, sl = adsLate(x.sales), al = adsLate(x.ads);
     if (sl) late.push({ b, k: 'Sales', d: x.sales });
     if (al) late.push({ b, k: 'Ad', d: x.ads });
     const day = (d, l) => `<em${l ? ' class="ads-asof-old"' : ''}>${d ? adsEsc(tDayTxt(d)) : 'none'}</em>`;
@@ -599,21 +601,27 @@ function adsAsOfHtml(brands, pick) {
  * minutes. Shown on the "Data as of" bar, so the pages fed by last night's caches still say what is spent today. */
 const ADS_LIVE = { st: 'idle', pd: null, at: 0, err: '' };
 const ADS_LIVE_MS = 10 * 60 * 1000;
-function adsLiveLoad() {
+function adsLiveGet() {
   if (typeof LiveData === 'undefined' || !LiveData || typeof LiveData.recent !== 'function') return Promise.resolve(null);
   if (ADS_LIVE.st === 'loading') return ADS_LIVE.p;
   if (ADS_LIVE.st !== 'idle' && Date.now() - ADS_LIVE.at < ADS_LIVE_MS) return Promise.resolve(ADS_LIVE.pd);
   ADS_LIVE.st = 'loading';
   ADS_LIVE.p = LiveData.recent(null, ADS_LIVE_MS).then(pd => {
     Object.assign(ADS_LIVE, { st: 'ready', pd, at: Date.now(), err: '' });
-    adsAsOfRepaint();
     return pd;
   }, e => {
     Object.assign(ADS_LIVE, { st: 'failed', at: Date.now(), err: String((e && e.message) || e) });
-    adsAsOfRepaint();
     return null;
   });
   return ADS_LIVE.p;
+}
+// The same for the Advertising pages' bars: they are drawn again once for each answer, whoever asked for it (the sales pages do too: tLiveWait
+// in ads/account-trends.js, which needs the figures only).
+function adsLiveLoad() {
+  return adsLiveGet().then(pd => {
+    if (ADS_LIVE.drawn !== ADS_LIVE.at) { ADS_LIVE.drawn = ADS_LIVE.at; adsAsOfRepaint(); }
+    return pd;
+  });
 }
 // One brand's today and yesterday: { day, spend, adSales, sales } each (null where the backend has no figure yet).
 function adsLiveDays(pd, b) {
@@ -647,7 +655,7 @@ function adsAsOfPaint(id, brands, pick) {
   const el = typeof $ === 'function' ? $(id) : null;
   if (!el) return;
   ADS_ASOF.bars.set(id, { brands: (brands && brands.length ? brands : ['SP', 'CPC']).slice(), pick });
-  el.innerHTML = adsAsOfHtml(ADS_ASOF.bars.get(id).brands, pick);
+  el.innerHTML = adsAsOfHtml(ADS_ASOF.bars.get(id).brands, pick, id);
   el.classList.remove('hide');
   if (ADS_ASOF.st === 'idle' || (ADS_ASOF.st !== 'loading' && Date.now() - ADS_ASOF.at > 600000)) adsAsOfLoad();
   adsLiveLoad();
@@ -655,7 +663,7 @@ function adsAsOfPaint(id, brands, pick) {
 function adsAsOfRepaint() {
   ADS_ASOF.bars.forEach((x, id) => {
     const el = $(id);
-    if (el) el.innerHTML = adsAsOfHtml(x.brands, x.pick);
+    if (el) el.innerHTML = adsAsOfHtml(x.brands, x.pick, id);
   });
 }
 // "Show them": read Search Term Analysis's data (staLoad, the one load that page, N-Gram and Placement share), then redraw.
