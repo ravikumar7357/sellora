@@ -715,16 +715,45 @@ async function alStoreLoad() {
   try {
     const snap = await getDoc(doc(db, AL_DOC[0], AL_DOC[1]));
     const s = snap.exists() ? snap.data() : {};
-    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}), settings: Object.assign({}, local.settings, s.settings || {}), setBy: s.setBy || '', setAt: s.setAt || 0 };
-  } catch (e) { AL.store = Object.assign({ marks: {}, settings: {} }, local); AL.storeNote = 'Saved in this browser only (the shared copy could not be read).'; }
+    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}, local.ownMarks), settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
+    AL.storeNote = local.own || local.ownMarks ? AL_HELD : '';
+  } catch (e) { AL.store = Object.assign({ marks: {}, settings: {} }, local); AL.storeNote = alNotRead(e); }
 }
+/* A SAVE THAT DID NOT REACH THE OTHERS (2 Jan 2027). What could not be written for everybody is kept in this browser (own: the levels, ownMarks: dismissed and
+ * snoozed alerts), and the page used to say so once and leave it there. Now "Try again" stands beside the words, also after a reload, and the next save of
+ * anything takes it along. The Forecast says it the same way. */
+const AL_HELD = 'A change of yours is in this browser only, and not saved for everybody yet.';
+const alNotRead = e => `The shared settings could not be read (${readErrWhy(e)}), so these are this browser's own.`;
+const alAgainBtn = (id, run, cls) => (typeof pkRetryBtn === 'function' ? ' ' + pkRetryBtn(id, run).replace('sta-btn sm', cls) : '');
+async function alAgain() {
+  const local = alLsGet() || {}, held = local.own || local.ownMarks;
+  if (held) await alStoreSave(local.own ? { setBy: alWho(), setAt: Date.now() } : {}); else await alStoreLoad();
+  AL.msg = AL.storeNote ? '' : held ? 'Saved for everybody.' : 'The shared settings are here again.';
+  alRender(); alRepaintElsewhere();
+}
+/* THE SHARED LEVELS (2 Jan 2027; Sales Alerts' own and the Forecast's). The shared copy is written field by field, and a level at its default used to
+ * be left out of a save: 45 typed back to 60 was 60 here, and stayed 45 for everybody else. So a save now writes every level that was CHANGED here,
+ * by its value, a default too, and none that was not: two people who change two levels both keep theirs.
+ * alLevels: { level: value } for the boxes that hold another number than the level in use (a box left empty changes nothing).
+ * alLevelsOf: the levels in use, from the shared copy s and this browser's. Once anybody has saved levels, those are the ones: this browser's old copy no
+ * longer shows a level of its own beside them. Only what could not be saved for everybody (own) stays on top, as the page said when it was saved. */
+function alLevels(def, used, boxes, name, tidy, max) {
+  const now = Object.assign({}, def, used), put = {};
+  document.querySelectorAll(boxes).forEach(box => {
+    const k = box.dataset[name], v = tidy ? tidy(Number(box.value)) : Number(box.value);
+    if (k in def && String(box.value).trim() !== '' && isFinite(v) && v >= 0 && !(v > max) && v !== now[k]) put[k] = v;
+  });
+  return put;
+}
+const alLevelsOf = (s, local) => Object.assign({}, s.setAt ? {} : local.settings, s.settings, local.own);
 /** Save a change (marks or settings), shared when allowed, else in this browser — and say which. */
 async function alStoreSave(patch) {
-  const local = alLsGet() || { marks: {}, settings: {} };
-  if (patch.marks) Object.assign(local.marks, patch.marks);
-  if (patch.settings) local.settings = patch.settings;
+  const local = Object.assign({ marks: {}, settings: {} }, alLsGet());
+  if (patch.marks) { Object.assign(local.marks, patch.marks); local.ownMarks = Object.assign({}, local.ownMarks, patch.marks); }
+  if (patch.settings) { local.own = Object.assign({}, local.own, patch.settings); local.settings = AL.store.settings; }
+  patch = Object.assign({}, patch, local.ownMarks && { marks: local.ownMarks }, local.own && { settings: local.own });   // what did not get through the last time goes along
   alLsSet(local);
-  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; }
+  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; delete local.own; delete local.ownMarks; alLsSet(local); }
   catch (e) { AL.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 const alWho = () => (typeof ME !== 'undefined' && ME && ME.email) || 'this browser';
@@ -914,7 +943,7 @@ function alFootHtml(r) {
 function alBarHtml() {
   const b = (v, t) => `<button type="button" data-al-brand="${v}" aria-pressed="${AL.brand === v}">${t}</button>`;
   return `<header class="al-bar"><div class="al-seg" role="group" aria-label="Brand">${b('SP', 'Ridhi')}${b('CPC', 'CPC')}${b('ALL', 'All')}</div>${typeof rsBarBtn === 'function' ? rsBarBtn() : ''}`
-    + `<span id="alMsg" class="muted">${alEsc(AL.msg)}</span><button type="button" class="al-btn" data-al-act="refresh"${AL.busy ? ' disabled' : ''}>${AL.busy ? 'Reading…' : 'Refresh'}</button></header>`;
+    + `<span id="alMsg" class="muted">${alEsc(AL.msg || AL.storeNote)}${AL.storeNote ? alAgainBtn('salert', alAgain, 'al-btn') : ''}</span><button type="button" class="al-btn" data-al-act="refresh"${AL.busy ? ' disabled' : ''}>${AL.busy ? 'Reading…' : 'Refresh'}</button></header>`;
 }
 /** Draw the page. */
 function alRender() {
@@ -1033,9 +1062,9 @@ function alStart() {
     }
     if (act === 'csv') { alCsvDownload(alFor(AL.brand)); return; }
     if (act === 'save-set' || act === 'reset-set') {
-      const s = {};
-      if (act === 'save-set') document.querySelectorAll('#alPane [data-al-set]').forEach(inp => { const v = Number(inp.value); if (isFinite(v) && v >= 0 && v !== AL_DEF[inp.dataset.alSet]) s[inp.dataset.alSet] = v; });
-      AL.store.settings = s; AL.store.setBy = alWho(); AL.store.setAt = Date.now();
+      const s = act === 'save-set' ? alLevels(AL_DEF, AL.store.settings, '#alPane [data-al-set]', 'alSet') : Object.assign({}, AL_DEF);
+      if (!Object.keys(s).length && !(alLsGet() || {}).own) { AL.msg = 'Nothing to save: no level was changed.'; alRender(); return; }
+      AL.store.settings = Object.assign({}, AL.store.settings, s); AL.store.setBy = alWho(); AL.store.setAt = Date.now();
       await alStoreSave({ settings: s, setBy: AL.store.setBy, setAt: AL.store.setAt });
       AL.msg = AL.storeNote || 'Settings saved.';
       alRender(); alRepaintElsewhere();
