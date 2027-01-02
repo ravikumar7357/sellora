@@ -2,7 +2,8 @@
  * sales/forecast.js foStoreLoad, foStoreSave), with the real click handlers, two or three "PCs" and one stand-in database that saves as the ERP's does
  * (vendor/erp-data/build.js setDoc with merge: every leaf by itself, an empty map in place of what was there).
  *   a level typed back to its default is the default for everybody · two people who change two levels both keep theirs · "Back to defaults" too ·
- *   an empty box, a word or an unchanged box saves nothing · a level that could not be shared stays here and goes with the next save.
+ *   an empty box, a word or an unchanged box saves nothing · a level that could not be shared stays here and goes with the next save ·
+ *   "Try again" beside a save or a read that failed, also after a reload, for levels and for dismissed alerts.
  *   node tests/sellora-shared-levels-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -29,10 +30,10 @@ function pc(who, ls) {
   const ctx = vm.createContext({ console, Intl, Math, JSON, Number, String, Object, Array, Set, Map, WeakMap, Promise, Date, isFinite, setTimeout, clearTimeout, document, addEventListener() {},
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     ME: { admin: true, tabs: [], email: who }, SD: { at: '', d: {} }, SD_CH: 'SP', sdToday: () => '2026-11-25',
-    db: {}, doc: (d, a, b) => a + '/' + b,
+    db: {}, doc: (d, a, b) => a + '/' + b, pkRetryBtn: id => `<button type="button" class="sta-btn sm" data-pkretry="${id}">Try again</button>`,      // core/page-kit.js: its own press is pkTryAgain
     getDoc: async k => { if (OFF) throw Object.assign(new Error('x'), { code: 'unavailable' }); return { exists: () => k in DB, data: () => copy(DB[k]) }; },
     setDoc: async (k, v, o) => { if (OFF) throw Object.assign(new Error('x'), { code: 'unavailable' }); WRITES.push([k, copy(v)]); if (o && o.merge) merge(DB[k] || (DB[k] = {}), copy(v)); else DB[k] = copy(v); } });
-  vm.runInContext(CODE + '\n;this.__x = { AL, FO, AL_DEF, FO_DEF, alStart, foStart, alStoreLoad, foStoreLoad };', ctx);
+  vm.runInContext(CODE + '\n;this.__x = { AL, FO, AL_DEF, FO_DEF, alStart, foStart, alStoreLoad, foStoreLoad, alAgain, foAgain, foBarHtml };', ctx);
   const X = ctx.__x;
   X.alStart(); X.foStart();
   const PAGE = { fo: ['foAct', 'foSet'], al: ['alAct', 'alSet'] };
@@ -97,6 +98,45 @@ function pc(who, ls) {
     await B.press(page, 'save-set', { [key]: 30 });
     await A2.open();
     ok('…after which a colleague\'s newer level shows here', get(A2, key) === 30, get(A2, key));
+  }
+  console.log('== "Try again" ==');
+  for (const [page, name, key, docId] of [['fo', 'Forecast', 'leadSP', 'history/forecast'], ['al', 'Sales Alerts', 'drop', 'history/salesalerts']]) {
+    const get = (X, k) => (page === 'fo' ? X.lead(k) : X.level(k)), say = X => (page === 'fo' ? X.FO : X.AL), again = X => (page === 'fo' ? X.foAgain() : X.alAgain());
+    Object.keys(DB).forEach(k => delete DB[k]);
+    const A = await pc('a@x').open(), B = await pc('b@x').open();
+    OFF = true;
+    await A.press(page, 'save-set', { [key]: 41 });
+    ok(name + ': the save fails, the note stands with the reason', /Saved in this browser only/.test(say(A).storeNote), say(A).storeNote);
+    await again(A);
+    ok('…pressed while the line is still off: the same words, nothing lost', /Saved in this browser only/.test(say(A).storeNote) && get(A, key) === 41 && !DB[docId], say(A).storeNote);
+    OFF = false;
+    const A2 = await pc('a@x', A.store).open();
+    ok('…after a reload the page still says so', /in this browser only, and not saved for everybody yet/.test(say(A2).storeNote) && get(A2, key) === 41, say(A2).storeNote);
+    await again(A2);
+    await B.open();
+    ok('…pressed with the line back: another PC shows the level, and who saved it', get(B, key) === 41 && DB[docId].setBy === 'a@x' && say(A2).storeNote === '' && say(A2).msg === 'Saved for everybody.', [get(B, key), DB[docId], say(A2).msg]);
+    OFF = true;
+    const C = await pc('c@x').open();
+    ok('a read that fails: the reason, and no word of a save', /^The shared settings could not be read \(Sellora could not reach/.test(say(C).storeNote), say(C).storeNote);
+    OFF = false;
+    const n = WRITES.length;
+    await again(C);
+    ok('…"Try again" reads them, and writes nothing', get(C, key) === 41 && say(C).storeNote === '' && WRITES.length === n, [get(C, key), say(C).storeNote]);
+  }
+  {
+    const A = await pc('a@x').open();
+    ok('the button stands beside the note, and only then', !/data-pkretry/.test(A.foBarHtml()) && (A.FO.storeNote = 'x', /x <button type="button" class="fo-btn" data-pkretry="fcast">Try again</.test(A.foBarHtml())), A.foBarHtml().slice(0, 900));
+  }
+  {
+    Object.keys(DB).forEach(k => delete DB[k]);
+    const A = await pc('a@x').open(), t = { dataset: { alAct: 'dismiss', alId: 'SP|P|2026-11-01' }, disabled: false, closest: q => (/#alPane/.test(q) ? t : null) };
+    OFF = true;
+    await A.click(t);
+    OFF = false;
+    const A2 = await pc('a@x', A.store).open();
+    ok('a dismissed alert that was not shared: still dismissed here, and said', A2.AL.store.marks['SP|P|2026-11-01'].a === 'dismiss' && /not saved for everybody yet/.test(A2.AL.storeNote), A2.AL.storeNote);
+    await A2.alAgain();
+    ok('…"Try again" shares the mark and no level', DB['history/salesalerts'].marks['SP|P|2026-11-01'].by === 'a@x' && !('settings' in DB['history/salesalerts']) && A2.AL.storeNote === '', DB['history/salesalerts']);
   }
   console.log('== the marks of Sales Alerts are saved as before ==');
   {

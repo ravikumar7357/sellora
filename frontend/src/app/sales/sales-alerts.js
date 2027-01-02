@@ -715,8 +715,21 @@ async function alStoreLoad() {
   try {
     const snap = await getDoc(doc(db, AL_DOC[0], AL_DOC[1]));
     const s = snap.exists() ? snap.data() : {};
-    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}), settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
-  } catch (e) { AL.store = Object.assign({ marks: {}, settings: {} }, local); AL.storeNote = 'Saved in this browser only (the shared copy could not be read).'; }
+    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}, local.ownMarks), settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
+    AL.storeNote = local.own || local.ownMarks ? AL_HELD : '';
+  } catch (e) { AL.store = Object.assign({ marks: {}, settings: {} }, local); AL.storeNote = alNotRead(e); }
+}
+/* A SAVE THAT DID NOT REACH THE OTHERS (2 Jan 2027). What could not be written for everybody is kept in this browser (own: the levels, ownMarks: dismissed and
+ * snoozed alerts), and the page used to say so once and leave it there. Now "Try again" stands beside the words, also after a reload, and the next save of
+ * anything takes it along. The Forecast says it the same way. */
+const AL_HELD = 'A change of yours is in this browser only, and not saved for everybody yet.';
+const alNotRead = e => `The shared settings could not be read (${readErrWhy(e)}), so these are this browser's own.`;
+const alAgainBtn = (id, run, cls) => (typeof pkRetryBtn === 'function' ? ' ' + pkRetryBtn(id, run).replace('sta-btn sm', cls) : '');
+async function alAgain() {
+  const local = alLsGet() || {}, held = local.own || local.ownMarks;
+  if (held) await alStoreSave(local.own ? { setBy: alWho(), setAt: Date.now() } : {}); else await alStoreLoad();
+  AL.msg = AL.storeNote ? '' : held ? 'Saved for everybody.' : 'The shared settings are here again.';
+  alRender(); alRepaintElsewhere();
 }
 /* THE SHARED LEVELS (2 Jan 2027; Sales Alerts' own and the Forecast's). The shared copy is written field by field, and a level at its default used to
  * be left out of a save: 45 typed back to 60 was 60 here, and stayed 45 for everybody else. So a save now writes every level that was CHANGED here,
@@ -736,10 +749,11 @@ const alLevelsOf = (s, local) => Object.assign({}, s.setAt ? {} : local.settings
 /** Save a change (marks or settings), shared when allowed, else in this browser — and say which. */
 async function alStoreSave(patch) {
   const local = Object.assign({ marks: {}, settings: {} }, alLsGet());
-  if (patch.marks) Object.assign(local.marks, patch.marks);
-  if (patch.settings) { local.own = Object.assign({}, local.own, patch.settings); local.settings = AL.store.settings; patch = Object.assign({}, patch, { settings: local.own }); }
+  if (patch.marks) { Object.assign(local.marks, patch.marks); local.ownMarks = Object.assign({}, local.ownMarks, patch.marks); }
+  if (patch.settings) { local.own = Object.assign({}, local.own, patch.settings); local.settings = AL.store.settings; }
+  patch = Object.assign({}, patch, local.ownMarks && { marks: local.ownMarks }, local.own && { settings: local.own });   // what did not get through the last time goes along
   alLsSet(local);
-  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; if (patch.settings) { delete local.own; alLsSet(local); } }
+  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; delete local.own; delete local.ownMarks; alLsSet(local); }
   catch (e) { AL.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 const alWho = () => (typeof ME !== 'undefined' && ME && ME.email) || 'this browser';
@@ -929,7 +943,7 @@ function alFootHtml(r) {
 function alBarHtml() {
   const b = (v, t) => `<button type="button" data-al-brand="${v}" aria-pressed="${AL.brand === v}">${t}</button>`;
   return `<header class="al-bar"><div class="al-seg" role="group" aria-label="Brand">${b('SP', 'Ridhi')}${b('CPC', 'CPC')}${b('ALL', 'All')}</div>${typeof rsBarBtn === 'function' ? rsBarBtn() : ''}`
-    + `<span id="alMsg" class="muted">${alEsc(AL.msg)}</span><button type="button" class="al-btn" data-al-act="refresh"${AL.busy ? ' disabled' : ''}>${AL.busy ? 'Reading…' : 'Refresh'}</button></header>`;
+    + `<span id="alMsg" class="muted">${alEsc(AL.msg || AL.storeNote)}${AL.storeNote ? alAgainBtn('salert', alAgain, 'al-btn') : ''}</span><button type="button" class="al-btn" data-al-act="refresh"${AL.busy ? ' disabled' : ''}>${AL.busy ? 'Reading…' : 'Refresh'}</button></header>`;
 }
 /** Draw the page. */
 function alRender() {

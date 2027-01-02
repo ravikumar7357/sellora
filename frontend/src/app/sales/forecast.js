@@ -506,7 +506,15 @@ async function foStoreLoad() {
     const snap = await getDoc(doc(db, FO_DOC[0], FO_DOC[1]));
     const s = snap.exists() ? snap.data() : {};
     FO.store = { settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
-  } catch (e) { FO.store = Object.assign({ settings: {} }, local); FO.storeNote = 'Saved in this browser only (the shared copy could not be read).'; }
+    FO.storeNote = local.own ? AL_HELD : '';
+  } catch (e) { FO.store = Object.assign({ settings: {} }, local); FO.storeNote = alNotRead(e); }
+}
+// "Try again" beside a shared save or read that failed (sales/sales-alerts.js alAgain is the same for its own)
+async function foAgain() {
+  const held = (foLsGet() || {}).own;
+  if (held) await foStoreSave({ setBy: alWho(), setAt: Date.now() }); else await foStoreLoad();
+  FO.msg = FO.storeNote ? '' : held ? 'Saved for everybody.' : 'The shared settings are here again.';
+  foRender();
 }
 // patch.settings: the levels that were changed (sales/sales-alerts.js alLevels); one that could not be shared the last time goes with it
 async function foStoreSave(patch) {
@@ -599,7 +607,7 @@ function foBarHtml() {
   return `<header class="fo-bar"><h2 class="fo-title">Forecast</h2><div class="fo-seg" role="group" aria-label="Brand">${b('SP', 'Ridhi')}${b('CPC', 'CPC')}${b('ALL', 'Both')}</div>`
     + `<label class="fo-tog"><input type="checkbox" data-fo-stock${FO.stockOnly ? ' checked' : ''}> Stock &gt; 0 only</label>`
     + `<input type="search" class="fo-q" data-fo-q placeholder="Search family, SKU or ASIN" aria-label="Search family, SKU or ASIN" value="${alEsc(FO.q)}">`
-    + `<span id="foMsg" class="muted" role="status">${alEsc(FO.msg)}</span>`
+    + `<span id="foMsg" class="muted" role="status">${alEsc(FO.msg || FO.storeNote)}${FO.storeNote ? alAgainBtn('fcast', foAgain, 'fo-btn') : ''}</span>`
     + `<div class="fo-bar-r"><button type="button" class="fo-btn" data-fo-act="settings" aria-expanded="${FO.setOpen}" aria-controls="foSet">⚙ Settings</button>`
     + `<button type="button" class="fo-btn" data-fo-act="csv"${FO.data ? '' : ' disabled'}>⬇ CSV</button>`
     + foRsBtnHtml()
