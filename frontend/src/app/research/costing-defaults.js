@@ -11,11 +11,13 @@
  * sees the fields read only (the whole fieldset disabled, no Save, no Reset); Reset to defaults puts Sellora's starting values
  * back in the fields (DEFAULTS, DEF_CATS, DEF_TIERS) and saves nothing; the line by the buttons says what happened (cdSay).
  * Motion: a slide in RV_MS.open (core/reveal.js, --mv-open), none with ✨ off.
- * Main functions: cdCanEdit, cdShow, cdSay, cdReset. */
+ * Under the title (2 Jan 2027): who saved these numbers last and when, or, when they could not be read, that the fields hold
+ * Sellora's starting values (cdWho); Save then refuses (research/fee-tables.js), so those never replace the team's numbers.
+ * Main functions: cdCanEdit, cdShow, cdSay, cdWho, cdReset. */
 
 // May this account change the team's costing defaults? The database's rule: can('new') || isAdmin().
 const cdCanEdit = () => !!(typeof ME !== 'undefined' && ME && (ME.admin || (Array.isArray(ME.tabs) && ME.tabs.includes('new'))));
-const CD = { open: false, t: 0, back: null, sayT: 0 };
+const CD = { open: false, t: 0, back: null, sayT: 0, who: undefined };
 const CD_RO = 'View only. Changing the team’s costing defaults needs the New Product right or admin: ask an admin under Settings → Access.';
 
 // The line beside the buttons: tone 'ok' (green, clears itself), 'bad' (red, stays), 'info' (plain).
@@ -26,6 +28,19 @@ function cdSay(text, tone) {
   el.textContent = text || '';
   el.className = 'cd-msg' + (tone ? ' is-' + tone : '');
   if (tone === 'ok') CD.sayT = setTimeout(() => { if (el.textContent === text) { el.textContent = ''; el.className = 'cd-msg'; } }, 4000);
+}
+// Who saved the team's numbers last: w = { by, at } from settings/default, null when it could not be read. Called without w to
+// write the line again (its "3 min ago" grows old). Saves from before 2 Jan 2027, and from old Sellora, name nobody: no line.
+function cdWho(w) {
+  if (w !== undefined) CD.who = w;
+  const el = $('cdWho');
+  if (!el || CD.who === undefined) return;
+  const at = CD.who ? setxMs(CD.who.at) : 0, by = CD.who ? String(CD.who.by || '') : '';
+  el.textContent = !CD.who ? 'The team’s saved defaults did not load. These are Sellora’s starting values. Reload the page to try again.'
+    : by || at ? 'Last saved' + (at ? ' ' + setxAgo(at) : '') + (by ? ' by ' + by : '') + '.' : '';
+  el.title = at ? setxFull(at) : '';
+  el.classList.toggle('is-bad', !CD.who);
+  el.hidden = !el.textContent;
 }
 // What this account may do here: everything, or look.
 function cdRights() {
@@ -51,6 +66,7 @@ function cdShow(on) {
   document.documentElement.classList.toggle('cd-lock', CD.open);
   if (CD.open) {
     cdRights();
+    cdWho();
     CD.back = document.activeElement;
     dr.hidden = false;
     sc.hidden = false;
