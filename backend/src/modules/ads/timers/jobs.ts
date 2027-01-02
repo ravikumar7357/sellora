@@ -16,6 +16,8 @@
  *        builds matchAds (PPC), each its own timer, so matchBiz can come from Amazon while matchAds is still mirrored.
  *   2 Jan 2027: nightlysales (Vishesh; docs/fill-listing.md "Sales from Amazon"): the sales halves of nightly and v2 — daily, weekly, dailyAsin,
  *        v2_weekly, v2_dailyAsin — from Sellora's own orders, twice a day, without an Amazon call (nightly-sales.ts).
+ *   2 Jan 2027: figures (Vishesh): Sellora's figures held against Amazon's once a day, and the live feed looked at every 10 minutes; it tells a
+ *        person when something is off (figures-check.ts; docs/fill-listing.md). New, no Apps Script twin, no Amazon call.
  *   11b: live — Apps Script's liveSnapshotJob (SalesLive.gs), the sales module's timer: modules/sales/timers/job.ts. It runs
  *        through the same runner, live-or-side rule and by-hand command (sellora adsjobs live).
  *   12a: lm — ListingMatch.gs's lmTick (the Listing cache), the listing module's timer: modules/listing/timers/lm.ts
@@ -45,6 +47,7 @@ import {
 import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightlyTick, nightlyWaiting } from './nightly.ts';
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { NS_CACHES, NS_JOB, NS_KEY, nightlySalesTick, nsReset, nsSummary } from './nightly-sales.ts';
+import { FC_CACHE, FC_JOB, FC_KEY, figuresReset, figuresSummary, figuresTick } from './figures-check.ts';
 import { BUD_CACHE, BUD_JOB, BUD_KEY, budReset, budSummary, budTick } from './budgets.ts';
 import { CH_CACHE, CH_JOB, CH_KEY, chReset, chSummary, chTick } from './changes.ts';
 import { AID_CACHE, AID_JOB, AID_KEY, aidReset, aidSummary, aidTick } from './ad-ids.ts';
@@ -484,7 +487,26 @@ export const WEEK_SAVE_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, NIGHTLY_SALES_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+/** Sellora's figures against Amazon's once a day, and the live feed every ten minutes (figures-check.ts, 2 Jan 2027). As today: its name in MIRROR_SKIP is
+ *  only the switch, there is no Amazon call and no Amazon login. */
+export const FIGURES_TIMER: AdsTimer = {
+  name: FC_JOB,
+  replaces: 'nothing in Apps Script (new, 2 Jan 2027): a daily comparison with Amazon\'s own totals, and a look at the live feed every 10 minutes',
+  schedule: { everyMinutes: 10 },
+  leaseMs: 7 * MIN,
+  stateKey: FC_KEY,
+  writes: [FC_CACHE],
+  waiting: () => [],                                  // it needs no other timer: it can move on its own
+  tick: figuresTick,
+  appsScriptDone: async () => ({ done: true, why: 'it reads only what Sellora keeps, so there is no Apps Script pass to wait for' }),
+  passDone: st => !!st.look && !st.reset,
+  reset: figuresReset,
+  needs: TODAY_TIMER.needs!,
+  summary: figuresSummary,
+  noAmazon: true,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, NIGHTLY_SALES_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, FIGURES_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */

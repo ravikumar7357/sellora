@@ -38,6 +38,10 @@
  *   npm run adsjobs -- weeksave [--reset]           last night's figures into the weekly store, with the page's own code (25 Dec 2026; new, no Apps
  *                                                   Script twin, no Amazon call). A side run does everything but the save; --reset = now,
  *                                                   whatever it did before
+ *   npm run adsjobs -- nightlysales [--until-done] [--reset]   the products' sales from Sellora's own orders (2 Jan 2027; no Amazon call):
+ *                                                   daily, weekly, dailyAsin, v2_weekly, v2_dailyAsin; --reset = a fresh pass now
+ *   npm run adsjobs -- figures [--reset]            Sellora's figures against Amazon's, and how the live feed's last reads went (2 Jan 2027; new,
+ *                                                   no Apps Script twin, no Amazon call); --reset = compare now, whatever the hour
  *   npm run adsjobs -- live [--until-done] [--reset]   liveSnapshotJob (batch 11b: modules/sales/timers): ONE run now;
  *                                                   --until-done: a run in each of Apps Script's quiet gaps until today's
  *                                                   months pass is done; --reset: a fresh months pass (Sellora only)

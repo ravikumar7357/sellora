@@ -633,6 +633,47 @@ sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
 ```
 From the next morning on the first page saves the night again, as before. Nothing has to be put back.
 
+## Sellora against Amazon, every day (`figures`, 2 Jan 2027)
+
+The Dashboard's "Numbers checked" chip compares Sellora with Amazon when somebody opens the page. The timer `figures`
+(`backend/src/modules/ads/timers/figures-check.ts`) does it when nobody does. It reads only what Sellora and the live feed have saved: **no Amazon
+call**, nothing any page reads is written.
+
+| Looks at | How often | Tells a person when |
+|---|---|---|
+| the live feed: how Sellora-Backend's last reads of Amazon went | every 10 minutes | a brand's sales have had no good read for 30 minutes, its ad figures for 50 (90 when no read was even tried) |
+| Sellora's figures against Amazon's own, per brand: the days' sales and units, what the product rows add up to, the products' ad spend | once a day, after 16:00 in India, when the US day is over and the second pass of the sales is in | 7, 14 or 30 days are more than 1% apart, or the last day more than 3%; a day is missing |
+
+Amazon's own sales are its Business Report, and its Sales API for the newest days, as on the pages. One ordinary day can be up to 2% apart, because
+Amazon's own screens count a few orders on another day. The ad **sales** of the product rows are not compared: they count 30 days after a click,
+Campaign Manager counts 7.
+
+**How it tells:** always in `adsjobs status` and the server's log. By mail only once `JOB_MAILS=1` is set (`docs/runbook.md`, "Mails when a job fails"),
+then at most once in 6 hours for the same trouble.
+
+**The live feed itself** is not in this repo. It is Sellora-Backend, a Firebase function in the `ridhi-apps` repo (`docs/ownership.md` part 5, owner Vansh), with
+its own Amazon keys; it fills the Supabase tables `sales_hourly`, `sales_daily` and `ads_daily` and writes down every read in `fetch_runs`. When this job
+says that Amazon refuses a sign-in there, the new key has to be put **there**, by Vansh: the keys of this server and of Apps Script are other places.
+
+**Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
+
+1. **A look first:** `sudo /opt/sellora/sellora adsjobs figures --reset`. Its first line says `SIDE RUN`. Its last one says how the live feed is and what
+   is off, such as `live feed: in order · compared with Amazon 2027-01-03 16:20: all 32 within the limits`.
+2. Add its name to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when it is there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*figuresCheck' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,figuresCheck/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **`figuresCheck` must be at its end**.
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `figures` says `LIVE`, and after 10 minutes the time of its last look.
+
+**Kill switch:** take the name out again, look, and restart as in step 3:
+```
+sudo sed -i 's/,figuresCheck//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+
 ## Switch day (old Sellora turned off)
 
 New Sellora's listing timers already run: Apps Script's `lmTick`, `apmTick` and `kwsTick` triggers go off. So do the
