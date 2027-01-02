@@ -589,6 +589,10 @@ on new Sellora, and a call with only the publishable key answers "permission den
 - Frontend container: `GET /healthz` → `ok`.
 - Jobs (once there are any): `select * from sellora.job_runs order by started_at desc limit 50;`
   `failed` = the job threw. `kept_old` = the source answered with nothing, so the last good copy was kept.
+- **A job with a fixed hour that the server missed** (a deploy or a restart at that very moment: `jobRunsTrim`, `ent`, the three
+  reimbursement jobs) runs later the same day, once, about 5 minutes after the server is back: its row says `via: late` under
+  `details`. Two such jobs run one after the other. Not started again: a job that had already begun at its hour, also when it
+  failed or a restart cut it off (run that one by hand). A job that never ran on the server waits for its hour.
 - **`job_runs` is trimmed** (job `jobRunsTrim`, every day at 03:00 India time, only with `TIMERS=1`): rows older than
   `JOB_RUNS_KEEP_DAYS` days go (not set = 30; a whole number from 7 to 3650 — anything else is ignored, 30 is used and
   the log says so). **Never deleted: a row still `running`, and the newest row of each job** (so a job that runs once
