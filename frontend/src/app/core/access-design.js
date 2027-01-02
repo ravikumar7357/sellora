@@ -1081,7 +1081,7 @@ const ACX_BRANDS = [['', 'Both brands'], ['SP', 'Ridhi only'], ['CPC', 'Cotton P
 const acxBrandOf = p => { const b = ((acxOld(p.email) || {}).brands || []).filter(x => x === 'SP' || x === 'CPC'); return b.length === 1 ? b[0] : ''; };
 const acxBrandHtml = p => { const now = acxBrandOf(p); return `<div class="move-box" data-brandbox><label for="acx-pBrand">Brand in Advertising</label><select id="acx-pBrand">`
   + ACX_BRANDS.map(([k, l]) => `<option value="${k}"${k === now ? ' selected' : ''}>${l}</option>`).join('')
-  + `</select><button class="btn" type="button" data-brand>Save brand</button><p class="muted">Hides the other brand on the Advertising pages. Dayparting, Inventory Guard, N-Gram Analysis and PPC History can still show both, and so do the other modules. It keeps figures off the screen; it is not a lock.</p></div>`; };
+  + `</select><button class="btn" type="button" data-brand>Save brand</button><p class="muted">Hides the other brand on the Advertising pages and on Inventory Guard. Dayparting, N-Gram Analysis and PPC History can still show both, and so do the other modules. It keeps figures off the screen; it is not a lock.</p></div>`; };
 function wireBrand(body, p) {
   const btn = body.querySelector('[data-brand]');
   if (!btn) return;
