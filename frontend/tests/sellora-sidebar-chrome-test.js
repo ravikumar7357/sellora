@@ -336,7 +336,7 @@ async function runSales() {
     const at = await Hm(`(async () => { showTab(${J(tab)}); await null; await null; const s = document.getElementById(${J(sec)}), a = s.classList.contains('is-sliding') && s.getAnimations()[0]; return { to: a ? Math.round(parseFloat(a.effect.getKeyframes().pop().height)) : -1, open: [...s.querySelectorAll('.navcol:not(.sx-shut) .navcol-h')].map(h => h.innerText.trim()).join() }; })()`);
     await sleep(700);
     const l = await ev(LOOK), d = await ev(DROPS(sec)), st2 = await Hm(STATE), h = await ev(`document.getElementById(${J(sec)}).scrollHeight`);
-    ok(`${st2.title}: the same menu, "${group}" alone open, the trail "${crumb}"; the page keeps its own colours`, l.bg === SKY && l.on === ROYAL && l.lime === LIME && !l.ads && l.page === home.page && d.filter(g => g[1]).map(g => g[0]).join() === group && st2.crumb === crumb, { l, d, crumb: st2.crumb, home: home.page });
+    ok(`${st2.title}: the same menu, "${group}" alone open, the trail "${crumb}"; ${tab === 'age' ? 'the page in Advertising\'s look' : 'the page keeps its own colours'}`, l.bg === SKY && l.on === ROYAL && l.lime === LIME && l.ads === (tab === 'age') && (l.page === home.page) === (tab !== 'age') && d.filter(g => g[1]).map(g => g[0]).join() === group && st2.crumb === crumb, { l, d, crumb: st2.crumb, home: home.page });
     ok('…its group open before anything was drawn, and the slide ends where the menu stays', at.open === group && at.to > 0 && Math.abs(at.to - h) <= 2, { at, h });   // (2 px: the margins of its first and last row, while it slides)
   }
   // by click and by keyboard

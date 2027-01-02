@@ -200,12 +200,13 @@
       <a id="tabPpch" class="nav" href="#ppch">PPC History</a></div>
     </div></div>
 
-    <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age,invguard" data-ads="invguard">
+    <div class="navwrap"><button class="navgrp" id="grpInv" type="button" aria-controls="secInv" data-grp="inv" data-tabs="age,invguard" data-ads="invguard" data-look="age">
       <span class="caret">&#9656;</span> <span class="navlbl">Inventory</span></button>
     <div class="navsec" id="secInv">
       <!-- Inventory Guard moved here from Advertising › Plan (2 Jan 2027): same id, address, title and right. data-ads (on the heading
            above) names the pages of another menu that still have Advertising's code and look: ads/ads-code.js and
-           runtime/ppc-layout.js both read it. -->
+           runtime/ppc-layout.js both read it. data-look names the ones with Advertising's look and a code of their own (Inventory
+           Age, 2 Jan 2027): only runtime/ppc-layout.js reads that. -->
       <a id="tabAge" class="nav" href="#age">Inventory Age</a>
       <a id="tabInvguard" class="nav" href="#invguard">Inventory Guard</a>
     </div></div>
