@@ -570,7 +570,43 @@ if (require.main === module) (async () => {
     ok('…Download Excel holds both brands: "Ridhi + Cotton Print Club", every product row of each', X && X.brand === 'Ridhi + Cotton Print Club'
       && X.sheets.find(s => s.name === 'Products').rows.length === (() => { G.run(`IG.brand = 'SP'; renderInvGuard();`); const a = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'CPC'; renderInvGuard();`); const c = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'ALL'; renderInvGuard();`); return a + c; })(),
       X && X.sheets.map(s => s.name + ':' + s.rows.length).join());
-  }  {
+  }
+  console.log('== an account of one brand (Settings → Access) sees that brand only ==');
+  {
+    const ACC = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'access.js'), 'utf8').replace(/\r\n/g, '\n'), fn = n => new RegExp('function ' + n + '\\([\\s\\S]*?\\n\\}').exec(ACC)[0];
+    const as = (brands, admin) => {
+      const G = app();
+      fixture(G);
+      G.URLSearchParams = URLSearchParams; G.decodeURIComponent = decodeURIComponent;
+      G.run(`globalThis.adBrandPick = new Function('ME', ${JSON.stringify(fn('adBrands') + '\n' + fn('adBrandPick') + '\nreturn adBrandPick;')})(${JSON.stringify({ admin: !!admin, brands })});
+        VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); STS.CPC = Object.assign({}, STS.SP);
+        globalThis.TAB_NOW = 'invguard'; location.pathname = '/'; globalThis.history = { state: null, replaceState(s, t, u) { location.hash = u.slice(u.indexOf('#')); } };
+        $('paneInvguard').classList.remove('hide'); IG.loaded = true;`);
+      return G;
+    };
+    const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), [got, want]);
+    const parts = G => (G.els.igMain.innerHTML.match(/data-igb="\w+"/g) || []).length, file = G => G.run('igXlSpec()').brand;
+    for (const [b, name, other] of [['SP', 'Ridhi', 'CPC'], ['CPC', 'Cotton Print Club', 'SP']]) {
+      const G = as([b]), got = [];
+      for (const how of [`IG.brand = 'ALL'; renderInvGuard();`, `location.hash = '#invguard?brand=${other}'; IG_F.read(); renderInvGuard();`, `location.hash = '#invguard?brand=ALL'; IG_F.read(); renderInvGuard();`, `IG.brand = '${other}'; pkViewSave('invguard', 'Other'); IG.brand = '${b}'; pkViewPick('invguard', 'v:Other'); renderInvGuard();`]) {
+        G.run(how);
+        got.push([G.run('IG.brand'), G.run('IG_M.b'), G.els.igBrand.value, parts(G), file(G)].join());
+      }
+      eq(`${name} only: opened plain, by a link for the other brand, for both, and by a saved view of the other one: its own, in the lists and in the file`, [...new Set(got)], [[b, b, b, 0, name].join()]);
+      G.run('igDemoSet(true)');
+      ok('…and the demo data stands under it', G.run('IG.brand') === b && G.run('IG_M.b') === b && G.run('IG_M.products.length') === 8 && /data-igitem=/.test(G.els.igMain.innerHTML), [G.run('IG.brand'), G.run('IG_M && IG_M.products.length')]);
+      G.run('igDemoSet(false)');
+      ok('…back to the real figures: still its own brand', G.run('IG.brand') === b && parts(G) === 0);
+    }
+    for (const [who, G] of [['both brands ticked', as(['SP', 'CPC'])], ['none ticked', as([])], ['an admin with one ticked', as(['SP'], true)]]) {
+      G.run(`IG.brand = 'ALL'; renderInvGuard();`);
+      const both = parts(G), all = G.run('IG.brand');
+      G.run(`location.hash = '#invguard?brand=CPC'; IG_F.read(); renderInvGuard();`);
+      eq(`${who}: both brands, or the one asked for, as before`, [all, both > 2, G.run('IG.brand')], ['ALL', true, 'CPC']);
+    }
+    ok('the page\'s brand box is among those cut to what the account may see', /\[[^\]]*'campsBrand'[^\]]*'igBrand'[^\]]*\]\s*\.forEach\(id => \{ try \{ applyBrandPicker\(id\)/.test(ACC));
+  }
+  {
     // Stage 5: Inventory Guard's filters in the address and as a saved view.
     const G = app();
     fixture(G);

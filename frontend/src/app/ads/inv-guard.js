@@ -596,6 +596,7 @@ async function igAgain() {
 }
 function renderInvGuard() {
   if (!$('paneInvguard') || $('paneInvguard').classList.contains('hide')) return;
+  if (typeof adBrandPick === 'function') IG.brand = adBrandPick(IG.brand);   // an account of one brand (Settings → Access): its own, whatever the address or a saved view says
   const S = igSources(), b = IG.brand;
   PX_MEMO = new Map();   // Product Performance's sums are read fresh (its own pxRender does the same)
   PX_ADEND = null;
@@ -1253,7 +1254,8 @@ function igDrawerOpen(asin, was) {
 
 /* ---------- demo data (Dayparting's pattern: made-up stores, nothing saved, sent or applied) ---------- */
 function igDemoRefuse(what) { IG.demoMsg = `${what} is off while the demo is on.`; return IG.demoMsg; }
-function igDemoSources(today) {
+// b: the brand the made-up products stand under.
+function igDemoSources(today, b = 'SP') {
   const rnd = (s => () => ((s = (s * 16807) % 2147483647) / 2147483647))(23);
   const P = [['B0DEMO01', 'DEMO-TC-01', 0, 0, 9, 'E'], ['B0DEMO02', 'DEMO-TC-02', 14, 0, 6, 'E'], ['B0DEMO03', 'DEMO-RN-03', 2, 40, 5, 'a'], ['B0DEMO04', 'DEMO-NP-04', 120, 0, 0.4, 'a'],
     ['B0DEMO05', 'DEMO-PC-05', 60, 0, 4, 'E'], ['B0DEMO06', 'DEMO-PC-06', 900, 0, 3, 'E'], ['B0DEMO07', 'DEMO-TC-07', 45, 0, 2, 'none'], ['B0DEMO08', 'DEMO-RN-08', 80, 0, 6, 'a']];
@@ -1273,24 +1275,25 @@ function igDemoSources(today) {
   });
   const ent = { kw: new Map(kw.map(k => [k[1] + '|' + k[3] + '|exact', { id: k[0], ag: k[1], cid: k[2], bid: k[5], st: k[6], kind: 'kw' }])), tg: new Map(), cp, ag, at: today + ' 07:00' };
   const at = new Date(Date.now() - 3 * 3600000).toISOString();
-  return { today, demo: true, stock: { SP: { m, in: inn, rsv, at, skuOf } },
+  return { today, demo: true, stock: { [b]: { m, in: inn, rsv, at, skuOf } },
     days: (a, lo, hi) => { const d = (rows[a] || {}).days || {}; let u = 0, rev = 0, spend = 0, adSales = 0, clicks = 0, adOrders = 0, has = false; Object.entries(d).forEach(([k, x]) => { if (k >= lo && k <= hi) { has = true; u += x.u; rev += x.rev; spend += x.spend; adSales += x.adSales; clicks += x.clicks; adOrders += x.adOrders; } }); return { u, rev, spend, adSales, clicks, adOrders, has }; },
     day: (a, d) => ((rows[a] || {}).days || {})[d] || null, wFrom: sdShift(today, -45), wAt: today + ' 05:12',
-    ag: { SP: { rows: adRows, stAt: today + ' 05:00', from: sdShift(today, -30), to: sdShift(today, -1) } }, entAt: ent.at, ent: b => (b === 'SP' ? ent : null), trend: null, age: {},
+    ag: { [b]: { rows: adRows, stAt: today + ' 05:00', from: sdShift(today, -30), to: sdShift(today, -1) } }, entAt: ent.at, ent: x => (x === b ? ent : null), trend: null, age: {},
     // one planned deal (on the low-cover product), so the demo shows a flagged change beside the ticked ones
     ev: { events: {}, plan: { [`B0DEMO02|${sdShift(today, -new Date(today + 'T00:00:00Z').getUTCDay())}`]: { t: 'LD', v: 20, s: sdShift(today, 3), d: 2 } }, brandOf: () => '' },
-    rl: [{ id: 'demo-1', kind: 'stock', brand: 'SP', status: 'applied', at: Date.now() - 864e5 * 5, stock: { act: 'pause-ad', asin: 'B0DEMO08' }, what: 'Pause product ad · DEMO-RN-08', by: 'Demo' }],
+    rl: [{ id: 'demo-1', kind: 'stock', brand: b, status: 'applied', at: Date.now() - 864e5 * 5, stock: { act: 'pause-ad', asin: 'B0DEMO08' }, what: 'Pause product ad · DEMO-RN-08', by: 'Demo' }],
     set: () => Object.assign({}, IG_DEF) };
 }
 function igDemoSet(on) {
+  const own = typeof adBrandPick === 'function' ? adBrandPick('SP') : 'SP';      // Ridhi; for an account of Cotton Print Club alone, that one
   IG.demo = !!on;
-  IG.demoS = on ? igDemoSources(sdToday()) : null;
+  IG.demoS = on ? igDemoSources(sdToday(), own) : null;
   IG.demoMsg = '';
   IG.ticks = {};
   IG.box = '';
   IG.list = '';
   IG.fday = -1;
-  if (on) IG.brand = 'SP';
+  if (on) IG.brand = own;
   renderInvGuard();
 }
 

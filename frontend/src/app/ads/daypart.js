@@ -317,7 +317,7 @@ function dpWhereNote() {
 /* ---------- 3. the figures ---------- */
 // The uploaded rows of a brand: its last day, and the days of a period ending there.
 // (Both brands, Stage 5: the two uploads' rows together — the hourly part only; a schedule is a brand's own.)
-const dpRowsOf = b => (b === 'ALL' ? ['SP', 'CPC'].flatMap(x => (DPX.hourly[x] || {}).rows || []) : (DPX.hourly[b] || {}).rows || []);
+const dpRowsOf = b => (b === 'ALL' ? staMyBrands().flatMap(x => (DPX.hourly[x] || {}).rows || []) : (DPX.hourly[b] || {}).rows || []);
 const dpLast = b => dpRowsOf(b).reduce((m, x) => (x.d > m ? x.d : m), '');
 function dpSpan(b, days) {
   const to = dpLast(b);
@@ -571,10 +571,11 @@ const dpMode = b => dpSched(b).mode || 'review';
 // uploads and schedules, then, on new Sellora's backend with no upload yet, the orders by hour (dpOrdLoad).
 const dpLoadScreen = done => adsKit(() => adsLoadOn('daypart', { steps: dpFromSellora() ? adsLoadSteps(['Hourly data and schedules', 'Orders by hour'], done) : [] }));
 const dpOrdWaits = b => {
-  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  const bs = b === 'ALL' ? staMyBrands() : [b];
   return !dpHas(b) && dpFromSellora() && !bs.some(x => DPO.err[dpOrdKey(x)]) && bs.some(x => !DPO.by[dpOrdKey(x)]);
 };
 async function ensureDaypart() {
+  DPX.brand = staPickMay(DPX.brand);
   dpWire();
   dscEnsure();   // the Sales calendar · Amazon (ads/daypart-cal.js): its own data, never waits for the hourly upload
   dscPaint();
@@ -583,7 +584,7 @@ async function ensureDaypart() {
     if (!DPX.demo) dpLoadScreen(0);
     try { await dpLoad(); } catch (e) { DPX.err = String(e.message || e); }
   }
-  if (!dpHas(DPX.brand)) { const other = ['SP', 'CPC'].find(dpHas); if (other) DPX.brand = other; }
+  if (!dpHas(DPX.brand)) { const other = staMyBrands().find(dpHas); if (other) DPX.brand = other; }
   if (DP_F) DP_F.read();
   // the date range picked last on an Ads page, when it is one of this page's periods (7 / 14 / 30 days)
   adsKit(() => pkRangeAdopt(String(DPX.period), k => DP.PERIODS.includes(Number(k)), k => { DPX.period = Number(k); }));
@@ -592,7 +593,7 @@ async function ensureDaypart() {
 
 function renderDaypart() {
   if (!$('paneDaypart') || $('paneDaypart').classList.contains('hide')) return;
-  const b = DPX.brand;
+  const b = DPX.brand = staPickMay(DPX.brand);   // an account of one brand: its own, whatever was picked or the address says
   $('dpBrand').value = b;
   if (typeof staRlBadge === 'function') staRlBadge();   // "Review list (N)": this page's open items
   // Each period chip says its own calendar days, ending on the last uploaded day (Stage 4).
@@ -610,9 +611,9 @@ function renderDaypart() {
   $('dpModeSeg').innerHTML = [['observe', 'Observe'], ['review', 'Review'], ['auto', 'Auto']].map(([k, t]) => `<button class="segbtn${modeNow === k ? ' on' : ''}" type="button" data-dpmode="${k}" aria-pressed="${modeNow === k}"${k === 'auto' ? (autoTry ? ' title="Demo data: see what Auto will do. Needs Sellora\'s hourly job on the new server."' : ' disabled title="Needs Sellora\'s hourly job on the new server."') : b === 'ALL' ? ' disabled title="A schedule is one brand\'s: pick Ridhi or Cotton Print Club"' : DPX.busy ? ' disabled' : ''}${dpSay('mode:' + k, t)}${k === 'auto' ? (autoTry ? ' · preview' : ' 🔒') : ''}</button>`).join('');
   $('dpModeNote').textContent = autoPrev ? 'Auto · demo preview: each hour Sellora\'s job would apply that hour\'s bid change from the schedule below by itself and write it to PPC History. In the demo nothing runs; on real data Auto stays locked.'
     : dpMode(b) === 'observe' ? 'Observe: nothing is changed from here — switch to Review to save, send or apply.' : 'Auto: needs Sellora\'s hourly job on the new server.';
-  adsAsOfPaint('dpAsOf', b === 'ALL' ? ['SP', 'CPC'] : [b], b);
+  adsAsOfPaint('dpAsOf', b === 'ALL' ? staMyBrands() : [b], b);
   const upTxt = x => { const last = dpLast(x), up = DPX.hourly[x]; return `<span>${staBrandName(x)}: ${last ? `to <b>${staShortDay(last)}</b> · uploaded ${dpEsc(new Date(up.uploadedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}` : 'none uploaded'}</span>`; };
-  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> ${(b === 'ALL' ? ['SP', 'CPC'] : [b]).map(upTxt).join(' · ')}`
+  $('dpDataLine').innerHTML = `<span class="ads-asof-h">Hourly data</span> ${(b === 'ALL' ? staMyBrands() : [b]).map(upTxt).join(' · ')}`
     + ' <span>· hours and days are Amazon\'s marketplace time (US Pacific)</span>' + (dpWhereNote() ? ` <span>· ${dpWhereNote()}</span>` : '');
   $('dpDemoBtn').textContent = DPX.demo ? 'Back to real data' : 'Demo data';
   $('dpDemoBtn').setAttribute('aria-pressed', String(!!DPX.demo));
@@ -694,12 +695,12 @@ function dpOrdLoad(b) {
 // Pacific days, ending yesterday). null off new Sellora's backend, or with an upload (dpSpan says its days).
 function dpOrdSpan(b, n) {
   if (dpHas(b) || !dpFromSellora()) return null;
-  const r = (b === 'ALL' ? ['SP', 'CPC'] : [b]).map(x => DPO.by[dpOrdKey(x, n)]).find(Boolean);
+  const r = (b === 'ALL' ? staMyBrands() : [b]).map(x => DPO.by[dpOrdKey(x, n)]).find(Boolean);
   return r ? { from: r.from, to: r.to } : { from: sdShift(sdToday(), -n), to: sdShift(sdToday(), -1) };
 }
 // One brand's answer for the period picked, or both brands added together; null while loading.
 function dpOrdOf(b) {
-  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  const bs = b === 'ALL' ? staMyBrands() : [b];
   bs.forEach(dpOrdLoad);
   const R = bs.map(x => DPO.by[dpOrdKey(x)]);
   if (R.some(x => !x)) return null;
@@ -709,7 +710,7 @@ function dpOrdOf(b) {
     orders: R.reduce((t, x) => t + x.orders, 0), units: R.reduce((t, x) => t + x.units, 0), sales: R.reduce((t, x) => t + x.sales, 0) };
 }
 function dpOrdHtml(b) {
-  const bs = b === 'ALL' ? ['SP', 'CPC'] : [b];
+  const bs = b === 'ALL' ? staMyBrands() : [b];
   const errs = bs.filter(x => DPO.err[dpOrdKey(x)]);
   // (what this chart cannot say yet; the layout keeps the long half behind the page's information button)
   const note = '<p class="dp-only"><b>Orders only.</b> Ad spend by hour is not connected yet. <span class="dp-why">Spend, clicks and ACoS by hour come from Amazon Marketing Stream, which is being set up for new Sellora. Until then this tab shows <b>when customers buy</b>, from the orders already in new Sellora.</span></p>';
@@ -883,7 +884,7 @@ function dpUpOpen() {
 }
 function dpUpDraw() {
   const U = DPX.up;
-  $('dpUpBrand').querySelectorAll('[data-b]').forEach(x => { x.classList.toggle('on', x.dataset.b === U.brand); x.setAttribute('aria-pressed', String(x.dataset.b === U.brand)); });
+  $('dpUpBrand').querySelectorAll('[data-b]').forEach(x => { x.hidden = !staMyBrands().includes(x.dataset.b); x.classList.toggle('on', x.dataset.b === U.brand); x.setAttribute('aria-pressed', String(x.dataset.b === U.brand)); });
   const R = U.res;
   $('dpUpBody').innerHTML = '<div class="sta-f"><label for="dpUpFile">Sponsored Products campaign report, Time unit Hourly (CSV, or .xlsx)</label><input id="dpUpFile" type="file" accept=".csv,.txt,.tsv,.xlsx"'
     + `${U.brand ? '' : ' disabled'}><small>Ads console → Reports → Create report → Sponsored Products · Campaign · Time unit <b>Hourly</b>.</small></div>`
@@ -1253,7 +1254,7 @@ function dpXlSpec() {
   // Both brands: each brand's file as the page makes it, put together (a Brand column on every sheet).
   if (DPX.brand === 'ALL') {
     const specs = [];
-    try { ['SP', 'CPC'].filter(dpHas).forEach(x => { DPX.brand = x; specs.push(dpXlSpec()); }); } finally { DPX.brand = 'ALL'; }
+    try { staMyBrands().filter(dpHas).forEach(x => { DPX.brand = x; specs.push(dpXlSpec()); }); } finally { DPX.brand = 'ALL'; }
     return adsKit(() => pkSpecMerge(specs)) || null;
   }
   const b = DPX.brand;

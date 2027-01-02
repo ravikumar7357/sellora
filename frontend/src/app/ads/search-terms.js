@@ -6088,6 +6088,8 @@ const STA_LOCK = { st: '', on: false, up: 0, by: '', ask: false, busy: false, ms
 const staLockOf = snap => { const v = (snap.exists() && snap.data()) || {}; return { on: v.on === true, up: Number(v.up) || 0, by: String(v.by || '') }; };
 // Is brand b shut for this account?
 const staMyBrands = () => (typeof adBrands === 'function' ? adBrands() : ['SP', 'CPC']);
+// The brand a page shows when b is picked, or asked for by its address: an account of one brand always gets its own (adBrandPick, core/access.js).
+const staPickMay = b => (typeof adBrandPick === 'function' ? adBrandPick(b || 'ALL') : b || 'ALL');
 const staLockShut = b => STA_LOCK.on && !staMyBrands().includes(b);
 const staLockWhy = b => `Your account is for ${staMyBrands().map(staBrandName).join(' and ') || 'no brand'}, so it can't change ${staBrandName(b)}'s target or lists.`;
 async function staLockLoad() {

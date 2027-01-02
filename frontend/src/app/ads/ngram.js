@@ -389,8 +389,10 @@ function ngNext(g, min) {
   return out('', 'Watch', 'Watch: ' + ngWhy(g, min));
 }
 /* ---------- the rows on screen ---------- */
+// The brand on view: the one picked, or the account's own when it has one only.
+const ngPick = () => staPickMay($('ngBrand').value);
 function ngFilters() {
-  return { brand: $('ngBrand').value || 'ALL', q: staLow($('ngFilter').value), size: NGS.size, min: NGS.min, cls: NGS.cls, prot: NGS.prot };
+  return { brand: ngPick(), q: staLow($('ngFilter').value), size: NGS.size, min: NGS.min, cls: NGS.cls, prot: NGS.prot };
 }
 // The patterns of the size chosen (merged, one term apart: ngViews) that pass brand and filter text (the pattern, the n-grams
 // merged into it, or any of its terms, campaigns and ad groups) — before the classification, which the boxes and chips count.
@@ -466,6 +468,7 @@ function ngAdded(text, k, bad) {
 function renderNg() {
   if (!$('paneNgram') || $('paneNgram').classList.contains('hide')) return;
   ngRlBadge();
+  $('ngBrand').value = ngPick();   // an account of one brand: its own, whatever the address says
   if (NG_F) NG_F.write();
   staWinBar('ngWin');
   $('ngSize').querySelectorAll('[data-n]').forEach(x => { const on = Number(x.dataset.n) === NGS.size; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
@@ -575,7 +578,7 @@ function ngWasteFig(pick) {
   const M = staModel('ALL', staWin());
   const X = ngBuild(M);
   if (keep && keep !== M) STM = keep;
-  const w = ngRows(X, { brand: pick || 'ALL', q: '', size: NGS.size }).filter(g => ngCls(g, NGS.min) === 'waste');
+  const w = ngRows(X, { brand: staPickMay(pick), q: '', size: NGS.size }).filter(g => ngCls(g, NGS.min) === 'waste');
   const d = ngDistinct(w);
   return { sp: d.sp, n: d.n, pats: w.length };
 }
@@ -699,7 +702,7 @@ function ngDraw(rows, f, M, solo) {
     // The filter text found n-grams of a single search term: not patterns — pointed to where each is judged.
     + (f.q && soloTerms.length && NGS.pg === pages - 1 ? `<tr class="ng-solo"><td colspan="${COLS}"><span class="sta-s">Also ${staInt(solo.length)} n-gram${solo.length === 1 ? '' : 's'} of a single search term — not a pattern, judged as that term in Search Term Analysis: `
       + soloTerms.slice(0, 5).map(t => `"${staEsc(t)}"`).join(', ') + (soloTerms.length > 5 ? ` and ${staInt(soloTerms.length - 5)} more` : '')
-      + `</span> <a class="sta-btn dim sm" href="${staEsc(ngStHref($('ngBrand').value || 'ALL', $('ngFilter').value.trim()))}" data-ngst="1">Open in Search Term Analysis →</a></td></tr>` : '')
+      + `</span> <a class="sta-btn dim sm" href="${staEsc(ngStHref(ngPick(), $('ngFilter').value.trim()))}" data-ngst="1">Open in Search Term Analysis →</a></td></tr>` : '')
     + '</tbody>';
   staPager(rows.length, 'patterns', 'a term counts once for every pattern it holds, so the rows do not add up to the account', { pg: NGS.pg, size: NGS.pgSize, foot: ngFoot });
   staHeadTips('ngTable');
@@ -846,7 +849,7 @@ function ngLinkClick(e) {
 
 // The Targets box (ads/targets-box.js), on the target ACoS of the brand given (a pattern's, or the one picked here).
 function ngSetTarget(brand) {
-  tgbOpen(brand === 'SP' || brand === 'CPC' ? brand : $('ngBrand').value);
+  tgbOpen(brand === 'SP' || brand === 'CPC' ? brand : ngPick());
 }
 
 /* ---------- export ---------- */
@@ -877,7 +880,7 @@ function ngCsv() {
 /* ---------- Excel (Search Term Analysis's .xlsx writer, staXlsxBook) ---------- */
 // One pattern's file: "decorative.xlsx"; with both brands on screen, "decorative - Ridhi.xlsx".
 function ngXlsxName(g) {
-  const both = ($('ngBrand').value || 'ALL') === 'ALL';
+  const both = ngPick() === 'ALL';
   return staFileName(g.term + (both ? ' - ' + staBrandName(g.brand) : '')) + '.xlsx';
 }
 const ngP2 = n => String(n).padStart(2, '0');
@@ -1182,7 +1185,7 @@ $('ngTable').addEventListener('click', e => {
     return;
   }
   // The n-grams of a single search term the filter found: those terms in Search Term Analysis, by the same filter text.
-  if (e.target.closest('a[data-ngst]') || e.target.closest('button[data-ngst]')) { if (ngLinkClick(e)) ngToSt($('ngBrand').value || 'ALL', $('ngFilter').value.trim()); return; }
+  if (e.target.closest('a[data-ngst]') || e.target.closest('button[data-ngst]')) { if (ngLinkClick(e)) ngToSt(ngPick(), $('ngFilter').value.trim()); return; }
   // An opened row's "Download Excel".
   const xl = e.target.closest('button[data-ngxl]');
   if (xl) { const g = ngOf(xl.dataset.ngxl); if (g) ngXlsxPattern(g); return; }

@@ -378,7 +378,7 @@ function ppchSums(models) {
     approved: st('approved'), exported: models.filter(m => m.x.status === 'exported' && !m.x.hand).length, hand: models.filter(m => m.x.status === 'exported' && m.x.hand).length, undone: st('undone'), removed: st('removed'), top: top ? { name: top[0], n: top[1] } : null };
 }
 function ppchFilters() {
-  return { brand: $('ppchBrand').value || 'ALL', q: staLow($('ppchFilter').value), person: $('ppchFPerson').value, act: $('ppchFAct').value,
+  return { brand: staPickMay($('ppchBrand').value), q: staLow($('ppchFilter').value), person: $('ppchFPerson').value, act: $('ppchFAct').value,
     kind: PPCH.kind, amz: !!$('ppchFAmz').checked, res: PPCH.res };
 }
 
@@ -397,15 +397,16 @@ async function ensurePpch() {
 function renderPpch() {
   if (!$('panePpch') || $('panePpch').classList.contains('hide')) return;
   // The "Data as of" bar (ads/ads-numbers.js), one look on every Ads page.
-  const pick = ($('ppchBrand') || {}).value || 'ALL';
-  adsAsOfPaint('ppchAsOf', pick === 'ALL' ? ['SP', 'CPC'] : [pick], pick);
+  const pick = staPickMay(($('ppchBrand') || {}).value);   // an account of one brand: its own, whatever the address says
+  if ($('ppchBrand')) $('ppchBrand').value = pick;
+  adsAsOfPaint('ppchAsOf', pick === 'ALL' ? staMyBrands() : [pick], pick);
   adsKit(() => adsWhen('ppchWhen', sdShift(sdToday(), -PPCH.days), sdToday()));   // the days in words beside the buttons (ads/ads-dates.js)
   $('ppchViewSeg').querySelectorAll('[data-v]').forEach(b => {
     b.classList.toggle('on', b.dataset.v === PPCH.view);
     b.setAttribute('aria-selected', b.dataset.v === PPCH.view ? 'true' : 'false');
   });
   $('ppchFKind').value = PPCH.kind;
-  const models = ppchAll().map(ppchModel);
+  const mine = staMyBrands(), models = ppchAll().map(ppchModel).filter(m => mine.length !== 1 || m.brand === mine[0]);
   ppchPeople(models);
   adsKit(() => rslFill(models));   // each change's result (ads/results.js)
   const f = ppchFilters();
