@@ -117,7 +117,13 @@
          EVERY MENU ITEM IS A REAL LINK (UI 4, 17 Dec 2026): an <a class="nav" href="#st"> with the id it had — the same id and class, so
          nav.js, access.js and the layout layer work as before; a plain click opens the screen in place (nav.js navClick, one Back
          step), Ctrl / Cmd / middle click opens it in a new tab at that address. -->
-    <div class="navwrap"><a id="tabDash" class="navdash" href="#dash"><span class="navlbl">Dashboard</span></a></div>
+    <!-- Dashboard is a module of two screens (2 Jan 2027): the Dashboard itself and Dashboard › Overview (sales/hov.js). -->
+    <div class="navwrap"><button class="navgrp" id="grpDash" type="button" aria-controls="secDash" data-grp="dash" data-tabs="dash,hov">
+      <span class="caret">&#9656;</span> <span class="navlbl">Dashboard</span></button>
+    <div class="navsec" id="secDash">
+      <a id="tabDash" class="nav" href="#dash">Dashboard</a>
+      <a id="tabHov" class="nav" href="#hov">Overview</a>
+    </div></div>
     <div class="navwrap"><button class="navgrp" id="grpResearch" type="button" aria-controls="secResearch" data-grp="research" data-tabs="link,new,pr,kw">
       <span class="caret">&#9656;</span> <span class="navlbl">Research</span></button>
     <div class="navsec" id="secResearch">
@@ -585,6 +591,8 @@
   <!-- ============ DASHBOARD ============ -->
   <!-- Drawn by app/core/dashboard.js from what the other screens already hold: no Amazon call, no AI, no write. -->
   <div id="paneDash" class="hide"><div id="dashRoot" class="dash"></div></div>
+  <!-- Dashboard › Overview: drawn by app/sales/hov.js from one backend answer (hov:months). It only reads. -->
+  <div id="paneHov" class="hide"><div id="hovRoot" class="hov"></div></div>
 
   <div id="paneLink">
   <div class="card">

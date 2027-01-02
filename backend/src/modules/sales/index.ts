@@ -13,7 +13,10 @@
  *
  * NEW (16 Dec 2026, no Apps Script original): POST ai:variation_insight (variation-ai.ts) — Claude's 3–6 points for Sales →
  * Variation Insights, from the findings the page sends. Signed-in people only, as ai:sales_insight. Not in parity (nothing to
- * compare with). */
+ * compare with).
+ *
+ * NEW (2 Jan 2027, no Apps Script original): GET hov:months (overview.ts) — Dashboard › Overview's months by parent. Read only.
+ * Not in parity. */
 import type { RouteContext, RouteHandler } from '../../core/router/registry.ts';
 import { listingDeps } from '../listing/plumbing.ts';
 import { baCreate_, baPoll_ } from '../listing/reports.ts';
@@ -26,6 +29,7 @@ import { saiInsight_ } from './insight.ts';
 import { vaiInsight_ } from './variation-ai.ts';
 
 import { livePage } from './live-figures.ts';
+import { hovMonths_ } from './overview.ts';
 
 const route = (key: string, replaces: string, run: (d: SalesDeps, ctx: RouteContext) => Promise<unknown>): RouteHandler => ({
   key, module: 'sales', replaces,
@@ -48,6 +52,9 @@ export const routes: RouteHandler[] = [
   /* 17 Dec 2026, NEW (Vishesh): Live vs Last Year's figures through this backend, not from the browser with a public key
    * (live-figures.ts). Read only. */
   { key: 'live:page', module: 'sales', replaces: 'NEW — no Apps Script function', handle: c => livePage(c.services.liveFigures, c.query.day, c.query.days, c.services.scriptCache) },
+  /* 2 Jan 2027, NEW (Vishesh): Dashboard › Overview — a brand's months by parent and child, one prepared answer
+   * (overview.ts). Read only: cache tabs and the catalog. */
+  route('hov:months', 'NEW — no Apps Script function', (d, c) => hovMonths_(d, c.query.brand, c.query.month)),
   baRoute('ba:create', 'baCreate_ (BrandAnalytics.gs)', c =>
     baCreate_(listingDeps(c.services, c.log), BA_BRAND, c.query.type as string, c.query.period, c.query.asin, undefined)),
   baRoute('ba:poll', 'baPoll_ (BrandAnalytics.gs)', c => baPoll_(listingDeps(c.services, c.log), BA_BRAND, c.query.id)),

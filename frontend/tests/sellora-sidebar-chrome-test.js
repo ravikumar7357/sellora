@@ -212,8 +212,7 @@ async function openGroup(tab) {
 /** Open a screen the way a person does: its module's heading (when its screens are not showing), then its own button. */
 async function openByMenu(s) {
   const { Hm, ev, until } = H;
-  if (s.tab === 'dash') await menuClick('#tabDash');
-  else {
+  {                                          // the Dashboard too: it is a module of two screens since 2 Jan 2027 (Dashboard, Overview)
     const g = await Hm(`(NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})) || {}).key || ''`);
     const head = '#grp' + cap(g);
     if (!(await ev(`document.querySelector(${J(head)}).classList.contains('open')`))) await menuClick(head);
@@ -243,9 +242,9 @@ async function everyScreen(pick, mini, label) {
     const g = await Hm(`(() => { const g = NAV_GROUPS.find(g => g.tabs.includes(${J(s.tab)})); return g ? { key: g.key } : null; })()`);
     const modName = g ? await ev(`document.querySelector('#grp${cap(g.key)} .navlbl').textContent.trim()`) : '';
     const right = st.tab === s.tab && st.pane && st.title === st.want && st.title === s.title;
-    const pill = st.on.length === 1 && st.on[0] === 'tab' + cap(s.tab) && (s.tab === 'dash' ? !st.here.length : st.here.length === 1 && st.here[0] === 'grp' + cap(g.key));
+    const pill = st.on.length === 1 && st.on[0] === 'tab' + cap(s.tab) && st.here.length === 1 && st.here[0] === 'grp' + cap(g.key);
     const trail = s.tab === 'dash' ? st.crumb === 'Home' : st.crumb.startsWith(modName);
-    const menu = mini ? !st.open.length : s.tab === 'dash' || (st.open.length === 1 && st.open[0] === 'sec' + cap(g.key));
+    const menu = mini ? !st.open.length : st.open.length === 1 && st.open[0] === 'sec' + cap(g.key);
     const place = st.mainL >= st.sideR - 1 && st.sideW === (mini ? 76 : 256) && st.barSticky === 'sticky' && st.barTop === 0 && st.navTopH === st.barH;
     // scrolled down: no sticky bar of the page under the top bar
     await ev('window.scrollTo(0, 900)');
@@ -431,7 +430,7 @@ async function runSales() {
   }
 
   console.log('== clicks work while things move (every animation slowed 5× for this check) ==');
-  await Hm(`showTab('dash')`);                                                              // no module open above Listing: nothing above it shuts while it opens
+  await Hm(`showTab('age')`);                                                               // Inventory, below Listing: no module open above Listing, so nothing above it shuts while it opens
   await sleep(600);
   // the moment of each click, as the page saw it: was the menu still moving?
   await ev(`(() => { window.__during = []; document.addEventListener('click', e => { const s = document.getElementById('secListing');
@@ -452,11 +451,17 @@ async function runSales() {
   await sleep(600);
   await rawClick('#navMini');
   await sleep(200);
-  await rawClick('#tabDash');
+  // a module's button stays in sight while the menu folds (the Dashboard is a module of two screens since 2 Jan 2027). Its panel may be
+  // shut again when the fold ends (the page measures itself anew), so what is watched is that the click opened it
+  await ev(`(() => { window.__dashOpened = false; const sec = document.getElementById('secDash');
+    new MutationObserver(() => { if (sec.classList.contains('open')) window.__dashOpened = true; }).observe(sec, { attributes: true, attributeFilter: ['class'] }); return true; })()`);
+  await rawClick('#grpDash');
   await sleep(400);
-  const c2 = await ev(`window.__during.filter(x => x.on === 'tabDash')`);
-  ok('a click on the Dashboard while the menu is still folding opens it', c2.length === 1 && (await Hm('TAB_NOW')) === 'dash', { c2, now: await Hm('TAB_NOW') });
+  const c2 = await ev(`window.__during.filter(x => x.on === 'grpDash')`);
+  ok('a click on a module while the menu is still folding opens it (Dashboard)', c2.length === 1 && (await ev(`window.__dashOpened === true`)), { c2, opened: await ev(`window.__dashOpened`) });
   timed('…and the click did land while it was still folding', c2.length === 1 && c2[0].folding, c2);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });   // the panel it opened is shut again
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await sleep(1200);
   await send('Animation.setPlaybackRate', { playbackRate: 1 });
   await send('Animation.disable');
@@ -685,7 +690,7 @@ async function runSales() {
   const r1 = await ev(seen);
   // (a local test copy opens the Reimbursement menu to anyone: core/access.js accLocalOpen, as before)
   const local = await Hm(`typeof accLocalOpen === 'function' && accLocalOpen('reimb')`);
-  const want = 'tabDash,grpAds,grpInv' + (local ? ',grpReimb' : '');
+  const want = 'grpDash,grpAds,grpInv' + (local ? ',grpReimb' : '');
   ok('only the Dashboard, Advertising and Inventory (for Inventory Guard, which comes with it) are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
   const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
   ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabPpch', r2);

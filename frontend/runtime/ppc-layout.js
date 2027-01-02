@@ -548,6 +548,7 @@
    * WHICH PAGE IS IN WHICH GROUP: Sales, Listing and Advertising have theirs in src/index.html; those of the other modules, and Analytics'
    * place in Sales, are the list below, the one place to change a name. A page added to a module and to no group joins its last one. */
   const MENU = {
+    secDash: [['Home', ['dash', 'hov']]],
     secResearch: [['Products', ['link', 'new', 'pr']], ['Keywords', ['kw']]],
     secSales: [['Analyse', ['ba']]],
     secInv: [['Stock', ['age', 'invguard']]],
