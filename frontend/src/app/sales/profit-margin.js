@@ -337,7 +337,8 @@ function renderProfit() {
       + `class="pfcost sa-pf-edit"`
       + ` title="${PF_UNREAD ? 'The unit costs could not be read.' : row.unitCost ? 'Landed cost of one unit. Click to change.'
         : 'No unit cost recorded — click to type one. Until then this row has no profit figure.'}">`
-      + `${row.unitCost ? money2(row.unitCost) : `<span class="muted">${PF_UNREAD ? 'not read' : '— set —'}</span>`}</span></td>`;
+      + (PF_WAIT.has(row.asin) ? `${PF_WAIT.get(row.asin) ? money2(PF_WAIT.get(row.asin).c) + ' ' : ''}<span class="muted">Saving…</span>`
+        : row.unitCost ? money2(row.unitCost) : `<span class="muted">${PF_UNREAD ? 'not read' : '— set —'}</span>`) + '</span></td>';
     // an uncosted row: the real figures, the cost cell, and one wide note instead of the money columns
     if (!m) {
       return `<tr><td class="ui-mono">${esc(row.asin)}</td>`
@@ -383,36 +384,44 @@ function renderProfit() {
 }
 
 /* ---------- typing a cost straight into the table ---------- */
-// A click on a Unit cost cell (child view only): ask for the landed cost of one unit, store it (or clear it
-// when left empty), redraw and save.
-$('pfTable').addEventListener('click', e => {
+// What was typed as a cost, in whole cents; null when it is no cost ("5,20" and "$5.20" are; a minus, a letter or more than $100,000 is not).
+function pfTyped(text) {
+  const plain = String(text).trim().replace(/^(?:US)?\$\s*|\s*(?:USD|\$)$/gi, '').replace(/^(\d+),(\d{1,2})$/, '$1.$2').replace(/,(?=\d{3}(?:\D|$))/g, '');
+  const value = /^\d*\.?\d+$|^\d+\.$/.test(plain) ? Math.round(Number(plain) * 100) / 100 : 0;
+  return value > 0 && value <= 100000 ? value : null;
+}
+// A click on a Unit cost cell (child view only): ask for the landed cost of one unit in Sellora's own window, and save it (left empty: clear it).
+// The cell says "Saving…" meanwhile. COST changes only once the save went through, so a save that fails leaves the cost of before, and says why.
+$('pfTable').addEventListener('click', async e => {
   const el = e.target.closest('[data-pf]');
   if (!el) return;
   const asin = el.dataset.pf;
-  if (PF_UNREAD) return;                        // (the line above says so, with "Try again": a cost typed now could not be saved)
+  if (PF_UNREAD || PF_WAIT.has(asin)) return;   // (not read: the line above says so, with "Try again"; a cost typed now could not be saved)
   if ($('pfView').value === 'parent') {
     pfMsg('A cost belongs to ONE child ASIN — two sizes of the same product do not cost the same. '
       + 'Switch to “By child ASIN” to type it.', true);
     return;
   }
-  const cur = pfCostOf(asin);
-  const typed = prompt(`Landed cost of ONE unit of ${asin}, in USD.\n\nGoods + freight + duty — what it costs you to have one `
-    + `sitting in an Amazon warehouse. Leave empty to clear it.`,
-    cur ? String(cur) : '');
+  const cur = pfCostOf(asin), usd = value => '$' + value.toFixed(2);
+  const typed = await pkAsk({
+    title: `Unit cost of ${asin}`, ok: 'Save',
+    text: 'What ONE unit costs you landed: goods, freight and duty, until it sits in an Amazon warehouse.',
+    field: { label: 'US dollars', value: cur ? String(cur) : '', mode: 'decimal', hint: cur ? 'Leave it empty to clear the cost.' : '',
+      check: text => (text && pfTyped(text) == null ? 'A unit cost has to be a positive number of dollars, $100,000 at most.' : '') },
+  });
   if (typed === null) return;
-  const text = typed.trim();
-  if (!text) {
-    delete COST[asin];
-  } else {
-    const value = Number(text.replace(/[^0-9.]/g, ''));
-    if (!(value > 0) || value > 100000) {
-      pfMsg('A unit cost has to be a positive number of dollars.', true);
-      return;
-    }
-    COST[asin] = { ...(COST[asin] || {}), c: Math.round(value * 100) / 100, at: sdToday(), by: ME.email };
-  }
+  const value = typed ? pfTyped(typed) : null;
+  if (value === cur) return;                    // nothing changed
+  const job = saveCosts({ costs: { [asin]: value ? { ...(COST[asin] || {}), c: value, at: sdToday(), by: ME.email } : null } });
   renderProfit();
-  saveCosts({ costs: { [asin]: COST[asin] || null } }).then(() => { renderProfit(); pfMsg('Saved.'); }).catch(err => pfMsg(saveErrWords(err), true));
+  try {
+    await job;
+    renderProfit();
+    pfMsg(value ? `Saved: one unit of ${asin} costs ${usd(value)}.` : `Saved: ${asin} has no unit cost any more.`);
+  } catch (err) {
+    renderProfit();
+    pfMsg(`${saveErrWords(err)} ${asin} ${cur ? 'keeps its cost of ' + usd(cur) : 'still has no cost'}.`, true);
+  }
 });
 
 // The pickers redraw at once; the filter box waits a quarter of a second after the last keystroke.
@@ -453,19 +462,22 @@ $('pmReset').onclick = () => {
   });
   pfModelNote();
 };
-// Save: the five fields become the model, the screen is redrawn on it, and it is saved with the costs.
+// Save: the five fields become the model and the screen is redrawn on it, once they are saved. Until then the button says "Saving…" and the dialog
+// stays; when it can't be saved, it says why with the numbers still in it, and the page goes on with the percentages of before.
 $('pmSave').onclick = async () => {
   const field = id => Math.max(0, Number($(id).value) || 0);
-  PF_MODEL = { ref: field('pmRef'), fba: field('pmFba'), ret: field('pmRet'), oh: field('pmOh'), sal: field('pmSal') };
-  $('pfModelModal').classList.add('hide');
-  renderProfit();
+  const model = { ref: field('pmRef'), fba: field('pmFba'), ret: field('pmRet'), oh: field('pmOh'), sal: field('pmSal') };
+  const back = staSaving($('pmSave'));
   try {
-    await saveCosts({ model: PF_MODEL });
+    await saveCosts({ model });
+    $('pfModelModal').classList.add('hide');
     renderProfit();
     pfMsg('Cost model saved — every row is costed on it.');
   } catch (err) {
-    pfMsg('Could not save the model: ' + saveErrWhy(err) + '.', true);
-  }
+    const why = saveErrWords(err) + ' The percentages are as they were.';
+    $('pmNote').innerHTML = `<span class="ui-neg" role="alert">${pkEsc(why)}</span>`;
+    pfMsg(why, true);                           // (the dialog may have been closed meanwhile)
+  } finally { back(); }
 };
 
 /* ---------- importing unit costs ----------
@@ -627,26 +639,37 @@ $('pfImpFile').onchange = async ev => {
   }
 };
 
-// Import: the previewed rows go into COST (a note too, when the file had one), then redraw and save.
+// Import: the previewed rows are saved (a note too, when the file had one), then the dialog closes and the page redraws. The button says "Saving…"
+// meanwhile. When they can't be saved, nothing was imported: the dialog says why and keeps the rows, for another press.
 $('pfImpSave').onclick = async () => {
-  if (!PF_IMP_STAGED || !PF_IMP_STAGED.length) return;
+  const staged = PF_IMP_STAGED;
+  if (!staged || !staged.length) return;
   let added = 0, updated = 0;
   const costs = {};
-  PF_IMP_STAGED.forEach(entry => {
+  staged.forEach(entry => {
     if (pfCostOf(entry.asin)) updated++; else added++;
-    COST[entry.asin] = { ...(COST[entry.asin] || {}), c: entry.c, at: sdToday(), by: ME.email };
-    if (entry.note) COST[entry.asin].note = entry.note;
-    costs[entry.asin] = COST[entry.asin];
+    costs[entry.asin] = { ...(COST[entry.asin] || {}), c: entry.c, at: sdToday(), by: ME.email };
+    if (entry.note) costs[entry.asin].note = entry.note;
   });
-  PF_IMP_STAGED = null;
-  $('pfImpModal').classList.add('hide');
-  renderProfit();
+  const back = staSaving($('pfImpSave'));
+  $('pfImpErr').classList.add('hide');
   try {
     await saveCosts({ costs });
+    back();
+    if (PF_IMP_STAGED === staged) {
+      PF_IMP_STAGED = null;
+      $('pfImpSave').disabled = true;
+      $('pfImpModal').classList.add('hide');
+    }
     renderProfit();
     pfMsg(`Imported — ${added} new, ${updated} updated.`);
   } catch (err) {
-    pfMsg('Could not save the import: ' + saveErrWhy(err) + '.', true);
+    back();
+    const why = saveErrWords(err) + ' Nothing was imported.';
+    $('pfImpErr').textContent = why + ' Press Import to try again.';
+    $('pfImpErr').classList.remove('hide');
+    renderProfit();
+    pfMsg(why, true);                           // (the dialog may have been closed meanwhile)
   }
 };
 
