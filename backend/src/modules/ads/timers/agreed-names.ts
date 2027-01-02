@@ -1,14 +1,12 @@
-/* THE NAMES THE RULES ALLOW IN MIRROR_SKIP TODAY (CLAUDE.md rule 4): the lists the timers themselves go by, in one. `sellora health` on the
- * server (infra/server/sellora) asks the running version for it, so a timer that is added to one of these lists is known there without a new
- * copy of that file. A name outside it hands a cache to a timer nobody agreed on, or to none: the cache mirror stops copying it. */
-import { LISTING_FROM_AMAZON } from '../../listing/timers/from-amazon.ts';
-import { AD_IDS_CACHES, AD_PRODUCTS_CACHES, BUDGETS_CACHES, CHANGES_CACHES, NIGHT_LIST_CACHES, PERIODS_CACHES, PPC_FROM_AMAZON, WEEK_SAVE_CACHES, WINDOWS_CACHES } from './ppc-from-amazon.ts';
-import { SALES_FROM_AMAZON } from './sales-from-amazon.ts';
+/* THE NAMES THE RULES ALLOW IN MIRROR_SKIP TODAY (CLAUDE.md rule 4): every cache of every timer, except of the four that may not run here yet.
+ * `sellora health` on the server (infra/server/sellora) asks the running version for it, so a new timer is known there without a new copy of
+ * that file. A name outside it hands a cache to a timer nobody agreed on, or to none: the cache mirror stops copying it. */
+import { ADS_TIMERS } from './jobs.ts';
 
-export const AGREED_NAMES: readonly string[] = [
-  ...LISTING_FROM_AMAZON, ...SALES_FROM_AMAZON, ...PPC_FROM_AMAZON, ...WINDOWS_CACHES, ...PERIODS_CACHES, ...BUDGETS_CACHES, ...CHANGES_CACHES,
-  ...AD_IDS_CACHES, ...AD_PRODUCTS_CACHES, ...NIGHT_LIST_CACHES, ...WEEK_SAVE_CACHES,
-];
+/** nightly, v2 and live write ads caches that the mirror still copies (rule 12: they move at switch time); style costs money. */
+export const NOT_YET: readonly string[] = ['nightly', 'v2', 'live', 'style'];
+
+export const AGREED_NAMES: readonly string[] = ADS_TIMERS.filter(t => !NOT_YET.includes(t.name)).flatMap(t => [...t.writes]);
 
 /** The names in MIRROR_SKIP that are not among them. */
 export function outsideRules(skip: readonly string[]): string[] {
