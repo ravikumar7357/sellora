@@ -11,6 +11,9 @@
  * ASIN typed in the search finds the rows that advertise it (any case, the parent too) while other searches match as
  * before; the parent filter narrows each page and its file; the ASIN links (a search term that is an ASIN, Campaign ×
  * Product, Competing paths). */
+// The day is fixed at 3 Dec 2026, the day after the sample's last one: its window of 7 days, 26 Nov–2 Dec, is "calendar" only while it is young (page-kit.js pkWinKind), and a day of another
+// year gets its year behind it ("12 Nov 2026"), as from 1 Jan 2027 on.
+globalThis.Date = require('./sellora-test-clock.js').shifted(Date, Date.parse('2026-12-03T14:00:00Z') - Date.now());
 const { setup } = require('./ppc-history-test.js');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); } };
