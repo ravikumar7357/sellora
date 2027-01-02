@@ -1,7 +1,8 @@
 /* INVENTORY AGE, "Refresh both brands" (24 Dec 2026): Amazon's stock report is shared for 30 minutes (backend: modules/inventory/share.ts).
  * The real Refresh handler and saveAgeCache, cut out of src/app/inventory/inventory-age.js and run against a stub page:
  *   the snapshot wears the time Amazon was asked, on the page and as saved; a shared report is named in the message line; an answer
- *   without a time (old Apps Script) is stamped now, as before; a brand that fails is said, and the other one still lands.
+ *   without a time (old Apps Script) is stamped now, as before; a brand that fails is said, and the other one still lands;
+ *   a report with no rows is never drawn or saved: the last good figures and their time stay, and the page says why (2 Jan 2027).
  * And the other four pages: Listing Health, Forecast and Parent Performance get their report through pollReport and save it with
  * saveStockDoc (core/stock-doc.js); Variation Insights keeps it in memory (vinsStockFresh). Each wears the time Amazon was asked.
  *   node tests/sellora-stock-report-test.js */
@@ -11,12 +12,13 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 
 const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'inventory', 'inventory-age.js'), 'utf8').replace(/\r\n/g, '\n');
 const cut = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return src.slice(a, b); };
-const code = cut('async function saveAgeCache(', '// Called when the tab opens') + cut("$('ageGo').onclick = async () => {", '// Toolbar events');
+const code = cut('async function saveAgeCache(', '// Called when the tab opens') + cut('/* ----- Refresh (both brands) ----- */', '// Toolbar events');
 
-/** One press of Refresh. create: what the backend answers to age:create, per brand (an Error = the call fails). */
-async function press(create) {
+/** One press of Refresh. create: what the backend answers to age:create, per brand (an Error = the call fails); had: the snapshots on
+ *  the page before it; done: what age:poll answers for a brand in place of a report with one SKU. */
+async function press(create, { had = {}, done = {} } = {}) {
   const S = { saved: {}, msg: null, draws: 0, polls: [], go: { disabled: false, textContent: 'Refresh both brands', innerHTML: '' } };
-  const AGE = { SP: null, CPC: null };
+  const AGE = { SP: null, CPC: null, ...had };
   const env = {
     AGE, AGE_LOADED: false, BRAND_NAME: { SP: 'Ridhi', CPC: 'CPC' }, db: {},
     $: () => S.go, doc: (db, c, id) => c + '/' + id, serverTimestamp: () => 'SERVER TIME',
@@ -26,6 +28,7 @@ async function press(create) {
     baCall: async q => {
       if (q.age === 'create') { const a = create[q.brand]; if (a instanceof Error) throw a; return a; }
       S.polls.push(q.brand + ' ' + q.id);
+      if (done[q.brand]) return done[q.brand];
       return { status: 'done', ageCols: ['inv-age-0-to-90-days'], rows: [{ sku: q.brand + '-1', available: 5, age: { 'inv-age-0-to-90-days': 5 } }] };
     },
   };
@@ -59,6 +62,32 @@ const near = (r, d) => d instanceof Date && d.getTime() >= r.t0 && d.getTime() <
   ok('one brand fails: said in red, with the other one\'s shared report', r.msg.bad && r.msg.t.startsWith('Ridhi: no answer') && r.msg.t.includes(`${hm(at2)} (CPC)`) && r.AGE.SP === null && !!r.AGE.CPC, r.msg);
   r = await press({ SP: { ok: false, error: 'SP-API 429 QuotaExceeded' }, CPC: { ok: true, reportId: 'R2', at: at2 } });
   ok('Amazon\'s quota used up: the same words as before', r.msg.bad && r.msg.t.startsWith('Amazon’s report quota is used up'), r.msg);
+
+  /* ---- a report with no rows (2 Jan 2027) ---- */
+  const both = { SP: { ok: true, reportId: 'R1', at }, CPC: { ok: true, reportId: 'R2', at: at2 } };
+  const good = () => ({ cols: ['inv-age-0-to-90-days'], rows: [{ sku: 'OLD-1', available: 9, age: { 'inv-age-0-to-90-days': 9 } }], at: new Date('2026-12-20T08:30:00.000Z') });
+  const day = d => d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // the two answers the backend gives with no rows: an empty file, and an error page read as a file (backend/test/inventory-4.test.ts)
+  const EMPTY = { ok: true, status: 'done', rows: [], ageCols: [], total: 0 };
+  const ERRPAGE = { ok: true, status: 'done', rows: [], ageCols: [], storageCol: '', availCol: '', inbCols: [], headers: ['<?xml version="1.0"?>'], total: 0 };
+  for (const [what, none] of [['an empty report', EMPTY], ['a download that failed', ERRPAGE]]) {
+    const was = good();
+    r = await press(both, { had: { SP: was }, done: { SP: none } });
+    ok(`${what}: the last good figures and their time stay on the page`, r.AGE.SP === was && was.rows.length === 1 && was.at.toISOString() === '2026-12-20T08:30:00.000Z', r.AGE.SP);
+    ok('…and nothing is saved over them', !('age/SP' in r.saved), r.saved);
+    ok('…the page says why in red, with the day of the figures that stay', r.msg.bad && r.msg.t === `Ridhi: Amazon sent a report with no stock in it, so the figures of ${day(was.at)} stay. Try again in a few minutes.`, r.msg);
+    ok('…the other brand\'s good report is drawn and saved as always, and the button is back', r.AGE.CPC.rows.length === 1 && r.saved['age/CPC'].rows.length === 1 && r.draws === 1 && !r.go.disabled);
+  }
+  r = await press(both, { done: { CPC: EMPTY } });
+  ok('no figures before it: still no snapshot, nothing saved, and the page says so', r.AGE.CPC === null && !('age/CPC' in r.saved) && r.msg.t === 'CPC: Amazon sent a report with no stock in it, so nothing was saved. Try again in a few minutes.', r.msg);
+  r = await press(both, { had: { SP: { cols: [], rows: [], at: new Date() } }, done: { SP: EMPTY } });
+  ok('an empty snapshot saved before this rule is not called figures', /so nothing was saved/.test(r.msg.t), r.msg);
+  r = await press(both, { had: { SP: { ...good(), at: null } }, done: { SP: EMPTY } });
+  ok('figures whose time is not known: they stay, without a day', /so the figures you had stay\./.test(r.msg.t) && r.AGE.SP.rows.length === 1, r.msg);
+  r = await press({ SP: { ok: true, reportId: 'R1', at, shared: true }, CPC: { ok: true, reportId: 'R2', at: at2 } }, { had: { SP: good() }, done: { SP: EMPTY } });
+  ok('an empty report that was shared is not announced as the report on the page', !/Someone had just asked/.test(r.msg.t), r.msg);
+  r = await press(both, { had: { SP: good(), CPC: good() } });
+  ok('a good report still replaces the old figures, on the page and as saved', r.AGE.SP.rows[0].sku === 'SP-1' && r.saved['age/SP'].rows[0].s === 'SP-1' && r.AGE.SP.at.toISOString() === at && r.msg.t === '', r.msg);
 
   /* ---- the other four pages ---- */
   const APP = path.join(__dirname, '..', 'src', 'app'), file = f => fs.readFileSync(path.join(APP, f), 'utf8').replace(/\r\n/g, '\n');
