@@ -1,6 +1,6 @@
-/* THE LIVE FIGURES — sellora.page_data(p_day, p_days) (17 Dec 2026). Sellora-Backend (Vansh's Firebase function) fills
- * sales_hourly, sales_daily, ads_daily and shop_breakdown every 10 minutes; page_data() hands Live vs Last Year one answer
- * built from them. Until now the page called it straight from the browser with the project's publishable key, so anyone
+/* THE LIVE FIGURES — sellora.page_data(p_day, p_days) (17 Dec 2026). R-one's backend (ridhi-apps, R-one/backend/src/mis;
+ * until 9 Dec a Firebase function, Sellora-Backend) fills sales_hourly and sales_daily every 5 minutes, ads_daily and shop_breakdown
+ * every 30; page_data() hands Live vs Last Year one answer built from them. Until now the page called it straight from the browser with the project's publishable key, so anyone
  * with that key could read the whole sales and ad-spend history. New Sellora now asks THIS backend (behind its API key,
  * after sign-in), and the backend calls page_data with the service role. Read only: nothing is written.
  *

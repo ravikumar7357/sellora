@@ -4,7 +4,7 @@
  * one brand's sign-in for a day and nobody had the page open. This looks by itself, and tells a person (jobAlert_: a mail only with JOB_MAILS or
  * MAIL_OUT, at most once in 6 hours for the same words). It makes NO Amazon call: it reads what Sellora and the live feed have saved.
  *
- *   THE LIVE FEED   at every look. Sellora-Backend reads Amazon's sales every 5 minutes and collects its ad report every 30, and page_data hands over how
+ *   THE LIVE FEED   at every look. R-one's backend reads Amazon's sales every 5 minutes and collects its ad report every 30, and page_data hands over how
  *                   each last read went (runs['amazon_sales:SP'] = { at, ok, error }). Told: no good read of the sales for FC_SALES_MIN minutes; none of
  *                   the ads for FC_ADS_MIN when the last one failed, FC_ADS_QUIET_MIN when none came at all (73 minutes was the longest gap of
  *                   December). So a failure is told within the hour. While it lasts it is told again every 6 hours, and once it reads again the state says so.

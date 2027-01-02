@@ -641,7 +641,7 @@ call**, nothing any page reads is written.
 
 | Looks at | How often | Tells a person when |
 |---|---|---|
-| the live feed: how Sellora-Backend's last reads of Amazon went | every 10 minutes | a brand's sales have had no good read for 30 minutes, its ad figures for 50 (90 when no read was even tried) |
+| the live feed: how its last reads of Amazon went | every 10 minutes | a brand's sales have had no good read for 30 minutes, its ad figures for 50 (90 when no read was even tried) |
 | Sellora's figures against Amazon's own, per brand: the days' sales and units, what the product rows add up to, the products' ad spend | once a day, after 16:00 in India, when the US day is over and the second pass of the sales is in | 7, 14 or 30 days are more than 1% apart, or the last day more than 3%; a day is missing |
 
 Amazon's own sales are its Business Report, and its Sales API for the newest days, as on the pages. One ordinary day can be up to 2% apart, because
@@ -651,9 +651,12 @@ Campaign Manager counts 7.
 **How it tells:** always in `adsjobs status` and the server's log. By mail only once `JOB_MAILS=1` is set (`docs/runbook.md`, "Mails when a job fails"),
 then at most once in 6 hours for the same trouble.
 
-**The live feed itself** is not in this repo. It is Sellora-Backend, a Firebase function in the `ridhi-apps` repo (`docs/ownership.md` part 5, owner Vansh), with
-its own Amazon keys; it fills the Supabase tables `sales_hourly`, `sales_daily` and `ads_daily` and writes down every read in `fetch_runs`. When this job
-says that Amazon refuses a sign-in there, the new key has to be put **there**, by Vansh: the keys of this server and of Apps Script are other places.
+**The live feed itself** is not in this repo. Since 9 Dec 2026 it is part of R-one's backend, the ERP's server on the same droplet: the `ridhi-apps` repo,
+`R-one/backend/src/mis`, by the timers `mis-sales` (every 5 minutes: sales) and `mis-live` (every 30: ads too). It fills the Supabase tables
+`sales_hourly`, `sales_daily` and `ads_daily` and writes down every read in `fetch_runs`. Its Amazon keys are its own, in `/opt/rone/.env`: when this job
+says that Amazon refuses a sign-in, the new key has to be put **there**, because the keys of this server (`/opt/sellora/.env`) and of Apps Script are
+other places. Its code is deployed from `ridhi-apps` by hand: GitHub → Actions → "R-one backend — test, deploy" on `main`, after an approval there.
+The older Firebase functions (Sellora-Backend) are paused, as the way back.
 
 **Switch it on, on the droplet** (any time of day, after the deploy that holds this code):
 
