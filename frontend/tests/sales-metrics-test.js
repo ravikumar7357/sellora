@@ -127,6 +127,7 @@ function app(nowIso, extra) {
       atgReady: () => true, atgOf: () => ({ low: 25, high: 35, set: false }), atgBand: () => ({ low: 25, high: 35, set: false }), atgIs: (v, b) => (v > b.high ? 'high' : v < b.low ? 'low' : 'in'),   // no target ACoS saved (ads/ads-numbers.js: its own test is ads-target-acos-test.js)
       ttgOf: () => ({ top: 20, set: false }), ttgBand: () => ({ top: 20, set: false }), ttgHigh: (v, g) => v > g.top,   // …and no target TACoS (ads-target-tacos-test.js)
       adsPage: (id, n) => ({ on: false, page: 0, pages: 1, from: 0, to: n }), adsPager() {},      // Inventory Age's pages of rows (ads/ads-numbers.js): all on one here
+      PD_AGAIN: [], pxNameOf: () => '', pxCatOf: () => '', pxPic: () => '', pxSize: () => '',      // …its products' names and photos (core/product.js): Amazon's titles here
       pkHref: () => '#', pkGlance: () => '',                                                      // …and its two lines to begin with (core/page-kit.js): none here
       AUDIT_MANUAL: {}, ME: { email: 'x@example.com', admin: true, tabs: [], brands: [] },
     };

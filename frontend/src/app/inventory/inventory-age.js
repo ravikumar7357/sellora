@@ -158,6 +158,7 @@ async function ensureAge() {
     } else if (Object.keys(AGE_UNREAD).length) await loadAgeCache(Object.keys(AGE_UNREAD));
   } finally { ageLoading(-1); }                                     // gone before the page draws, or says what failed
   renderAge();
+  ageKnow();
 }
 // done: how many of the two reads are in; -1: the card goes. Only a look: without it the page says its words as before.
 function ageLoading(done) {
@@ -304,6 +305,28 @@ function renderAgeWhen(pick) {
   }).join('  ·  ');
 }
 
+/* THE PRODUCT'S NAME AND PHOTO (2 Jan 2027): the same ones as on Product Performance (core/product.js). They come after the page is drawn and never hold it up:
+ * the names of Listing Health, the photos for who may see them there (pxImages asks), and each SKU's colour and size from Sellora's own stock copy. */
+const AGE_MORE = {};                                                // brand → stockMore (core/stock-doc.js)
+const ageMoreOf = r => (AGE_MORE[r.brand] && AGE_MORE[r.brand].v[r.sku]) || {};
+let AGE_KNOWN = false;
+async function ageKnow() {
+  if (AGE_KNOWN || !(AGE.SP || AGE.CPC)) return;
+  AGE_KNOWN = true;
+  const jobs = [pxImages, async () => { if (!H_LOADED) await loadHealthCache(); }].concat(['SP', 'CPC'].filter(b => AGE[b])
+    .map(b => async () => { const m = await stockMore(b); if (m) AGE_MORE[b] = m; }));
+  await Promise.all(jobs.map(f => f().catch(() => { /* the title Amazon gives stays */ })));
+  pdAgain();
+}
+PD_AGAIN.push(() => { if (TAB_NOW === 'age' && AGE_LOADED) renderAge(); });
+// What to call a parent: the name typed by hand or Listing Health's, a parent added by hand in Listing audit, its category, the stock copy's sub-category, then Amazon's title.
+function ageCalled(o) {
+  const e = { key: o.parent, parent: o.parent, asins: o.kids.map(k => String(k.asin || '').toUpperCase()).filter(Boolean), brand: o.brand };
+  return pxNameOf(e) || AUDIT_MANUAL?.[o.brand]?.[o.parent]?.name || pxCatOf(e) || o.kids.map(k => ageMoreOf(k).s).find(Boolean) || o.product || '';
+}
+// "Blue · 72 in" of one SKU, or ''.
+const ageLook = r => { const m = ageMoreOf(r); return [m.c, m.z].filter(Boolean).join(' · ') || pxSize(String(r.asin || '').toUpperCase()); };
+
 // The SKUs (each with its brand) rolled up into their parents.
 function ageParents(rows, cols) {
   const g = {};
@@ -331,6 +354,8 @@ function ageParents(rows, cols) {
   Object.values(g).forEach(o => {
     const fixed = PNAME[o.brand]?.[o.parent]?.v || AUDIT_MANUAL?.[o.brand]?.[o.parent]?.name;
     if (fixed) o.product = fixed;
+    o.name = ageCalled(o);
+    o.kids.forEach(k => { k.name = o.name; });                     // a SKU wears its parent's name
   });
   return Object.values(g);
 }
@@ -368,7 +393,7 @@ function ageFirstList(ps, pick) {
   const top = ps.reduce((a, r) => (r.storage > (a ? a.storage : 0) ? r : a), null);
   if (top && top.storage >= 0.5) {
     L.push({ href: pkHref('age', { ...at, q: top.parent }), open: top.key, tip: `${top.product || top.parent}: see its SKUs`, tone: 'join', icon: ic('coin'),
-      name: `${top.product || top.parent} costs the most storage`, sub: `${ageUnits(top.available, 'at Amazon', 'at Amazon')} in ${ageNf(top.children)} SKU${top.children === 1 ? '' : 's'}, ${ageNf(top._t)} of them over six months old`, v: `${ageUsd0(top.storage)} a month` });
+      name: `${top.name || top.parent} costs the most storage`, sub: `${ageUnits(top.available, 'at Amazon', 'at Amazon')} in ${ageNf(top.children)} SKU${top.children === 1 ? '' : 's'}, ${ageNf(top._t)} of them over six months old`, v: `${ageUsd0(top.storage)} a month` });
   }
   return L;
 }
@@ -450,7 +475,7 @@ function renderAge() {
   // The boxes and the age mix are built from these rows (search applied, focus not), so clicking a box never moves the boxes.
   const q = $('ageFilter').value.trim().toLowerCase();
   if (q) rows = rows.filter(r => ((r.sku || '') + ' ' + (r.asin || '') + ' ' + (r.parent || '') + ' '
-    + (r.product || '') + ' ' + (r.kids || []).map(k => k.sku + ' ' + (k.asin || '')).join(' ')).toLowerCase().includes(q));
+    + (r.product || '') + ' ' + (r.name || '') + ' ' + (r.kids || []).map(k => k.sku + ' ' + (k.asin || '')).join(' ')).toLowerCase().includes(q));
   rows.forEach(stamp);
 
   // --- focus: what the table shows ---
@@ -474,7 +499,7 @@ function renderAge() {
     if (multiBrand) defs.push({ k: 'brand', t: 'Brand', map: r => BRAND_NAME[r.brand] });
     defs.push({ k: 'asin', t: 'ASIN', mono: 1 }, { k: 'parent', t: 'Parent ASIN', mono: 1 });
   }
-  defs.push({ k: 'product', t: 'Product' });
+  defs.push({ k: 'product', t: 'Product', map: r => r.name, csv: r => r.product });      // the CSV keeps Amazon's title, as it always had
   // On screen the two figures that matter most sit next to the product, before the buckets; the CSV keeps its old
   // order (buckets, then these two — csvLast), so a sheet built on the export does not shift.
   defs.push({ k: 'available', t: 'Available', num: 1 });
@@ -560,8 +585,10 @@ function renderAge() {
     if (d.k === 'children') return kid ? '<td></td>' : `<td class="num"><span class="ag-kids">${ageNf(v)}</span></td>`;
     if (d.mono) return `<td>${v ? `<span class="ag-id">${ageEsc(v)}</span>` : dash}</td>`;
     if (d.k === 'product') {
-      const sub = kid ? `<small>${ageEsc(r.asin || '')}</small>` : '';
-      return `<td><span class="ag-prod" title="${ageEsc(v)}">${ageEsc(v) || dash}</span>${sub}</td>`;
+      // under an open parent the SKU's colour and size say which one it is (its name is the line above)
+      const look = AGE_VIEW === 'parent' && !kid ? '' : ageLook(r), main = kid ? look || r.product : v, sub = kid ? r.asin : look;
+      const as = (r.kids ? [r.parent].concat(r.kids.map(k => k.asin)) : [r.asin]).map(a => String(a || '').toUpperCase());
+      return `<td><div class="ag-prodc">${pxPic(as, v, true, r.product || v)}<div><span class="ag-prod" title="${ageEsc(r.product || v)}">${ageEsc(main) || dash}</span>${sub ? `<small>${ageEsc(sub)}</small>` : ''}</div></div></td>`;
     }
     if (d.mix) return `<td class="ag-mixc">${mini(r)}</td>`;
     if (d.age) return d.aged
@@ -767,7 +794,7 @@ $('ageCsv').onclick = () => {
   };
   // --- header line, then one line per row ---
   const lines = [defs.map(d => cell(d.csvT || d.t)).join(',')];   // csvT: the CSV's own, older column titles
-  rows.forEach(r => lines.push(defs.map(d => cell(val(r, d))).join(',')));
+  rows.forEach(r => lines.push(defs.map(d => cell(d.csv ? d.csv(r) : val(r, d))).join(',')));
   // --- download (the leading BOM makes Excel read it as UTF-8) ---
   const stamp = new Date().toISOString().slice(0, 10);
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -786,9 +813,9 @@ function ageXlSpec() {
   const parent = AGE_VIEW === 'parent', skus = parent ? R.rows.flatMap(r => r.kids.map(k => R.stamp({ ...k }))) : R.rows;
   const figs = [['Available', 'int', r => r.available || 0], [`Total aged ${AGED_FROM}+`, 'int', r => r._t], ['Over a year old', 'int', r => r._y], ['Est. storage $', 'money', r => r.storage || 0]]
     .concat(R.cols.map(c => [prettyAge(c), 'int', r => r.age[c] || 0]));
-  const brand = ['Brand', 'text', r => BRAND_NAME[r.brand]], name = ['Product', 'text', r => r.product || null];
-  const sheets = [pkSheet('SKUs', [['SKU', 'text', r => r.sku], ['ASIN', 'text', r => r.asin || null], ['Parent ASIN', 'text', r => r.parent || null], brand, name, ...figs], skus)];
-  if (parent) sheets.unshift(pkSheet('Parents', [['Parent ASIN', 'text', r => r.parent], brand, ['SKUs', 'int', r => r.children], name, ...figs], R.rows));
+  const brand = ['Brand', 'text', r => BRAND_NAME[r.brand]], name = ['Name', 'text', r => r.name || null], title = ['Product', 'text', r => r.product || null];
+  const sheets = [pkSheet('SKUs', [['SKU', 'text', r => r.sku], ['ASIN', 'text', r => r.asin || null], ['Parent ASIN', 'text', r => r.parent || null], brand, name, ['Colour and size', 'text', r => ageLook(r) || null], title, ...figs], skus)];
+  if (parent) sheets.unshift(pkSheet('Parents', [['Parent ASIN', 'text', r => r.parent], brand, ['SKUs', 'int', r => r.children], name, title, ...figs], R.rows));
   const sum = f => skus.reduce((t, r) => t + (f(r) || 0), 0), left = R.brands.reduce((t, b) => t + (AGE[b].left || 0), 0);
   return { page: 'Inventory Age', brand: R.brands.map(b => BRAND_NAME[b]).join(' + '), winNote: 'No date window: the stock on the day of each report',
     sources: R.brands.map(b => [`${BRAND_NAME[b]}'s stock report`, AGE[b].at ? ageStamp(AGE[b].at) : '']),

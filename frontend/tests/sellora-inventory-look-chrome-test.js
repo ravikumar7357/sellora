@@ -9,6 +9,7 @@
  *   (e) dark, and a phone (390 px): nothing wider than the window;
  *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
  *   (j) the first sentence says what the boxes say; the two lines of Actions at a Glance open their own rows, and the table comes into view;
+ *   (k) a product's name and photo in the table, as on Product Performance, and a SKU's colour and size;
  *   (i) the view in the address, a saved view, and the Excel file: what the table shows, every page of it, with the SKUs;
  *   (h) a kept report that cannot be read: said, with "Try again", and never called "No snapshot yet";
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
@@ -189,7 +190,7 @@ let H = null;
   await ev(`location.hash = '#age?brand=ALL&view=parent&show=all&q=&by=_t&dir=down'`);
   await sleep(700);
   const xl = await Hm(`(() => { const s = ageXlSpec(), b = pkExportBook(s); return { names: s.sheets.map(x => x.name + ':' + x.rows.length), cols: s.sheets[1].cols.map(c => c.h).slice(0, 9), totals: s.totals, sumOf: s.sheets.map(x => { const i = x.cols.findIndex(c => c.h === 'Available'); return x.rows.reduce((t, r) => t + r[i], 0); }), file: b.name, brand: s.brand, src: s.sources.map(x => x[0]) }; })()`);
-  ok('the Excel file: all 30 parents, not one page of them, their 60 SKUs, and totals that agree', xl.names.join() === 'Parents:30,SKUs:60' && xl.cols.slice(0, 6).join() === 'SKU,ASIN,Parent ASIN,Brand,Product,Available' && xl.sumOf[0] === xl.sumOf[1] && xl.totals[0][1] === xl.sumOf[0] && xl.brand === 'Ridhi + CPC'
+  ok('the Excel file: all 30 parents, not one page of them, their 60 SKUs, and totals that agree', xl.names.join() === 'Parents:30,SKUs:60' && xl.cols.slice(0, 8).join() === 'SKU,ASIN,Parent ASIN,Brand,Name,Colour and size,Product,Available' && xl.sumOf[0] === xl.sumOf[1] && xl.totals[0][1] === xl.sumOf[0] && xl.brand === 'Ridhi + CPC'
     && /^Sellora_InventoryAge_Ridhi/.test(xl.file) && xl.src.length === 2, xl);
   await Hm(`PK_VIEW_PAGES.age && pkViewDel('age', 'Old pillows')`);
 
@@ -215,6 +216,26 @@ let H = null;
   await sleep(700);
   const g2 = await ev(TOP), s2 = await ev(SAY);
   ok('the second line: that parent, already open to its SKUs; the sentence speaks of what is searched, the two lines still of all the stock', /q=B0PAR/.test(g2.hash) && g2.rows === 1 && g2.kids === 2 && g2.clear >= 0 && s2.h.startsWith(`“${g2.q}”: `) && s2.lines[0].t === s1.lines[0].t, { g2, s2 });
+  await ev(`location.hash = '#age'`);
+  await sleep(600);
+
+  console.log('== (k) names and photos ==');
+  const DOT1 = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  await Hm(`(() => { PNAME.SP = Object.assign({}, PNAME.SP, { B0PARSP023: { v: 'Fern Runner' } }); PX_IMG = Object.assign({}, PX_IMG, { B0SP0230XX: { u: '${DOT1}', c: '', z: '' } }); AGE_MORE.SP = { v: { 'SP-23-S': { c: 'Blue', z: '72 in' } } }; })()`);
+  await ev(`location.hash = '#age?q=B0PARSP023'`);
+  await sleep(600);
+  await click('#ageTable tr.ag-prow');
+  await sleep(300);
+  const K = `(() => { ${VIS} const c = [...document.querySelectorAll('#ageTable tbody tr')].map(r => { const d = r.querySelector('.ag-prodc'), i = d.querySelector('.px-pic'); return { t: d.querySelector('.ag-prod').textContent, tip: d.querySelector('.ag-prod').title, sub: (d.querySelector('small') || {}).textContent || '', img: !!i.querySelector('img'), letter: i.textContent, h: Math.round(r.getBoundingClientRect().height), pic: Math.round(i.getBoundingClientRect().height) }; }); return c; })()`;
+  const k1 = await ev(K);
+  ok('a parent wears its own name and photo; the long title is in its tip', k1.length === 3 && k1[0].t === 'Fern Runner' && k1[0].img && /Sample runner 23|Fern Runner/.test(k1[0].tip) && k1[0].h >= 54 && k1[0].h <= 62, k1);
+  ok('…under it each SKU by its colour and size, or by its title; no photo: a letter', k1.slice(1).some(x => x.t === 'Blue · 72 in' && /^B0SP023/.test(x.sub)) && k1.slice(1).some(x => x.t === 'Sample runner 23') && k1.slice(1).some(x => !x.img && x.letter === 'F') && k1.slice(1).every(x => x.pic === 28), k1);
+  await shot('inventory-age-names');
+  await click('#ageViewChild');
+  await sleep(300);
+  const k2 = await ev(K);
+  ok('…Child ASINs: the parent\'s name, with the colour and size under it', k2.length === 2 && k2.every(x => x.t === 'Fern Runner') && k2.some(x => x.sub === 'Blue · 72 in'), k2);
+  await click('#ageViewParent');
   await ev(`location.hash = '#age'`);
   await sleep(600);
 

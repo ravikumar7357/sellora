@@ -2,6 +2,7 @@
  * src/app/inventory/inventory-age.js, and made-up stock:
  *   the sentence has the boxes' figures, and never lets the storage of the whole stock read as the cost of the old units;
  *   the two lines: the units over a year old, and the parent with the most storage cost, each with the address of its own rows;
+ *   a product's name: the same order as everywhere, then the stock copy's sub-category, then Amazon's title; every SKU wears its parent's;
  *   nothing to say, nothing said; a product's name is text, never HTML.
  *   node tests/sellora-inventory-age-test.js */
 'use strict';
@@ -13,13 +14,14 @@ const src = read('inventory/inventory-age.js'), kit = read('core/page-kit.js');
 const cut = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, a); if (a < 0 || b < 0) throw new Error('not found: ' + from); return s.slice(a, b); };
 const code = cut(kit, '\nfunction pkHref(', "\n/* A page's filters held")
   + cut(src, 'const AGED_FROM = 181;', 'let AGE_SORT') + cut(src, '// Parse one column header', '/* ----- Firestore cache ----- */') + cut(src, 'const AGE_YEAR_FROM', "$('ageFocusSeg')")
-  + cut(src, '// Shared formatters for this tab.', '// A snapshot older than') + cut(src, '// The SKUs (each with its brand) rolled up', 'function renderAgeFirst(') + cut(src, '// One set of rows added up', '/**\n * Five number boxes');
+  + cut(src, '// Shared formatters for this tab.', '// A snapshot older than') + cut(src, 'const AGE_MORE = {};', 'let AGE_KNOWN') + cut(src, '// What to call a parent', 'function renderAgeFirst(') + cut(src, '// One set of rows added up', '/**\n * Five number boxes');
 const COLS = ['inv-age-0-to-90-days', 'inv-age-91-to-180-days', 'inv-age-181-to-330-days', 'inv-age-331-to-365-days', 'inv-age-366-to-455-days', 'inv-age-456-plus-days'];
-const A = new Function('PNAME', 'AUDIT_MANUAL', 'pkAddr', code + `
+const TYPED = { SP: { PA: { v: 'Fern Curtain' } } }, CATS = { PD: 'Placemat' }, SIZES = { 'A-C1': 'Red · 18 in' };
+const A = new Function('PNAME', 'AUDIT_MANUAL', 'pkAddr', 'pxNameOf', 'pxCatOf', 'pxSize', code + `
   const COLS = ${JSON.stringify(COLS)}, sum = (r, from) => agedColsOf(COLS, from).reduce((t, c) => t + (r.age[c] || 0), 0);
   const stamp = r => Object.assign(r, { _t: sum(r, AGED_FROM), _y: sum(r, AGE_YEAR_FROM), _b: COLS.reduce((t, c) => t + (r.age[c] || 0), 0) });
-  return { say: (rows, q) => ageSay(ageTally(rows.map(stamp), COLS), q || ''), list: (rows, pick) => ageFirstList(ageParents(rows, COLS).map(stamp), pick || 'ALL'), parents: rows => ageParents(rows, COLS) };`)(
-  { SP: { PA: { v: 'Fern Curtain' } } }, { CPC: { PC: { name: 'Pillow <b>' } } }, t => t);
+  return { say: (rows, q) => ageSay(ageTally(rows.map(stamp), COLS), q || ''), list: (rows, pick) => ageFirstList(ageParents(rows, COLS).map(stamp), pick || 'ALL'), parents: rows => ageParents(rows, COLS), look: ageLook, more: AGE_MORE };`)(
+  TYPED, { CPC: { PC: { name: 'Pillow <b>' } } }, t => t, e => (TYPED[e.brand] && TYPED[e.brand][e.parent] || {}).v || '', e => CATS[e.parent] || '', a => SIZES[a] || '');
 const sku = (brand, parent, n, ages, storage, avail) => ({ sku: n, asin: 'A-' + n, parent, brand, product: 'Amazon ' + n, available: avail == null ? ages.reduce((a, b) => a + b, 0) : avail, storage,
   age: Object.fromEntries(COLS.map((c, i) => [c, ages[i] || 0])) });
 const text = h => h.replace(/<\/h2><p>/, ' | ').replace(/<[^>]+>/g, '');
@@ -40,6 +42,15 @@ const S = A.list(STOCK.filter(r => r.brand === 'SP'), 'SP');
 ok('…one brand on screen: its own lines, its name by hand, its SKUs added up, and the brand in the address', S[0].href === '#age?brand=SP&show=year' && S[1].name === 'Fern Curtain costs the most storage' && S[1].v === '$1,000 a month' && S[1].sub === '900 units at Amazon in 2 SKUs, 100 of them over six months old' && S[1].href === '#age?brand=SP&q=PA', S);
 ok('…nothing over a year and no storage in the report: no line', A.list([sku('SP', 'P', 'x', [12, 3, 4], 0)]).length === 0);
 ok('a SKU with no parent stands as its own', A.parents([sku('SP', '', 'x', [1], 0)])[0].parent === 'A-x');
+
+const nameOf = r => A.parents([r])[0].name;
+ok('a name typed by hand or Listing Health\'s comes first, then a parent added by hand, then the category', nameOf(sku('SP', 'PA', 'S1', [1], 0)) === 'Fern Curtain' && nameOf(sku('CPC', 'PC', 'C1', [1], 0)) === 'Pillow <b>' && nameOf(sku('SP', 'PD', 'S9', [1], 0)) === 'Placemat');
+ok('…none of them: Amazon\'s title', nameOf(sku('SP', 'PX', 'S8', [1], 0)) === 'Amazon S8');
+A.more.SP = { v: { S8: { s: 'Ruffle Runner', c: 'Blue', z: '72 in' }, S7: { z: '90 in' } } };
+ok('…and the sub-category of Sellora\'s stock copy before that, once it is in', nameOf(sku('SP', 'PX', 'S8', [1], 0)) === 'Ruffle Runner');
+const two = A.parents([sku('SP', 'PX', 'S7', [1], 0), sku('SP', 'PX', 'S8', [1], 0)])[0];
+ok('every SKU wears its parent\'s name; its title stays as Amazon gives it', two.kids.every(k => k.name === 'Ruffle Runner') && two.kids[0].product === 'Amazon S7');
+ok('a SKU\'s colour and size: the stock copy\'s, else the photo list\'s, else nothing', A.look(two.kids[1]) === 'Blue · 72 in' && A.look(two.kids[0]) === '90 in' && A.look(sku('CPC', 'PC', 'C1', [1], 0)) === 'Red · 18 in' && A.look(sku('SP', 'P', 'zz', [1], 0)) === '');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
