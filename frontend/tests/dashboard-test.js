@@ -17,17 +17,19 @@
  *   6. (21 Dec 2026) the three small fixes — the greeting with the name (and again once the account is known), the last complete week
  *      early in the week (point 3 and the TACoS card), "is out of stock" — and the motion: the one switch (✨, the timings in
  *      core/reveal.js RV_MS), the numbers (count up, count over for a brand, only a changed number flashes), the background reused from
- *      the Sales Dashboard, the CSS (transform / opacity only, every time a --mv-* variable, nothing moving with ✨ off) */
+ *      the Sales Dashboard, the CSS (transform / opacity only, every time a --mv-* variable, nothing moving with ✨ off)
+ *   8. (2 Jan 2027) a source that could not be read: the line above the headline with the reason and "Try again", and the words beside each "—" */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 700) : '')); } };
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 const strip = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const LATER = [], later = fn => LATER.push(fn);          // what has to wait for an answer: run one after the other at the end
 const APP = path.join(__dirname, '..', 'src', 'app');
 const read = p => fs.readFileSync(p, 'utf8');
 const CLOCK = `(() => { const RD = Date; class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(globalThis.__now); }
   static now() { return globalThis.__now; } } globalThis.Date = FD; })();`;
-const FILES = ['sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'listing/listing-match.js', 'listing/new-listings.js', 'sales/sales-insight.js',
+const FILES = ['core/save-errors.js', 'core/page-kit.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'listing/listing-match.js', 'listing/new-listings.js', 'sales/sales-insight.js',
   'sales/sales-analysis-insights.js', 'sales/variation-calc.js', 'sales/variation-data.js', 'core/dashboard-brief.js', 'core/dashboard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f))).join('\n;\n');
 function makeEl(id, vals) {
@@ -247,7 +249,7 @@ console.log('== 3. the five points, on stand-in data (both brands and All) ==');
   const C = loaded({ noStock: true });
   const p = P(C, 'SP');
   eq('no stock saved → points 1 and 2 are "—" with the reason', [p[0].state, p[0].why, p[1].state], ['none', 'no stock saved yet (Listing Health or Inventory Age refresh saves it)', 'none']);
-  ok('…shown as "—" with that reason on hover, no number', /^<span class="dash-na" title="no stock saved yet/.test(p[0].html) && strip(p[0].html) === '—');
+  ok('…shown as "—" with that reason beside it in words (a phone has no mouse tip), no number', /^<span class="dash-na" title="no stock saved yet/.test(p[0].html) && strip(p[0].html) === '— no stock saved yet (Listing Health or Inventory Age refresh saves it)', strip(p[0].html));
   const nd = P(loaded({ noDaily: true }), 'SP');
   eq('no per-day sales → nothing is judged, said in words (no made-up days)', [nd[0].state, strip(nd[0].html), strip(nd[1].html)],
     ['ok', 'No product sells 30 or more a month, so none is judged for stock yet.', 'No product selling 30+ a month is under 30 days of stock.']);
@@ -313,18 +315,58 @@ console.log('== 4. the page ==');
   ok('…a point not in the access is not a button (nothing to open)', !/data-dash-open="sa"/.test(C.run('DASH_PAINT.points()')) && !/data-dash-open="ppcn"/.test(C.run('DASH_PAINT.points()')));
   ok('sales failed: the headline and the ring say "—" with the reason, no number', /dash-na" title="couldn&#39;t|dash-na" title="couldn't load just now \(the backend did not answer\)"/.test(C.run('DASH_PAINT.headline()'))
     && /dash-na/.test(C.run('DASH_PAINT.ring()')) && !/\$/.test(C.run('DASH_PAINT.ring()')), C.run('DASH_PAINT.headline()'));
+  // (2 Jan 2027) the same in words on the page: the line above the headline, the points, the ring and the cards
+  const why = strip(C.run('DASH_PAINT.why()'));
+  eq('the line above the headline names them with the reason, and "Try again"', why, 'The sales figures could not be read: the backend did not answer. The stock figures could not be read: boom. Try again');
+  ok('…its button is the shared "Try again"; the line is read out once', /data-pkretry="dash"/.test(C.run('DASH_PAINT.why()')) && !/role="alert"/.test(C.run('DASH_PAINT.why()')));
+  ok('…a source that is not in the access is not named', !/advertising|Sales Analysis/.test(why));
+  eq('the points, the ring and the cards say it too, without a mouse', [strip(C.run('dashPoints()')[0].html), strip(C.run('DASH_PAINT.ring()')), /Yesterday — couldn't load just now Year to date — couldn't load just now TACoS — not in your access/.test(strip(C.run('DASH_PAINT.cards()')))],
+    ["— couldn't load just now", "— couldn't load just now", true]);
+  C.run("DASH.st.sales = { s: 'timeout' }; DASH.st.inv = { s: 'timeout' }; DASH.memo = {};");
+  eq('two with the same reason: one sentence', strip(C.run('DASH_PAINT.why()')), 'The sales figures and the stock figures could not be read: it took longer than 15 seconds. Try again');
+  C.run("DASH.st.sales = { s: 'loading', was: 'boom' }; DASH.st.inv = { s: 'loading' }; DASH.memo = {};");
+  ok('tried again: the line stays till the answer is in; one that loads for the first time is not in it', /^The sales figures could not be read: boom\./.test(strip(C.run('DASH_PAINT.why()'))) && !/stock/.test(C.run('DASH_PAINT.why()')));
+  eq('everything read: no line at all', loaded().run('DASH_PAINT.why()'), '');
   // a copy kept from the last visit: shown at once, amber, "updating…"
   const K = loaded({ brand: 'SP' });
   K.run("dashStore('sales'); dashStore('inv'); DASH.st.sales = { s: 'loading' }; DASH.st.inv = { s: 'loading' }; DASH.memo = {};");
   const kh = K.run('DASH_PAINT.headline()');
   ok('a kept copy: the figures at once, the "as of" amber and "updating…"', /November is going well/.test(kh) && /class="dash-asof is-old"[^>]*>Sales Dashboard figures · as of [^<]*· updating…/.test(kh), strip(kh));
   ok('…the points from the kept copy are marked amber too', /class="dash-pt is-crit is-old/.test(K.run('DASH_PAINT.points()')));
+  K.run("DASH.st.sales = { s: 'fail', why: 'boom' }; DASH.memo = {};");
+  eq('…and when the new ones cannot be read, the line says the amber ones are the last ones read', strip(K.run('DASH_PAINT.why()')), 'The sales figures could not be read: boom. The figures in amber are the last ones read. Try again');
   // no sales at all: "$0" is real here, but no projection and no %
   const Z = app(NOW);
   Z.run("SD = { at: '2026-11-24 04:10', d: { SP: {}, CPC: {} } }; DASH.st.sales = { s: 'ok' }; DASH.brand = 'SP'; DASH.memo = {};");
   ok('no sales recorded: "November so far: $0.", no projection, the ring "—" with why', /November so far: \$0\./.test(strip(Z.run('DASH_PAINT.headline()'))) && /No month projection yet/.test(strip(Z.run('DASH_PAINT.headline()')))
-    && /dash-na" title="no month projection yet/.test(Z.run('DASH_PAINT.ring()')), strip(Z.run('DASH_PAINT.headline()')));
+    && /dash-na" title="no month projection yet/.test(Z.run('DASH_PAINT.ring()')) && /— no month projection yet: no sales in the last 7 complete days/.test(strip(Z.run('DASH_PAINT.ring()'))), strip(Z.run('DASH_PAINT.headline()')));
 }
+later(async () => {
+  // the loaders hand the reason on, and "Try again" reads only what failed
+  const C = app(NOW), asked = [];
+  const net = { down: true };
+  C.net = net; C.asked = asked;
+  C.run(`API = { url: 'x' }; adBrands = () => ['SP', 'CPC']; DASH.brand = 'SP'; SD = { at: '', d: {} }; SD_BUSY = null; db = {}; doc = (d, c, id) => c + '/' + id;
+    ensureSales = async () => { asked.push('sales'); SD_BAD.hist = net.down ? 'the line is down' : ''; if (!net.down) SD = ${JSON.stringify(salesFixture({}))}; };
+    getDoc = async ref => { asked.push(ref); if (net.down) throw new Error('Failed to fetch'); return { exists: () => false, data: () => null }; };
+    stockSnap = async b => { asked.push('stock ' + b); if (net.down) throw new Error('Failed to fetch'); return { exists: () => false }; };
+    vinsLoad = async force => { asked.push('vins' + (force ? ' again' : '')); VINS.L = Object.assign(${JSON.stringify(viL({ noStock: true }))}, { stockOk: !net.down }); return VINS.L; };
+    lmAsk = async () => { LM.meta = net.down ? null : { finishedAt: 1 }; LM.state = net.down ? 'err' : 'ok'; LM.err = net.down ? 'no answer' : ''; };
+    lmSettled = async () => { if (!LM.ready) { LM.ready = true; await lmAsk(); } };          // answers once: after that only lmRefresh asks the backend
+    lmRefresh = async () => { asked.push('listings again'); await lmAsk(); };`);
+  await C.run('Promise.all(Object.keys(DASH_KEYS).map(dashRun))');
+  const WHY = 'Sellora could not reach the database — check your internet connection and try again';
+  eq('nothing could be read: each source keeps its reason, in words', C.run('Object.fromEntries(Object.keys(DASH_KEYS).map(k => [k, DASH.st[k].s + ": " + DASH.st[k].why]))'),
+    { sales: 'fail: the line is down', ads: 'fail: ' + WHY, inv: 'fail: ' + WHY, sa: 'fail: ' + WHY, lc: 'fail: no answer' });
+  eq('…the line puts the same reasons together', strip(C.run('DASH_PAINT.why()')), `The sales figures could not be read: the line is down. The advertising figures, the stock figures and the colours of Sales Analysis could not be read: ${WHY}. The listing counts could not be read: no answer. Try again`);
+  C.run("DASH.st.ads = { s: 'ok' }"); asked.length = 0; net.down = false;
+  await C.run('dashAgain()');
+  ok('"Try again": only what failed is read again, the stock and the listings from the backend', asked.includes('sales') && asked.includes('vins again') && asked.includes('listings again') && !asked.includes('audit/weekly'), asked);
+  eq('…and the line is gone', [C.run('DASH_PAINT.why()'), C.run('Object.values(DASH.st).map(s => s.s).join()')], ['', 'ok,ok,ok,ok,ok']);
+  C.run("SD = { at: '', d: {} }; ensureSales = async () => { SD_BAD.hist = 'none yet'; }; DASH.st.sales = null; DASH.memo = {}; localStorage.removeItem(DASH_LS.cache);");
+  await C.run("dashRun('sales')");
+  eq('no nightly run yet: said as it is', strip(C.run('DASH_PAINT.why()')), 'The sales figures could not be read: the nightly run has not made any yet. Try again');
+});
 {
   const css = read(path.join(__dirname, '..', 'src', 'styles.css'));
   const a = css.indexOf('THE PAGE: "BRIEFING + PULSE"'), block = css.slice(a, css.indexOf('/* Listing Health "New (30 days)"', a));
@@ -515,5 +557,9 @@ const RVMS = new Function(RV_DEF + '\nreturn RV_MS;')();
   ok('…its entrances only give a FROM state (fill backwards), so a failed or cut move leaves the page in place', /fill: 'backwards'/.test(mjs) && !/fill: '(forwards|both)'/.test(mjs));
 }
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+(async () => {
+  console.log('== 8. what could not be read: the reason, and "Try again" (2 Jan 2027) ==');
+  for (const fn of LATER) await fn();
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch(err => { console.error(err); process.exit(1); });

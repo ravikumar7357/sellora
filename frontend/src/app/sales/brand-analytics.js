@@ -154,8 +154,27 @@ function baNewerBar() {
   d.querySelectorAll('button')[1].onclick = () => d.remove();
   document.body.appendChild(d);
 }
-// Signing out deletes every kept copy (a shared computer keeps nothing of the account).
-$('logoutBtn').addEventListener('click', () => { BA_MEM.clear(); baIdbDo('readwrite', s => s.clear()); });
+/* SIGNING OUT DELETES EVERY KEPT COPY: a shared computer keeps no figures of the account. The caches above and, since 2 Jan 2027, the sales
+ * figures that pages keep for their next visit: the Sales Dashboard's days, the Dashboard's figures, Parent Performance's first rows, the
+ * Overview's days and Claude's sales summaries. All of them are read again at the next sign-in.
+ * ONLY THESE, BY NAME. Never localStorage.clear(), and never Reimbursement's uploads, claims and files (the stores
+ * selloraReimb and selloraReimbFiles, the keys reimbCases…): they can be the only ones there are. Levels, views, marks and drafts that could not be saved for everybody stay too.
+ * A read still on its way when somebody signs out keeps its copy a little later, so they are deleted again when the sign-in screen comes, and
+ * when this page is hidden or closed while nobody is signed in. */
+const BA_FIGURES = ['sd.daily.v1', 'viAi.v1'];
+const BA_FIGURES_OF = ['selloraDash.v', 'sellora.plr.snap.', 'sellora.adsOverview.days.'];   // what follows is a version or the person's name
+let BA_OUT = false;
+function baForget() {
+  BA_MEM.clear();
+  baIdbDo('readwrite', s => s.clear());
+  try {
+    Object.keys(localStorage).filter(k => BA_FIGURES.includes(k) || BA_FIGURES_OF.some(p => k.startsWith(p))).forEach(k => localStorage.removeItem(k));
+  } catch (e) { /* a private window kept nothing */ }
+}
+$('logoutBtn').addEventListener('click', () => { BA_OUT = true; baForget(); });
+if (typeof onAuthStateChanged === 'function') onAuthStateChanged(auth, user => { BA_OUT = !user; if (BA_OUT) baForget(); });
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => { if (BA_OUT) baForget(); });
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (BA_OUT && document.visibilityState === 'hidden') baForget(); });
 
 /* ---- the Analytics screen ---- */
 // The ASIN box only applies to the SQP (own products) report; the filter box only to Top terms.

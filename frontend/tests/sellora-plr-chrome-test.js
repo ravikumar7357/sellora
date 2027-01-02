@@ -297,10 +297,10 @@ let H = null;
 
   console.log('== search ==');
   await ev(`(() => { const s = document.getElementById('plFilter'); s.value = 'PC00003X'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await sleep(400);
+  await sleep(700);                                       // the box waits 250 ms after the last key
   ok('a search finds the one parent', (await rows()) === 1 && /PC00003X/.test(await txt('#plTable tr.plr-row')), await rows());
   await ev(`(() => { const s = document.getElementById('plFilter'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await sleep(400);
+  await sleep(700);
 
   console.log('== Jump to: a chip filters the table, a second click shows all ==');
   const chips = await ev(`[...document.querySelectorAll('#plJump [data-pl-jump]')].map(b => ({ k: b.dataset.plJump, t: b.childNodes[0].textContent, n: +b.querySelector('b').textContent.replace(/,/g, '') }))`);

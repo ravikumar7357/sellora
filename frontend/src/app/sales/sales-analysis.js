@@ -3,10 +3,10 @@
  * Does: Rebuild from orders walks the brand's whole Orders workbook through the backend in chunks, adds up
  * every SKU's units and sales per month, joins the Catalog tab for colour, article and size, builds the
  * three views (by colour, by article, by SKU) ranked by the last two months' revenue, and saves the result
- * to Firestore (salesanalysis/{brand}, the SKU rows in sarows/{brand}_{n}) so later visits only read it
- * (saRebuild, loadSaCache). renderSa draws the chosen view as a month-by-month table, each cell coloured against
+ * to Firestore (salesanalysis/{brand}, the SKU rows in sarows/{brand}_{n} or sarows/{brand}b_{n}) so later visits only read it
+ * (saRebuild, saSave, loadSaCache). renderSa draws the chosen view as a month-by-month table, each cell coloured against
  * the same row's month before (saCellMark: up = green, down = red); Export writes the view as CSV.
- * Main functions: ensureSa, loadSaCache, saRebuild, renderSa, saCellMark, saMsg; the handlers of the pickers, the filter
+ * Main functions: ensureSa, loadSaCache, saRebuild, saSave, renderSa, saCellMark, saMsg; the handlers of the pickers, the filter
  * box, Rebuild from orders and Export.
  * (28 Nov 2026) Insights above the table and the top-15 rows: sales/sales-analysis-insights.js (sai*) — the table's cells, colours and
  * maths and Export are unchanged. */
@@ -23,15 +23,23 @@
  * month of orders does not change while you are looking at it; re-reading 190,000 rows on every
  * visit would be pure waiting.
  *
- * The three exclusions are the backend's, so these totals and the Sales Dashboard's cannot disagree:
- * MCF orders, cancelled rows and other marketplaces are all left out.
+ * The three exclusions are the backend's, the same as for the Sales Dashboard's own workbook days: MCF orders, cancelled rows and
+ * other marketplaces are all left out. (The two can still differ a little: for the days Seller Central has published, the Sales
+ * Dashboard shows Amazon's own totals.)
  */
 const SA_CHUNK = 250;   // SKU rows per sarows document
+const SA_NAME = { SP: 'Ridhi', CPC: 'CPC' };
+/* THE SAVED TABLE STAYS WHOLE UNTIL THE NEW ONE IS (2 Jan 2027). The SKU rows have two places that take turns, sarows/{brand}_{n}
+ * and sarows/{brand}b_{n}. A rebuild writes its rows into the place the saved table does not use, and the summary document last:
+ * it says which place its rows are in (skuSet), so everybody goes from the old table to the new one in a single step, and a
+ * rebuild that breaks off on the way has changed nothing anybody reads. build is the same in the summary and in its rows. */
+const saRowsId = (brand, skuSet, i) => `${brand}${skuSet || ''}_${i}`;
 // The screen's state: the brand, view and metric picked, the built matrix (null until read or built), a busy
 // flag and the last error.
 let SA = { brand: 'SP', view: 'color', metric: 'pct', data: null, loading: false, err: '' };
 const SA_MON = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const saEsc = str => String(str == null ? '' : str).replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
 // The message line under the controls (HTML allowed): grey normally, red when bad is true; blank clears it.
 function saMsg(text, bad) {
   const msg = $('saMsg');
@@ -49,16 +57,22 @@ async function ensureSa() {
 // Read the brand's saved matrix: the summary document, then its SKU rows chunk by chunk. SA.data stays null
 // when nothing has been built yet (or the read failed — SA.err says why).
 async function loadSaCache() {
+  const brand = SA.brand;                                 // the other brand may be picked while this one is read: then this answer is dropped
   SA.err = '';
   try {
-    const meta = await getDoc(doc(db, 'salesanalysis', SA.brand));
+    const meta = await getDoc(doc(db, 'salesanalysis', brand));
+    if (SA.brand !== brand) return;
     if (!meta.exists()) {
       SA.data = null;
       return;
     }
     const data = meta.data();
     // the SKU rows' chunks read together (28 Nov 2026: one after the other before), kept in their order
-    const parts = await Promise.all(Array.from({ length: data.skuChunks || 0 }, (x, i) => getDoc(doc(db, 'sarows', `${SA.brand}_${i}`))));
+    const parts = await Promise.all(Array.from({ length: data.skuChunks || 0 }, (x, i) => getDoc(doc(db, 'sarows', saRowsId(brand, data.skuSet, i)))));
+    if (SA.brand !== brand) return;
+    if (data.build && !parts.every(chunk => chunk.exists() && chunk.data().build === data.build)) {
+      throw new Error('two rebuilds were saved at the same moment and their rows are mixed — press Rebuild from orders once more');
+    }
     let sku = [];
     parts.forEach(chunk => { if (chunk.exists()) sku = sku.concat(chunk.data().r || []); });
     SA.data = {
@@ -66,9 +80,28 @@ async function loadSaCache() {
       color: data.color || [], article: data.article || [], sku,
     };
   } catch (e) {
-    SA.err = e.message || String(e);
+    if (SA.brand !== brand) return;
+    SA.err = readErrWhy(e);
     SA.data = null;
   }
+}
+// "Try again", when the saved table could not be read.
+async function saAgain() {
+  await loadSaCache();
+  renderSa();
+}
+
+// Save a table that was just worked out: the SKU rows into the place not in use, then the summary that points to them.
+async function saSave(brand, rec, skuRows) {
+  const ref = doc(db, 'salesanalysis', brand);
+  const old = await getDoc(ref);                          // asked now: somebody else may have rebuilt it since this page read it
+  const skuSet = old.exists() && old.data().skuSet === 'b' ? '' : 'b';
+  const build = Date.now();
+  const skuChunks = Math.ceil(skuRows.length / SA_CHUNK) || 1;
+  for (let i = 0; i < skuChunks; i++) {
+    await setDoc(doc(db, 'sarows', saRowsId(brand, skuSet, i)), { r: skuRows.slice(i * SA_CHUNK, (i + 1) * SA_CHUNK), build });
+  }
+  await setDoc(ref, Object.assign({}, rec, { skuSet, skuChunks, build, by: ME.email, saved: serverTimestamp() }));
 }
 
 /**
@@ -80,13 +113,15 @@ async function loadSaCache() {
  */
 async function saRebuild() {
   const btn = $('saRebuild');
+  const brand = SA.brand;                                 // the brand it was pressed for, whatever is picked while it runs
+  let built = false;
   btn.disabled = true;
   btn.textContent = 'Reading…';
   SA.loading = true;
   SA.err = '';
   try {
     // --- 1. walk the Orders workbook in chunks: units and sales per SKU per month ---
-    const book = SA.brand === 'CPC' ? 1 : 0;
+    const book = brand === 'CPC' ? 1 : 0;
     const perSku = {};                       // sku → { 'YYYY-MM': [qty, amt] }
     let start = 2, guard = 0, lastRow = 0;   // the next row to read, the loop guard, the workbook's last row
     while (start && guard++ < 60) {          // a guard, not a limit: 60 × 20,000 is 1.2m rows
@@ -108,7 +143,7 @@ async function saRebuild() {
 
     // --- 2. the catalogue: colour, article (sub-category), size and ASIN per SKU ---
     saMsg('Reading the catalogue…');
-    const cat = await baCall({ sales: 'cat', brand: SA.brand });
+    const cat = await baCall({ sales: 'cat', brand });
     if (!cat.ok) throw new Error(cat.error || 'The Catalog tab could not be read.');
     const CAT = cat.map || {};
 
@@ -170,23 +205,20 @@ async function saRebuild() {
     }));
 
     const at = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    SA.data = { months, labels, at, color, article, sku: skuRows };
+    built = true;
 
-    // --- 5. save it, then draw ---
+    // --- 5. save it, then draw: the table on screen is the saved one, so it changes only once the save went through ---
     saMsg('Saving…');
-    const chunks = Math.ceil(skuRows.length / SA_CHUNK) || 1;
-    for (let i = 0; i < chunks; i++) {
-      await setDoc(doc(db, 'sarows', `${SA.brand}_${i}`),
-        { r: skuRows.slice(i * SA_CHUNK, (i + 1) * SA_CHUNK) });
-    }
-    await setDoc(doc(db, 'salesanalysis', SA.brand), {
-      months, labels, at, color, article, skuChunks: chunks,
-      rows: lastRow, by: ME.email, saved: serverTimestamp(),
-    });
-    renderSa();
+    await saSave(brand, { months, labels, at, color, article, rows: lastRow }, skuRows);
+    if (SA.brand === brand) {
+      SA.data = { months, labels, at, color, article, sku: skuRows };
+      SA.err = '';
+      renderSa();
+    } else saMsg(`The ${SA_NAME[brand]} table is rebuilt and saved.`);
   } catch (e) {
-    SA.err = e.message || String(e);
-    saMsg('Could not build it: ' + SA.err, true);
+    const of = SA.brand === brand ? '' : ` (${SA_NAME[brand]})`;
+    if (built) saMsg(`The new table${of} was worked out but not saved: ${saEsc(saveErrWhy(e))}. The saved one is unchanged. Press Rebuild from orders to try again.`, true);
+    else saMsg(`Could not build it${of}: ${saEsc(e.message || String(e))}`, true);
   }
   SA.loading = false;
   btn.disabled = false;
@@ -231,8 +263,7 @@ function saCellMark(metric, value, older, label, olderLabel, running) {
 // row's month before (saCellMark). The first 400 rows only; Export covers them all.
 function renderSa() {
   // --- formatters ---
-  const esc = str => String(str == null ? '' : str)
-    .replace(/[<>&"]/g, ch => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[ch]));
+  const esc = saEsc;
   const nf = value => Math.round(Number(value) || 0).toLocaleString('en-US');
   // --- nothing to draw yet ---
   // (28 Nov 2026) the insights above the table (sales/sales-analysis-insights.js) follow the brand / view / metric
@@ -241,8 +272,9 @@ function renderSa() {
   if (legend) legend.hidden = !SA.data;
   if (!SA.data && typeof saiAfterTable === 'function') saiAfterTable({ shown: [], rest: 0 }, SA.view);
   if (SA.err && !SA.data) {
-    $('saTable').innerHTML = '<tbody><tr><td class="ui-empty">Nothing to show.'
-      + '</td></tr></tbody>';
+    const text = pkUnread([{ what: `the saved table of ${SA_NAME[SA.brand]}`, why: SA.err }]);
+    saMsg('');
+    $('saTable').innerHTML = `<tbody><tr><td class="ui-empty"><span${pkAloud('sa', text)}>${esc(text)}</span> ${pkRetryBtn('sa', saAgain)}</td></tr></tbody>`;
     return;
   }
   if (!SA.data) {

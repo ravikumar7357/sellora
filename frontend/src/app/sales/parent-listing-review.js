@@ -953,9 +953,14 @@ function plrRefit() {
   PLR.gridW = w;
   if (typeof plwPinHead === 'function') plwPinHead();
 }
+// The search box waits a quarter of a second after the last key (as Sales Analysis'): one redraw for one name, not one a letter.
+let PLR_TYPE_T = 0;
+const plrDraw = () => { clearTimeout(PLR_TYPE_T); if (PLR.ready) renderPlaudit(); };
+const plrTyped = () => { clearTimeout(PLR_TYPE_T); PLR_TYPE_T = setTimeout(plrDraw, 250); };
 function plrWire() {
   PLR.wired = true;
-  ['plType', 'plFilter', 'plCat'].forEach(id => { if ($(id)) $(id).addEventListener('input', () => { if (PLR.ready) renderPlaudit(); }); });
+  ['plType', 'plCat'].forEach(id => { if ($(id)) $(id).addEventListener('input', plrDraw); });
+  if ($('plFilter')) $('plFilter').addEventListener('input', plrTyped);
   if (typeof plwWire === 'function') plwWire();
   // the pills: the view, the brand, the period, the comparison (plrPut gives the focus back)
   $('plBar').addEventListener('click', e => {

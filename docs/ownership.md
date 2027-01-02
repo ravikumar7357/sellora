@@ -382,7 +382,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 | reimbData/{key}_{n} | Uploaded reimbursement report chunks | firestore.rules:253 | yes | yes (+delete) | reimb/reimb-data.js:116,149,152 | Vishesh | AS | |
 | reimbCases/{id} | Reimbursement case records | firestore.rules:247 | yes | yes | reimb/reimb-overview.js:141,167 | Vishesh | AS | |
 | bsr/{brand} + bsrweeks/{brand}__{week}, __D{day}, __days, __acts | BSR audit index, weekly/daily snapshots, actions | firestore.rules:375, :378 | yes | yes | listing/bsr-audit.js:56,64,79,219,224,600-669,709,735 | Vansh | AS | |
-| salesanalysis/{brand} + sarows/{brand}_{n} | Sales Analysis snapshot plus chunks | firestore.rules:348, :351 | yes | yes | sales/sales-analysis.js:54,61,179,182 | Vansh | AS | |
+| salesanalysis/{brand} + sarows/{brand}_{n}, sarows/{brand}b_{n} | Sales Analysis snapshot plus chunks (two places that take turns; the snapshot's skuSet says which) | firestore.rules:348, :351 | yes | yes | sales/sales-analysis.js:54,61,179,182 | Vansh | AS | |
 | history/listing_{day}_{run}-{n} | Listing History log (every listing change) | firestore.rules:126 | yes (query by day) | yes | W listing/listing-send-check.js:473-506 (lhistAdd), listing/listing-history.js:240; R listing/listing-history.js:37, listing/new-listings.js:214 | Vansh | AS | |
 | history/lcache_{brand}_{0..9} | Shared saved copy of live listing reads | firestore.rules:126 | yes | yes | listing/listing-saved.js:80,115 | Vansh | AS | |
 | history/lsync_state + lsync_{brand}_{n} | Listing sync leader lock, state, shards | firestore.rules:126 | yes | yes | listing/listing-sync.js:109-514 | Vansh | AS | |
@@ -395,7 +395,7 @@ In the deployed page these go to ERP data (Supabase), except `config/*`. See the
 | history/adsmarks | Ads suggestions postponed or removed (who, when) | firestore.rules:126 | yes | yes (merge, +transaction) | ads/ads-marks.js; R ads/today.js, ads/search-terms.js, ads/inv-guard.js | Vishesh | AS | NEW here (23 Dec 2026) |
 | history/adstoday | The Today page's list of the day (kinds, counts and money only) | firestore.rules:126 | yes | yes | ads/today.js | Vishesh | AS | NEW here (23 Dec 2026); written by whoever opens Today. The server makes its own every night, in the cache `adTodayList` (never this document); the page opens on the newer |
 | history/tasknames, task_{day}_{rand}, taskseen_{hash} | Action Tracker names, tasks, seen | firestore.rules:126 | yes (query kind=task) | yes (+transaction) | sales/tasks.js:88-173,717,722 | Vansh | AS | |
-| history/returns_{brand}_{n} | Uploaded returns report chunks | firestore.rules:126 | yes (query kind=returns) | yes (+delete) | sales/returns.js:99,122,124 | Vansh | AS | |
+| history/returns_{brand}_{when}_{n} | Uploaded returns report chunks (before 2 Jan 2027: returns_{brand}_{n}) | firestore.rules:126 | yes (query kind=returns) | yes (+delete) | sales/returns.js:99,122,124 | Vansh | AS | |
 | creatorOrders/{ref} | Content-creator gift orders | firestore.rules:304 | — | yes (REST) | Pricing-API CreatorOrders.gs:116 | ERP (not Sellora) | AS | |
 | repl/*, replrows, replslim(rows), replshop(rows) | Replenish snapshot plus chunks | firestore.rules:408-440 | — | yes (REST) | Pricing-API ReplSnap.gs:297-305, SupaJob.gs:133 | ERP (not Sellora) | AS | |
 | shopify_cache/{doc} + shopify_cache_days/{doc} | Shared copy of Shopify orders | firestore.rules:290, :294 | — | yes (REST) | Pricing-API ShopifyCache.gs:123-257, SupaJob.gs:133 | ERP (not Sellora) | AS | ShopifyCache not installed |
