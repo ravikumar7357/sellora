@@ -25,6 +25,14 @@ let SD_CH = 'SP';                      // the channel on view: SP (Ridhi), CPC o
 // function that fills it — a `let` read above its own line is a ReferenceError that kills the whole
 // module, and this file has already been taken down that way twice.
 let SD_LIVE = '';        // when the live top-up last ran, as the backend stamps it (shown beside "Last synced")
+// Last night's order sheets as they came, their last 60 days (SD.d is topped up after it is read): what Numbers Check holds against Amazon's days.
+let SD_SHEET = { at: '', d: {} };
+function sdSheetKeep(data) {
+  if (!data || !data.at || !data.d) return;
+  const from = sdShift(sdToday(), -60), d = {};
+  Object.entries(data.d).forEach(([b, days]) => { d[b] = Object.fromEntries(Object.entries(days || {}).filter(([day, v]) => day >= from && v).map(([day, v]) => [day, [...v]])); });
+  SD_SHEET = { at: data.at, d };
+}
 let SD_LIVE_MS = 0;      // the same moment as a timestamp, for the ten-minute freshness check
 // How long each leg of the load actually took, printed beside the stamps. Guessing at which of the
 // three round trips is the slow one costs a deploy per guess; the screen can just say.
@@ -102,6 +110,7 @@ async function ensureSales() {
     const t0 = Date.now();
     try {
       const reply = await baCall({ cache: 'daily' });
+      sdSheetKeep(reply.data);
       SD = { at: (reply.data && reply.data.at) || '', d: (reply.data && reply.data.d) || {} };
       SD_MS.history = Date.now() - t0;
       sdMsg('');
@@ -116,7 +125,7 @@ async function ensureSales() {
   // --- 3. behind the painted screen: Amazon's own totals, a newer nightly run?, then the live top-up ---
   // Seller Central's day totals (sdDays lays them over the Amazon channels). Not awaited: the screen is already painted,
   // and it repaints once when they arrive. At most one round trip every ten minutes, shared with the Ad Console.
-  tMatchEnsure().then(() => { if ((T_MATCH.biz || tLiveAt()) && SD.at) renderSales(); }).catch(() => { /* the workbook figures stay */ });
+  tMatchEnsure().then(() => { if ((T_MATCH.biz || tLiveAt()) && SD.at) renderSales(); if (typeof ncSoon === 'function') ncSoon(); }).catch(() => { /* the workbook figures stay */ });
   if (SD_BUSY) return;                                  // already working from an earlier visit
   SD_BUSY = (async () => {
     try {
@@ -126,6 +135,7 @@ async function ensureSales() {
       if (fromDisk) {
         try {
           const reply = await baCall({ cache: 'daily' });
+          sdSheetKeep(reply.data);
           const at = (reply.data && reply.data.at) || '';
           if (at && at !== SD.at) {
             SD = { at, d: (reply.data && reply.data.d) || {} };

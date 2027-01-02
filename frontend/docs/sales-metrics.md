@@ -644,6 +644,20 @@ Each of these is a place two screens can disagree. The ones marked "checked belo
 - Parent roll-up: Profit & Margin (pfRows), PPC & Organic (wRows) and Parent Performance (plRows) each group children on their own.
 - Weeks: PT everywhere except wWeeksList (browser date), which sets PPC & Organic's and Profit & Margin's week list.
 
+## Every day is here, and is Amazon's (Numbers Check, Ridhi and CPC)
+
+The last 35 finished US days of each brand, looked at every time Numbers Check runs (the Dashboard and the Sales Dashboard run it when their
+figures have loaded). A day that is missing or short is named on the chip, before the count of differences: "⚠ Ridhi: order sheet: no 31 Dec".
+
+| Figures | Amber when | Otherwise |
+|---|---|---|
+| Sales, from Amazon (Business Report, else the Sales API) | a day is in neither; the last read of the account failed and no sale has come in for more than 3 hours; or nothing was read for 3 hours | the totals of a whole brand are Amazon's own for every day |
+| Ads, from Amazon (matchAds, else the live read) | a day is in neither | spend, clicks, orders and ad sales as Campaign Manager has them |
+| Order sheet, which the product rows add up | a day that was over at last night's run is missing, or is more than 2 % from Amazon; or last night's run did not come | it also says how far the sheet is from Amazon over the last day, 7, 14 and 30 days |
+| Seller Central's Business Report | it is more than 4 days behind, or has a hole | one to three days late is normal |
+
+What has not loaded in the browser waits: it is never called missing, and never amber.
+
 ## The checks Numbers Check runs (per brand: Ridhi, CPC, Both)
 
 | Check | Value A | Value B | Allowed | Differs on purpose because |

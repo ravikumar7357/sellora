@@ -11,13 +11,14 @@
  *     Dashboard "Aged 181+" and storage (DASH_CALC.age)  = Inventory Age (its buckets and totals)
  *     Profit & Margin sales, its weeks (pfWeeks)         ≈ Sales Dashboard, the same days
  *   each for Ridhi, CPC and Both, and "Both = Ridhi + CPC" where a screen adds Both up on its own.
+ *   And, above them, that every finished day is here and is Amazon's (ncDayRun): a day nobody has, a sheet that is short of Amazon.
  * Reads ONLY what is loaded or cached, read-only: SD (else this browser's copy, else the nightly cache — never ensureSales' top-up),
  *   Seller Central's totals (tMatchEnsure: the matchBiz / matchAds caches), PPC & Organic's store (WEEKLY, else the Dashboard's own
  *   copy — dashLoadAds), the Ad Console's snapshot (loadTrends), Inventory Age's snapshot (loadAgeCache). NEVER wNightly, tNightly,
  *   an Amazon refresh, AI, or a write anywhere.
  * When: the screen opening, "Check again", and the Dashboard's loads landing (ncSoon, no loading of its own). window.salesCheck() runs
  *   the same checks from the console and prints them as a table.
- * Main functions: salesCheck, ncRun, ensureNcheck, ncRender, ncChipPaint, ncSoon; data NC_RULES, NC_RISKS, NC_TOL. */
+ * Main functions: salesCheck, ncRun, ncDayRun, ensureNcheck, ncRender, ncChipPaint, ncSoon; data NC_RULES, NC_RISKS, NC_TOL. */
 
 /* ---------- THE RULE BOOK: one entry per number. Keep docs/sales-metrics.md in step (tests/sales-metrics-test.js checks it). ---------- */
 // Fields: name · line (one plain sentence) · screens · source · formula · day (cut-off) · incl (what is in / out) · brand · round · fresh.
@@ -240,7 +241,7 @@ const NC_TOL = {
   defn: 'definition differs — needs a manager decision (not a bug)',
 };
 
-let NC = { at: 0, res: null, busy: null, soonT: 0, err: '', ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
+let NC = { at: 0, res: null, days: [], busy: null, soonT: 0, err: '', ov: { ads: null, daily: null, asin: null, adsAt: '', dailyAt: '', asinAt: '' }, diag: { sp: [], pm: [], days: [] } };
 const NC_VIEWS = [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']];
 const NC_BRAND = { SP: 'Ridhi', CPC: 'CPC' };   // no Shopify (19 Dec 2026, Vansh — a deliberate change)
 const ncEsc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -336,6 +337,102 @@ function ncOvDays(b) {
     const c = cell(d), cost = a => (a ? Number(a[2]) || 0 : 0), sales = a => (a ? Number(a[3]) || 0 : 0);
     c.sp = ncR2(cost(k.sp)); c.sb = ncR2(cost(k.sb)); c.sd = ncR2(cost(k.sd));
     c.adSales = ncR2(sales(k.sp) + sales(k.sb) + sales(k.sd)); c.ad = 'matchAds';
+  });
+  return out;
+}
+
+/* ---------- EVERY FINISHED DAY IS HERE, AND IS AMAZON'S (2 Jan 2027) ----------
+ * The checks above compare two screens; a day BOTH lack passes them all. On 1 Jan 2027 Ridhi's order sheet had no 31 Dec (its own read of
+ * Amazon had stopped), and nothing said so. So every run also looks at the last NC_DAYS finished US days, each brand on its own, from what is
+ * loaded (nothing is asked of Amazon):
+ *   sales   every day has Amazon's own sales (tAmzDays: the Business Report's, else the Sales API's), and Amazon still answers
+ *   ads     every day has Amazon's ad figures (matchAds, else the live read)
+ *   sheet   the order sheets, which the product rows add up, hold every day last night's run could hold, each within NC_SHEET_OFF % of Amazon
+ *   report  Seller Central's Business Report is not more than NC_LATE days behind
+ * → rows [{ id, name, brand, status: 'ok' | 'warn' | 'wait' (not loaded: never called missing), result, say, chip }]. */
+const NC_DAYS = 35, NC_LATE = 4, NC_SHEET_OFF = 2;
+// Days in words: "29 Dec to 31 Dec, 2 Jan", at most three runs of them.
+function ncDayTxt(days) {
+  const runs = [];
+  days.slice().sort().forEach(d => { const r = runs[runs.length - 1]; if (r && sdShift(r[1], 1) === d) r[1] = d; else runs.push([d, d]); });
+  const left = runs.slice(3).reduce((n, r) => n + Math.round((Date.parse(r[1]) - Date.parse(r[0])) / 86400000) + 1, 0);
+  return runs.slice(0, 3).map(r => tDayTxt(r[0]) + (r[1] === r[0] ? '' : ' to ' + tDayTxt(r[1]))).join(', ') + (left ? ` and ${left} more` : '');
+}
+// The US day on which the nightly run wrote a cache ("2027-01-02 07:28", Indian time): every day before it was over by then. '' when not read.
+function ncRunDay(at) {
+  const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(at || '');
+  if (!m) return '';
+  const t = sdPT(Date.parse(`${m[1]}T${m[2]}:00+05:30`));
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+function ncDayRun() {
+  const out = [], today = sdToday(), yest = sdShift(today, -1);
+  // (an answer from before midnight Pacific, on a page left open, knows nothing of the day that has ended since: as if there were none)
+  const live = tLiveAt() > 0 && ADS_LIVE.pd.day === today, pd = live ? ADS_LIVE.pd : {}, readAt = tLiveAt(), hour = sdPT(readAt || Date.now()).getHours();
+  const all = Array.from({ length: NC_DAYS }, (_, i) => sdShift(today, i - NC_DAYS));
+  const pct = v => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}%`;
+  const allHere = ds => `all ${ds.length} days, to ${tDayTxt(ds[ds.length - 1])}`;
+  const sheets = SD_SHEET.at ? SD_SHEET : { at: NC.ov.dailyAt, d: NC.ov.daily || {} }, ran = ncRunDay(sheets.at);
+  ['SP', 'CPC'].forEach(b => {
+    const who = NC_BRAND[b], amz = tAmzDays(b, {}), biz = tMatchBizDays(b);
+    const put = (id, name, status, result, say, chip) => out.push({ id, name, brand: who, status, result, say, chip: chip ? `${who}: ${chip}` : '' });
+
+    // --- Amazon's sales, day by day. Without the live figures the newest days are not known to be missing: they are left out ---
+    if (ncMay('sales')) {
+      const name = 'Sales, from Amazon';
+      const look = all.filter(d => amz[d] || live || d < sdShift(today, -NC_LATE));
+      const miss = look.filter(d => !amz[d]);
+      const run = (pd.runs || {})['amazon_sales:' + b], hours = (((pd.hours || {})[b] || {}).amazon || {}).now || [];
+      const last = hours.reduce((m, h) => Math.max(m, Number(h[0])), -1);
+      const refused = !!run && run.ok === false && hour - last > 3, old = !!run && readAt - Date.parse(run.at) > 3 * 3600000;   // NaN (no time given) is not old
+      if (!Object.keys(amz).length || !look.length) put('sales', name, 'wait', 'not loaded', 'Amazon\'s day totals have not loaded in this browser yet.');
+      else if (miss.length) put('sales', name, 'warn', 'no ' + ncDayTxt(miss), 'Amazon\'s figures do not hold ' + (miss.length === 1 ? 'this day' : 'these days') + ': every total over it uses the order sheets, and is short where they lack it too.', 'no sales for ' + ncDayTxt(miss));
+      else if (old) put('sales', name, 'warn', 'not read since ' + ncHm(Date.parse(run.at)), 'Sellora reads Amazon\'s sales every 10 minutes, and has stopped: the newest day may be short.', 'Amazon\'s sales not read since ' + ncHm(Date.parse(run.at)));
+      else if (refused) put('sales', name, 'warn', 'Amazon does not answer', 'Sellora\'s last read of this account failed' + (run.at ? ' at ' + ncHm(Date.parse(run.at)) : '') + ', and no sale of the last hours has come in: the newest day may be short. Its Amazon sign-in may have run out.', 'Amazon does not answer');
+      else put('sales', name, 'ok', allHere(look), 'Each day is the Business Report\'s own, or Amazon\'s Sales API until the report holds it.');
+    }
+
+    // --- Amazon's ad figures, day by day ---
+    if ((ncAdsOk() || ncMay('trends')) && ncAdBs().includes(b)) {
+      const name = 'Ads, from Amazon';
+      const ma = ((T_MATCH.ads || {}).d || {})[b] || {}, now = ((pd.ads || {})[b] || {}).sp || {};
+      const has = d => !!((ma[d] && ma[d].sp) || now[d]);
+      const look = all.filter(d => has(d) || live || d < sdShift(today, -2)), miss = look.filter(d => !has(d));
+      if (!Object.keys(ma).length) put('ads', name, 'wait', 'not loaded', 'Amazon\'s ad totals have not loaded in this browser yet.');
+      else if (miss.length) put('ads', name, 'warn', 'no ' + ncDayTxt(miss), 'No ad spend or ad sales from Amazon for ' + (miss.length === 1 ? 'this day' : 'these days') + ': totals over it are short.', 'no ad figures for ' + ncDayTxt(miss));
+      else put('ads', name, 'ok', allHere(look), 'Spend, clicks, orders and ad sales as Campaign Manager has them.');
+    }
+
+    // --- the order sheets against Amazon, day by day ---
+    if (ncMay('sales')) {
+      const name = 'Order sheet (the product rows)', own = (sheets.d || {})[b] || {};
+      const look = ran ? all.filter(d => d < ran && amz[d]) : [];
+      const off = d => ((Number(own[d][0]) || 0) / amz[d][0] - 1) * 100;
+      const miss = look.filter(d => !own[d]), bad = look.filter(d => own[d] && amz[d][0] > 0 && Math.abs(off(d)) > NC_SHEET_OFF);
+      // what the product rows add up to against Amazon over the windows people look at, all ending yesterday
+      const win = [1, 7, 14, 30].map(n => {
+        const ds = all.slice(-n), a = ds.reduce((t, d) => t + ((amz[d] || [0])[0] || 0), 0), s = ds.reduce((t, d) => t + (Number((own[d] || [0])[0]) || 0), 0);
+        return a > 0 && ds.every(d => amz[d]) ? `${n === 1 ? 'last day' : n + ' days'} ${pct((s / a - 1) * 100)}` : '';
+      }).filter(Boolean).join(', ');
+      const part = ran && ran <= yest ? ` (${tDayTxt(yest)} was not over at last night's run: the next one completes it)` : '';
+      const say = 'The product rows of Product Performance, PPC & Organic, Sales Analysis and Profit & Margin add up this sheet' + (win ? `. Against Amazon: ${win}${part}.` : '.');
+      const worst = bad.slice().sort((x, y) => Math.abs(off(y)) - Math.abs(off(x)))[0];
+      if (!ran || !Object.keys(own).length || !look.length) put('sheet', name, 'wait', 'not loaded', 'Last night\'s order sheets have not loaded in this browser yet.');
+      else if (ran < yest) put('sheet', name, 'warn', 'last run ' + sheets.at.slice(0, 10), 'Last night\'s run has not come: the sheets stop before ' + tDayTxt(ran) + ' ended. ' + say, 'last night\'s run has not come');
+      else if (miss.length || bad.length) {
+        const gaps = [miss.length ? 'no ' + ncDayTxt(miss) : '', bad.length ? `${tDayTxt(worst)} ${pct(off(worst))}` + (bad.length > 1 ? `, ${bad.length - 1} more day${bad.length === 2 ? '' : 's'} off` : '') : ''].filter(Boolean).join('; ');
+        put('sheet', name, 'warn', gaps, say, 'order sheet: ' + gaps);
+      } else put('sheet', name, 'ok', allHere(look), `Each day is within ${NC_SHEET_OFF}% of Amazon. ` + say);
+    }
+
+    // --- Seller Central's own report: a day or two late is normal ---
+    if (ncMay('sales')) {
+      const name = 'Seller Central\'s Business Report', due = all.filter(d => d <= sdShift(today, -NC_LATE)), miss = due.filter(d => !biz[d]);
+      const end = Object.keys(biz).sort().pop() || '';
+      if (!end) put('report', name, 'wait', 'not loaded', 'It has not loaded in this browser yet.');
+      else if (miss.length) put('report', name, 'warn', end < miss[0] ? 'stops at ' + tDayTxt(end) : 'no ' + ncDayTxt(miss), 'It is usually one to three days late. Until it comes, sales and units are Amazon\'s live ones; order items and sessions of those days wait for it.', end < miss[0] ? `Amazon's report stops at ${tDayTxt(end)}` : `Amazon's report has no ${ncDayTxt(miss)}`);
+      else put('report', name, 'ok', 'to ' + tDayTxt(end), 'It is usually one to three days late; the days after it are Amazon\'s live ones.');
+    }
   });
   return out;
 }
@@ -651,8 +748,10 @@ async function ncLoad() {
   const jobs = [];
   if (ncMay('sales')) jobs.push((async () => {
     if (typeof SD_BUSY !== 'undefined' && SD_BUSY) { try { await SD_BUSY; } catch (e) { /* the saved copy stays */ } }
-    if (!SD.at && !sdLoadLocal()) {
-      const reply = await baCall({ cache: 'daily' });                 // the nightly history, a cache read
+    if (!SD.at) sdLoadLocal();
+    if (!SD.at || !SD_SHEET.at) {
+      const reply = await baCall({ cache: 'daily' }).catch(e => { if (!SD.at) throw e; return null; });   // the nightly history, a cache read
+      sdSheetKeep(reply && reply.data);
       if (!SD.at && reply && reply.data && reply.data.at) SD = { at: reply.data.at, d: reply.data.d || {} };
     }
     await tMatchEnsure();                                             // Seller Central's totals: two cache reads
@@ -686,6 +785,7 @@ async function salesCheck(opts) {
     try {
       if (!opts.noLoad) await ncLoad();
       NC.res = ncRun();
+      NC.days = ncDayRun();
       NC.at = Date.now();
       NC.err = '';
     } catch (e) {
@@ -698,6 +798,7 @@ async function salesCheck(opts) {
     if (!opts.quiet && typeof console !== 'undefined' && console.table && NC.res) {
       console.table(NC.res.map(r => ({ check: r.name, brand: r.view, A: r.a ? r.a.label + ' ' + r.a.v : '', B: r.b ? r.b.label + ' ' + r.b.v : '',
         diff: r.diff, pct: r.pct == null ? '' : r.pct.toFixed(2) + '%', result: r.status, why: r.why })));
+      console.table(NC.days.map(r => ({ brand: r.brand, days: r.name, result: r.status, found: r.result, why: r.say })));
       [['Sponsored Products, week by week', NC.diag.sp], ['Profit & Margin vs Sales Dashboard, week by week', NC.diag.pm], ['Seller Central vs workbook, by day', (NC.diag.days || []).slice(0, 12)]]
         .forEach(([t, rows]) => { if (rows && rows.length) { console.log(t); console.table(rows); } });
     }
@@ -719,13 +820,15 @@ function ncChipPaint() {
   ['ncChipDash', 'ncChipSd'].forEach(id => {
     const el = $(id);
     if (!el) return;
-    const c = ncCounts(NC.res);
-    const ran = NC.res && (c.ok + c.info + c.warn) > 0;
+    const c = ncCounts(NC.res), late = (NC.days || []).filter(r => r.status === 'warn');
+    const ran = NC.res && (c.ok + c.info + c.warn + late.length) > 0;
     if (!ncMay('ncheck') || !ran) { el.hidden = true; return; }
     el.hidden = false;
-    el.classList.toggle('is-warn', c.warn > 0);
-    el.textContent = c.warn ? `⚠ ${c.warn} difference${c.warn === 1 ? '' : 's'}` : `🔒 Numbers checked ✓ ${ncHm(NC.at)}`;
-    el.title = c.warn
+    el.classList.toggle('is-warn', c.warn + late.length > 0);
+    // a day that is missing or short comes first, in words; the rest are counted
+    const more = late.length - 1 + c.warn;
+    el.textContent = late.length ? `⚠ ${late[0].chip}${more ? ` +${more}` : ''}` : c.warn ? `⚠ ${c.warn} difference${c.warn === 1 ? '' : 's'}` : `🔒 Numbers checked ✓ ${ncHm(NC.at)}`;
+    el.title = late.length ? `${late.map(r => r.chip).join('\n')}${c.warn ? `\n${c.warn} number${c.warn === 1 ? '' : 's'} differ between screens` : ''}\nOpen Numbers Check` : c.warn
       ? `${c.warn} number${c.warn === 1 ? '' : 's'} differ between screens — open Numbers Check`
       : `Every number compared matched (${c.ok} exact, ${c.info} differ on purpose) — open Numbers Check`;
   });
@@ -778,7 +881,17 @@ async function ensureNcheck() {
   ncRender();
   await salesCheck({ quiet: true });
 }
-// Draw the screen: summary cards, the checks table, the rule book.
+// The days: one row per brand and source.
+function ncDaysHtml() {
+  const rows = NC.days || [];
+  if (!rows.length) return '';
+  const mark = { ok: ['is-ok', '✓'], warn: ['is-warn', '⚠'], wait: ['is-skip', '—'] };
+  return `<section class="nc-sec"><h2>Every day is here, and is Amazon's</h2><p class="muted">The last ${NC_DAYS} finished US days, each brand on its own. The totals of a whole brand are Amazon's own; the product rows add up the order sheets.</p>
+      <div class="nc-scroll"><table class="nc-tbl"><thead><tr><th>Brand</th><th>Figures</th><th>Result</th><th>What it means</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="is-${r.status === 'wait' ? 'skip' : r.status}"><td>${ncEsc(r.brand)}</td><td><span class="nc-name">${ncEsc(r.name)}</span></td>`
+    + `<td><span class="nc-mark ${mark[r.status][0]}">${mark[r.status][1]} ${ncEsc(r.result)}</span></td><td class="nc-why">${ncEsc(r.say)}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
+// Draw the screen: summary cards, the days, the checks table, the rule book.
 function ncRender() {
   const root = $('ncPane');
   if (!root) return;
@@ -828,6 +941,7 @@ function ncRender() {
       ${kpi(c.warn ? 'is-warn' : '', '⚠ Differing', NC.res ? ncNum(c.warn) : '—', 'outside the allowed gap')}
       ${kpi('', 'Last checked', NC.at ? ncHm(NC.at) : busy ? '…' : '—', NC.at ? new Date(NC.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · this browser' + (c.skip ? ` · ${c.skip} not loaded / no access` : '') + (c.note ? ` · ${c.note} shown only` : '') + (c.defn ? ` · ${c.defn} definition differs` : '') : 'checking…')}
     </div>
+    ${ncDaysHtml()}
     <section class="nc-sec"><h2>Checks</h2><p class="muted">Ridhi, CPC and Both. "Explained" means the gap is the documented reason on the right and within the allowed gap.</p>
       <div class="nc-scroll"><table class="nc-tbl"><thead><tr><th>Brand</th><th class="num">Value A</th><th class="num">Value B</th><th class="num">Difference</th><th class="num">%</th><th>Result</th><th>Why</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="muted">${busy ? 'Checking…' : 'Not checked yet.'}</td></tr>`}</tbody></table></div></section>
