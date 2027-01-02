@@ -715,16 +715,31 @@ async function alStoreLoad() {
   try {
     const snap = await getDoc(doc(db, AL_DOC[0], AL_DOC[1]));
     const s = snap.exists() ? snap.data() : {};
-    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}), settings: Object.assign({}, local.settings, s.settings || {}), setBy: s.setBy || '', setAt: s.setAt || 0 };
+    AL.store = { marks: Object.assign({}, local.marks, s.marks || {}), settings: alLevelsOf(s, local), setBy: s.setBy || '', setAt: s.setAt || 0 };
   } catch (e) { AL.store = Object.assign({ marks: {}, settings: {} }, local); AL.storeNote = 'Saved in this browser only (the shared copy could not be read).'; }
 }
+/* THE SHARED LEVELS (2 Jan 2027; Sales Alerts' own and the Forecast's). The shared copy is written field by field, and a level at its default used to
+ * be left out of a save: 45 typed back to 60 was 60 here, and stayed 45 for everybody else. So a save now writes every level that was CHANGED here,
+ * by its value, a default too, and none that was not: two people who change two levels both keep theirs.
+ * alLevels: { level: value } for the boxes that hold another number than the level in use (a box left empty changes nothing).
+ * alLevelsOf: the levels in use, from the shared copy s and this browser's. Once anybody has saved levels, those are the ones: this browser's old copy no
+ * longer shows a level of its own beside them. Only what could not be saved for everybody (own) stays on top, as the page said when it was saved. */
+function alLevels(def, used, boxes, name, tidy, max) {
+  const now = Object.assign({}, def, used), put = {};
+  document.querySelectorAll(boxes).forEach(box => {
+    const k = box.dataset[name], v = tidy ? tidy(Number(box.value)) : Number(box.value);
+    if (k in def && String(box.value).trim() !== '' && isFinite(v) && v >= 0 && !(v > max) && v !== now[k]) put[k] = v;
+  });
+  return put;
+}
+const alLevelsOf = (s, local) => Object.assign({}, s.setAt ? {} : local.settings, s.settings, local.own);
 /** Save a change (marks or settings), shared when allowed, else in this browser — and say which. */
 async function alStoreSave(patch) {
-  const local = alLsGet() || { marks: {}, settings: {} };
+  const local = Object.assign({ marks: {}, settings: {} }, alLsGet());
   if (patch.marks) Object.assign(local.marks, patch.marks);
-  if (patch.settings) local.settings = patch.settings;
+  if (patch.settings) { local.own = Object.assign({}, local.own, patch.settings); local.settings = AL.store.settings; patch = Object.assign({}, patch, { settings: local.own }); }
   alLsSet(local);
-  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; }
+  try { await setDoc(doc(db, AL_DOC[0], AL_DOC[1]), patch, { merge: true }); AL.storeNote = ''; if (patch.settings) { delete local.own; alLsSet(local); } }
   catch (e) { AL.storeNote = 'Saved in this browser only — the shared copy could not be written (' + saveErrWhy(e) + ').'; }
 }
 const alWho = () => (typeof ME !== 'undefined' && ME && ME.email) || 'this browser';
@@ -1033,9 +1048,9 @@ function alStart() {
     }
     if (act === 'csv') { alCsvDownload(alFor(AL.brand)); return; }
     if (act === 'save-set' || act === 'reset-set') {
-      const s = {};
-      if (act === 'save-set') document.querySelectorAll('#alPane [data-al-set]').forEach(inp => { const v = Number(inp.value); if (isFinite(v) && v >= 0 && v !== AL_DEF[inp.dataset.alSet]) s[inp.dataset.alSet] = v; });
-      AL.store.settings = s; AL.store.setBy = alWho(); AL.store.setAt = Date.now();
+      const s = act === 'save-set' ? alLevels(AL_DEF, AL.store.settings, '#alPane [data-al-set]', 'alSet') : Object.assign({}, AL_DEF);
+      if (!Object.keys(s).length && !(alLsGet() || {}).own) { AL.msg = 'Nothing to save: no level was changed.'; alRender(); return; }
+      AL.store.settings = Object.assign({}, AL.store.settings, s); AL.store.setBy = alWho(); AL.store.setAt = Date.now();
       await alStoreSave({ settings: s, setBy: AL.store.setBy, setAt: AL.store.setAt });
       AL.msg = AL.storeNote || 'Settings saved.';
       alRender(); alRepaintElsewhere();
