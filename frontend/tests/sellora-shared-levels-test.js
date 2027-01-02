@@ -3,8 +3,8 @@
  * (vendor/erp-data/build.js setDoc with merge: every leaf by itself, an empty map in place of what was there).
  *   a level typed back to its default is the default for everybody · two people who change two levels both keep theirs · "Back to defaults" too ·
  *   an empty box, a word or an unchanged box saves nothing · a level that could not be shared stays here and goes with the next save ·
- *   "Try again" beside a save or a read that failed, also after a reload, for levels and for dismissed alerts.
- *   node tests/sellora-shared-levels-test.js */
+ *   "Try again" beside a save or a read that failed, also after a reload, for levels and for dismissed alerts ·
+ *   the Forecast says when 60 days is only a default, and typing 60 sets it.   node tests/sellora-shared-levels-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
@@ -33,7 +33,7 @@ function pc(who, ls) {
     db: {}, doc: (d, a, b) => a + '/' + b, pkRetryBtn: id => `<button type="button" class="sta-btn sm" data-pkretry="${id}">Try again</button>`,      // core/page-kit.js: its own press is pkTryAgain
     getDoc: async k => { if (OFF) throw Object.assign(new Error('x'), { code: 'unavailable' }); return { exists: () => k in DB, data: () => copy(DB[k]) }; },
     setDoc: async (k, v, o) => { if (OFF) throw Object.assign(new Error('x'), { code: 'unavailable' }); WRITES.push([k, copy(v)]); if (o && o.merge) merge(DB[k] || (DB[k] = {}), copy(v)); else DB[k] = copy(v); } });
-  vm.runInContext(CODE + '\n;this.__x = { AL, FO, AL_DEF, FO_DEF, alStart, foStart, alStoreLoad, foStoreLoad, alAgain, foAgain, foBarHtml };', ctx);
+  vm.runInContext(CODE + '\n;this.__x = { AL, FO, AL_DEF, FO_DEF, alStart, foStart, alStoreLoad, foStoreLoad, alAgain, foAgain, foBarHtml, foSetHtml, foUnsetHtml, foCompute };', ctx);
   const X = ctx.__x;
   X.alStart(); X.foStart();
   const PAGE = { fo: ['foAct', 'foSet'], al: ['alAct', 'alSet'] };
@@ -42,7 +42,8 @@ function pc(who, ls) {
     lead: k => Object.assign({}, X.FO_DEF, X.FO.store.settings)[k], level: k => Object.assign({}, X.AL_DEF, X.AL.store.settings)[k],
     press: async (page, act, typed) => {          // the boxes as the page draws them: the levels in use, and what was typed over them
       const used = page === 'fo' ? Object.assign({}, X.FO_DEF, X.FO.store.settings) : Object.assign({}, X.AL_DEF, X.AL.store.settings);
-      boxes = Object.keys(used).map(k => ({ dataset: { [PAGE[page][1]]: k }, value: String(typed && k in typed ? typed[k] : used[k]) }));
+      const un = k => page === 'fo' && k !== 'soon' && !(k in X.FO.store.settings);      // (a lead time nobody typed: an empty box)
+      boxes = Object.keys(used).map(k => ({ dataset: Object.assign({ [PAGE[page][1]]: k }, un(k) && { unset: '1' }), value: String(typed && k in typed ? typed[k] : un(k) ? '' : used[k]) }));
       const t = { dataset: { [PAGE[page][0]]: act }, disabled: false, closest: q => (page === 'fo' ? q === '#paneFcast' || /data-fo-act/.test(q) : /#alPane/.test(q)) ? t : null, matches: () => false };
       for (const f of on) await f({ target: t, preventDefault() {} });
     } });
@@ -137,6 +138,19 @@ function pc(who, ls) {
     ok('a dismissed alert that was not shared: still dismissed here, and said', A2.AL.store.marks['SP|P|2026-11-01'].a === 'dismiss' && /not saved for everybody yet/.test(A2.AL.storeNote), A2.AL.storeNote);
     await A2.alAgain();
     ok('…"Try again" shares the mark and no level', DB['history/salesalerts'].marks['SP|P|2026-11-01'].by === 'a@x' && !('settings' in DB['history/salesalerts']) && A2.AL.storeNote === '', DB['history/salesalerts']);
+  }
+  console.log('== Forecast: 60 days that nobody has typed ==');
+  {
+    Object.keys(DB).forEach(k => delete DB[k]);
+    const A = await pc('a@x').open(), B = await pc('b@x').open();
+    const box = (X, k) => (new RegExp('<label class="fo-setl">(?:(?!</label>).)*data-fo-set="' + k + '".*?</label>').exec(X.foSetHtml()) || [''])[0];
+    const hero = (X, brand, un) => X.foUnsetHtml({ brand, leadUnset: un }).replace(/<[^>]+>/g, '');
+    ok('the settings: "60 days, not set yet" on both, the box empty; "soon" as before', ['leadSP', 'leadCPC'].every(k => /60 days, not set yet/.test(box(A, k)) && /value="" placeholder="60" data-unset="1"/.test(box(A, k))) && /value="30"/.test(box(A, 'soon')) && !/not set/.test(box(A, 'soon')), box(A, 'leadSP'));
+    ok('beside the headline: one brand, one of two, both', hero(A, 'SP', ['SP']) === ' · lead time 60 days, not set yet Set it' && hero(A, 'ALL', ['CPC']) === ' · CPC lead time 60 days, not set yet Set it' && hero(A, 'ALL', ['SP', 'CPC']) === ' · lead time 60 days, not set yet Set it' && hero(A, 'SP', []) === '', [hero(A, 'SP', ['SP']), hero(A, 'ALL', ['CPC'])]);
+    ok('…the forecast itself knows it, and still counts with 60', JSON.stringify(A.foCompute({ weekly: { rows: { K1: { brand: 'SP', weeks: { '2026-11-15': { u: 5 } } } } }, today: '2026-11-25', brand: 'ALL', settings: { leadCPC: 50 }, now: 0 }).leadUnset) === '["SP"]');
+    await A.press('fo', 'save-set', { leadSP: 60 });
+    await B.open();
+    ok('somebody types 60 for Ridhi: it is set now, for everybody, and CPC still is not', DB['history/forecast'].settings.leadSP === 60 && !('leadCPC' in DB['history/forecast'].settings) && !/not set/.test(box(B, 'leadSP')) && /value="60"/.test(box(B, 'leadSP')) && /not set yet/.test(box(B, 'leadCPC')), DB['history/forecast']);
   }
   console.log('== the marks of Sales Alerts are saved as before ==');
   {

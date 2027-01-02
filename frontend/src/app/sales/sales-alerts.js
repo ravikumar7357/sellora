@@ -734,14 +734,15 @@ async function alAgain() {
 /* THE SHARED LEVELS (2 Jan 2027; Sales Alerts' own and the Forecast's). The shared copy is written field by field, and a level at its default used to
  * be left out of a save: 45 typed back to 60 was 60 here, and stayed 45 for everybody else. So a save now writes every level that was CHANGED here,
  * by its value, a default too, and none that was not: two people who change two levels both keep theirs.
- * alLevels: { level: value } for the boxes that hold another number than the level in use (a box left empty changes nothing).
+ * alLevels: { level: value } for the boxes that hold another number than the level in use (a box left empty changes nothing; in a box that was drawn
+ * empty, data-unset, its default counts too: typing it is how somebody says that it is right).
  * alLevelsOf: the levels in use, from the shared copy s and this browser's. Once anybody has saved levels, those are the ones: this browser's old copy no
  * longer shows a level of its own beside them. Only what could not be saved for everybody (own) stays on top, as the page said when it was saved. */
 function alLevels(def, used, boxes, name, tidy, max) {
   const now = Object.assign({}, def, used), put = {};
   document.querySelectorAll(boxes).forEach(box => {
     const k = box.dataset[name], v = tidy ? tidy(Number(box.value)) : Number(box.value);
-    if (k in def && String(box.value).trim() !== '' && isFinite(v) && v >= 0 && !(v > max) && v !== now[k]) put[k] = v;
+    if (k in def && String(box.value).trim() !== '' && isFinite(v) && v >= 0 && !(v > max) && (v !== now[k] || box.dataset.unset)) put[k] = v;
   });
   return put;
 }

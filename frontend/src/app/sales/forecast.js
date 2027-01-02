@@ -42,6 +42,7 @@ const FO_M = { base: 8, minBase: 4, back: 12, spike: 2, oosWeek: 0.25, oosMinWee
   seasonMinWeek: 50, seasonWorse: 1.15, trendShrink: 0.5, trendCap: 0.04, damp: 0.8, gateWeeks: 8, gateUnits: 3, test: 8, floor: 0.1,
   far: 1.25, z: 1.28, high: 0.2, med: 0.4, notSelling: 2, hist: 26, ahead: 26, chartAhead: 13 };
 const FO_DEF = { leadSP: 60, leadCPC: 60, soon: 30 };
+const foLeadUnset = (S, b) => (S || {})[b === 'CPC' ? 'leadCPC' : 'leadSP'] == null;      // nobody has typed this brand's lead time: 60 days is only our guess
 const FO_SET = [
   ['leadSP', 'Ridhi lead time (days)', 'from ordering to stock selling at Amazon'],
   ['leadCPC', 'CPC lead time (days)', 'from ordering to stock selling at Amazon'],
@@ -336,7 +337,7 @@ function foCompute(o) {
   const stockAt = brands.map(b => (o.stock && o.stock[b] && String(o.stock[b].at || '').slice(0, 10)) || (o.age && o.age[b] && o.age[b].at ? String(o.age[b].at).slice(0, 10) : '')).filter(Boolean).sort()[0] || '';
   const kidsAll = fams.flatMap(f => f.kids);
   const inbUnknown = kidsAll.some(k => k.stock != null) && !kidsAll.some(k => k.inbound != null);
-  return { ok: true, brand: o.brand, settings: S, today, last, L, weeks, fams, inbUnknown,
+  return { ok: true, brand: o.brand, settings: S, leadUnset: brands.filter(b => foLeadUnset(o.settings, b)), today, last, L, weeks, fams, inbUnknown,
     head: { mid: mid30, lo: mid30 * (1 - eAgg), hi: mid30 * (1 + eAgg), e: eAgg, n: withFc.length, blocks: blocks.length },
     acc, asOf: { sales: last, run: (days && days.at) || (o.weekly && o.weekly.at) || '', stock: stockAt },
     seasonHeld: brands.some(b => !!lyIdx[b]) };
@@ -617,15 +618,22 @@ function foBarHtml() {
 function foSetHtml(r) {
   const S = Object.assign({}, FO_DEF, FO.store.settings || {});
   const by = FO.store.setBy ? ` Last changed by ${alEsc(FO.store.setBy)} on ${alDay(new Date(FO.store.setAt).toISOString().slice(0, 10))}.` : '';
-  return `<section class="fo-set" id="foSet"${FO.setOpen ? '' : ' hidden'} aria-label="Settings"><div class="fo-sets">${FO_SET.map(([k, t, h]) => `<label class="fo-setl"><span>${alEsc(t)}<small>${alEsc(h)}</small></span><input type="number" min="0" max="365" step="1" data-fo-set="${k}" value="${S[k]}"></label>`).join('')}</div>`
+  return `<section class="fo-set" id="foSet"${FO.setOpen ? '' : ' hidden'} aria-label="Settings"><div class="fo-sets">${FO_SET.map(([k, t, h]) => { const un = k !== 'soon' && (FO.store.settings || {})[k] == null; return `<label class="fo-setl"><span>${alEsc(t)}<small>${alEsc(h)}${un ? ` · <b>${S[k]} days, not set yet</b>` : ''}</small></span><input type="number" min="0" max="365" step="1" data-fo-set="${k}" ${un ? `value="" placeholder="${S[k]}" data-unset="1"` : `value="${S[k]}"`}></label>`; }).join('')}</div>`
     + `<div class="fo-btns"><button type="button" class="fo-btn is-main" data-fo-act="save-set">Save</button><button type="button" class="fo-btn" data-fo-act="reset-set">Back to defaults</button></div>`
     + `<p class="fo-asof">Shared with everyone who opens Forecast.${by}${FO.storeNote ? ' ' + alEsc(FO.storeNote) : ''}</p></section>`;
+}
+// "lead time 60 days, not set yet" beside the headline, for the brands on view, with the way to set it
+function foUnsetHtml(r) {
+  const un = r.leadUnset || [];
+  if (!un.length) return '';
+  const who = un.length === (r.brand === 'ALL' ? 2 : 1) ? '' : FO_BRAND[un[0]] + ' ';
+  return ` · <b class="fo-unset">${who}lead time ${FO_DEF.leadSP} days, not set yet</b> <button type="button" class="fo-link" data-fo-act="settings">Set it</button>`;
 }
 function foHeroHtml(r) {
   const h = r.head;
   const when = foWhen(r.asOf.run, FO.at);
   return `<section class="fo-hero"><h2 class="fo-hl">Next 30 days: <span class="fo-cu" data-to="${Math.round(h.mid)}">~${foN(h.mid)}</span> units <span class="fo-hl-r">(${foRng(h.lo, h.hi)})</span></h2>`
-    + `<p class="fo-sub">updated ${alEsc(when)} · Amazon data is 1–2 days late · sales up to ${alDay(r.last)} (US Pacific)${r.asOf.stock ? ' · stock as of ' + alDay(r.asOf.stock) : ' · no stock data'} · ${AL_NF.format(h.n)} famil${h.n === 1 ? 'y' : 'ies'} with enough history</p>${r.inbUnknown ? '<p class="fo-warn" role="note">Stock on the way isn\'t counted yet — check shipments in Seller Central before reordering.</p>' : ''}</section>`;
+    + `<p class="fo-sub">updated ${alEsc(when)} · Amazon data is 1–2 days late · sales up to ${alDay(r.last)} (US Pacific)${r.asOf.stock ? ' · stock as of ' + alDay(r.asOf.stock) : ' · no stock data'}${foUnsetHtml(r)} · ${AL_NF.format(h.n)} famil${h.n === 1 ? 'y' : 'ies'} with enough history</p>${r.inbUnknown ? '<p class="fo-warn" role="note">Stock on the way isn\'t counted yet — check shipments in Seller Central before reordering.</p>' : ''}</section>`;
 }
 const foDot = st => `<i class="fo-dot st-${st}" aria-hidden="true"></i>`;
 function foChipsHtml(r, shown) {
@@ -717,7 +725,7 @@ function foTrustHtml(r) {
   return `<footer class="fo-trust"><h3>How this forecast works</h3><ol>`
     + `<li>Each family's usual week = its last 8 weeks, the newest counting most — weeks it was out of stock or suppressed are skipped, so a stock-out never reads as low demand.</li>`
     + `<li>Last year's same weeks for the brand lift or lower it (never more than 2× or under ½×), plus a small, damped trend; every product is first tested blind on its last 8 weeks, and that test sets how wide its range is.</li>`
-    + `<li>Stock (available + on the way, when the stock data has it) is used up at the HIGH end of the range: 🔴 when it lasts less than the lead time (Ridhi ${Number(r.settings.leadSP)} days, CPC ${Number(r.settings.leadCPC)} days), 🟡 within ${Number(r.settings.soon)} days after.</li></ol>`
+    + `<li>Stock (available + on the way, when the stock data has it) is used up at the HIGH end of the range: 🔴 when it lasts less than the lead time (Ridhi ${Number(r.settings.leadSP)} days${foLeadUnset(FO.store.settings, 'SP') ? ', not set yet' : ''}, CPC ${Number(r.settings.leadCPC)} days${foLeadUnset(FO.store.settings, 'CPC') ? ', not set yet' : ''}), 🟡 within ${Number(r.settings.soon)} days after.</li></ol>`
     + `<p class="fo-acc">Accuracy last 8 weeks: <b class="num">${r.acc == null ? '—' : foPct(r.acc)}</b> <span class="muted">(a family's 30-day total against what it really sold, tested blind)${r.head.blocks ? ` · whole ${FO_BRAND[r.brand]} ${foPct(r.head.e)}` : ''}</span></p>`
     + `<p class="fo-asof">Sales up to ${alDay(r.last)} · weekly history ${alDay(r.weeks[0])}–${alDay(alAdd(r.L, 6))}${r.seasonHeld ? '' : ' · last year not held: no season'}</p></footer>`;
 }
