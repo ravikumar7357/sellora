@@ -48,8 +48,8 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
 7. **`asin` is not trimmed** (only `sku` and `fnsku` are); `product` is cut to 90 characters.
 8. **`inb`** is on a row only when the report has at least one of `inbound-working`, `inbound-shipped`,
    `inbound-received`/`inbound-receiving`; a missing one of the three reads 0. `inbCols` holds `''` for a missing one.
-9. **Rows** are sorted by `total` (the age columns added up), biggest first, ties in the report's order; only the first
-   3,000 are sent, while `total` counts all of them.
+9. **Rows** are sorted by `total` (the age columns added up), biggest first, ties in the report's order. Apps Script sends only the
+   first 3,000, while `total` counts all of them; **since 2 Jan 2027 new Sellora sends every row** (`tools/parity.ts` compares the first 3,000).
 10. **The catalog failing** (or no database) is not an error: every `parent` is `''`, and a note goes to the log.
 11. **Error texts** are cut: `age:create` at 400 characters, the report at 300, the document at 200 (after `'document: '`).
 

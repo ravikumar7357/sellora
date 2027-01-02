@@ -903,9 +903,10 @@
     </div>
 
     <div id="ageResult" class="hide">
+      <div id="ageUnread" class="hide"></div>
       <div id="ageKpis" class="ag-boxes"></div>
       <div id="ageMix" class="card ag-card ag-mix"></div>
-      <div class="card ag-card ag-tcard">
+      <div class="card ag-card ag-tcard" id="ageCard">
         <div class="ag-thead">
           <div class="tt"><b id="ageTitle">Every parent ASIN</b><small id="ageSub"></small></div>
           <div class="seg ag-seg" id="ageFocusSeg" role="group" aria-label="Show">
@@ -916,6 +917,7 @@
           </div>
         </div>
         <div class="ag-wrap"><table class="xl ag-tbl" id="ageTable"></table></div>
+        <div id="ageTablePg"></div>
       </div>
     </div>
   </div><!-- /paneAge -->
