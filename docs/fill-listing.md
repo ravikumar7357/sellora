@@ -102,12 +102,10 @@ Until a timer is split, nothing changes for it. CLAUDE.md rules 4 and 12 allow t
 | Timer today | New sales timer | Sales caches (into `MIRROR_SKIP` at its switch) | PPC caches that stay mirrored | Code |
 |---|---|---|---|---|
 | match | `matchbiz` | matchBiz | matchAds | `modules/ads/timers/match.ts` |
-| nightly | `nightlySales` | daily, weekly, dailyAsin, sessions | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement | `modules/ads/timers/nightly.ts` |
-| v2 | `v2sales` | v2_weekly, v2_dailyAsin | v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/v2.ts` |
+| nightly + v2 | `nightlysales` | daily, weekly, dailyAsin, v2_weekly, v2_dailyAsin | ads, adsAsin, adsAsinDay, srchTerm, targeting, adGroup, placement, sessions; v2_adsAsin, v2_adsAsinDay | `modules/ads/timers/nightly-sales.ts` |
 | live | `liveSales` | recent, monthWip, monthAsin, amzPage, amzWip | adsDay, plus the Live vs Last Year snapshot and the months copy | `modules/sales/timers/job.ts` (registered in `modules/ads/timers/jobs.ts`) |
 
-**Order:** 1. matchBiz. 2. the nightly, then v2 a day later (v2 follows the nightly's pass and checks against its
-`weekly`). 3. live.
+**Order:** matchBiz (switch 1) and the product sales (switch 2) in either order, then live (switch 3).
 
 **Switch 1, matchBiz (split done: `match` = matchAds, `matchbiz` = matchBiz).** The line for `/opt/sellora/.env` (the
 code keeps it in `backend/src/modules/ads/timers/sales-from-amazon.ts`, and a test checks this page names it):
@@ -128,6 +126,40 @@ MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwSco
   one mirror pass), or, after checking the 429 count, `sudo /opt/sellora/sellora adsjobs matchbiz --allow-first-fill`
   (8 reports, 3 asks a tick, once).
 
+**Switch 2, the product sales (`nightlysales`, 2 Jan 2027: one timer for the sales halves of the nightly and of v2).** It adds up Sellora's own
+orders, which Sellora already pulls from Amazon (`ORDERS_SOURCE=amazon`), instead of the order sheets another app fills. **No Amazon report of its
+own**; the orders pull asks for one orders report more a day per brand, half an hour after US midnight, so that yesterday is whole soon after it
+ended. Two passes a day: in the morning (05:00 in India), and after that pull (about 14:00 to 15:00 in India). What changes on the pages: the
+single products' sales, units and order items, in Product Performance, PPC & Organic, Parent Performance, Profit & Margin, Sales Alerts, the
+Forecast and Variation Insights. `sessions` stays a copy.
+
+1. **A look first** (side copies only, no Amazon call), after about 12:00 in India, when old Sellora's own passes of the day are over:
+   ```
+   sudo /opt/sellora/sellora adsjobs nightlysales --until-done
+   ```
+   Its first line says `SIDE RUN`. Its last one must say `phase done` and how far the new figures are from the ones there, such as
+   `last 30 finished days against the figures there: Ridhi +0.3%, CPC -0.1%`. Within 1% is right; a brand whose sheet lacks days reads higher. If it
+   says `HELD`, stop here and pass on what follows it. Figure by figure: `sudo /opt/sellora/sellora parity --side batch-sales-2` (the newest days may
+   differ: the sheets and the orders were read at different hours).
+2. Add the five names to the end of the `MIRROR_SKIP=` line in `/opt/sellora/.env` (the first line does nothing when they are there already):
+   ```
+   sudo grep -q '^MIRROR_SKIP=.*dailyAsin' /opt/sellora/.env || sudo sed -i 's/^MIRROR_SKIP=.*/&,daily,weekly,dailyAsin,v2_weekly,v2_dailyAsin/' /opt/sellora/.env
+   sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+   ```
+   The second line shows it: **all five must be at its end**. With fewer, the mirror stops copying them and nothing builds them.
+3. **Restart with the same image:** `sudo /opt/sellora/deploy-sellora.sh "$(cat /opt/sellora/.last_good)"`.
+4. `sudo /opt/sellora/sellora adsjobs status`: `nightlysales` says `LIVE`; `nightly` and `v2` stay `WAITING`. Within 20 minutes it says
+   `published …`.
+
+It never publishes less than what is there: a brand with no orders, a finished day gone, or the last 30 finished days more than 3% lower, and the
+figures stay as they are; `adsjobs status` says `HELD` and why.
+
+**Kill switch for switch 2:** take the five names out, look, and restart as in step 3. The mirror copies the five caches again at its next pass.
+```
+sudo sed -i 's/,daily,weekly,dailyAsin,v2_weekly,v2_dailyAsin//' /opt/sellora/.env
+sudo grep '^MIRROR_SKIP=' /opt/sellora/.env
+```
+
 **Each switch, on the droplet:**
 
 1. `sudo nano /opt/sellora/.env`: add that step's names to the end of the `MIRROR_SKIP=` line, keeping the six listing
@@ -137,8 +169,7 @@ MIRROR_SKIP=lmMeta,lmAplus_SP,lmAplus_CPC,lmAplus_Mods_SP,lmAplus_Mods_CPC,kwSco
 4. For 2–3 days: twice a day the 429 check (above, "Kill switch and watching old Sellora"), and parity against old
    Sellora's copy of the same day.
 
-Before switch 2, copy `sessHave` from Apps Script's nightly state into the sales timer's state, or about 50 weeks of
-sessions reports are asked again. Before switch 3, run `liveSales` with `--reset`: the mirrored `monthWip` carries Apps
+Before switch 3, run `liveSales` with `--reset`: the mirrored `monthWip` carries Apps
 Script's row number.
 
 **The holds stay with the old timers** and matter only on switch day: `NIGHTLY_ERP_BUILDS_SHOPSKU` (the ERP's shopSku)

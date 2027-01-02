@@ -12,6 +12,8 @@
  *   history      from 2025-01-01 (INV.ordStart) to today, windows of 30 days (cursor … cursor + 29), oldest first; while it
  *                is not finished the rolling pull is skipped ("the history pull will bring these dates")
  *   rolling      the last 20 Pacific days (today − 19 … today), every 6 hours (INV.ordEveryMs)
+ *                (+ afterMidnight, 2 Jan 2027, Sellora's own: once the Pacific day changed since the last report was asked for, a pull is due at
+ *                the next hourly run, so that yesterday is whole soon after it ended. Only while the product sales are built here)
  *   merge        per month touched: the month's rows OUTSIDE the window stay, the window's rows are the new ones; then
  *                Order ID + SKU de-duplicated keeping the LAST (the new rows win; a row with no Order ID is always kept);
  *                then sorted by purchase time (invOrdMerge_). Older months are never touched.
@@ -35,11 +37,12 @@ import { getJson, setJson } from '../gas/properties.ts';
 import { formatDate, ungzip } from '../gas/utilities.ts';
 import { urlFetch, type FetchLike } from '../gas/url-fetch.ts';
 import { YM_RE, type OrderLine, type OrdersTable } from '../db/orders.ts';
+import { ORDERS_AMAZON_STATE } from '../data/orders-upto.ts';
 import { orderLine } from './inventory.ts';
 import type { PartRun, PartRunner } from '../jobs/erp-copy.ts';
 
 export const ORDERS_REPORT = 'GET_FLAT_FILE_ALL_ORDERS_DATA_BY_ORDER_DATE_GENERAL';
-export const ORDERS_AMAZON_STATE = 'ORDERS_AMAZON_STATE';
+export { ORDERS_AMAZON_STATE };
 export const PT = 'America/Los_Angeles';
 export const ORD_START = '2025-01-01';
 export const ORD_SYNC_DAYS = 20;
@@ -59,12 +62,16 @@ export interface OrdersAmazonDeps {
   orders: OrdersTable;
   props: PropertyStore;
   log?: { info(o: object, msg: string): void; warn(o: object, msg: string): void };
+  /** A pull is also due once the Pacific day has changed since the last one was asked for (core/jobs/sources.ts says when). */
+  afterMidnight?: boolean;
 }
 
 interface Pending { id: string; at: number; win: string }
 interface BrandState {
   /** when the last rolling pull finished (ms) */
   lastOrd?: number;
+  /** when the report of that pull was asked for (ms): it holds the orders up to then */
+  lastAsk?: number;
   /** the history pull: the next window starts at `cursor`; done when it passed today */
   hist?: { cursor: string; lines: number; done?: boolean };
   /** a report asked for and not ready yet, for the window `win` ('start..end') */
@@ -143,6 +150,7 @@ export function ordersFromAmazon(d: OrdersAmazonDeps): PartRunner {
     const mp = d.sp.marketplaceId_(b);
     const res: PartRun = { rows: 0, changed: false, details: {} };
     const det = res.details!;
+    let asked = 0;                                                       // when the report in hand was asked for
 
     /** invReport_: create once, then poll; null-like notYet when the run's time is up. */
     const report = async (startStr: string, endStr: string): Promise<Got> => {
@@ -157,6 +165,7 @@ export function ordersFromAmazon(d: OrdersAmazonDeps): PartRunner {
         await save();
       }
       const rid = st.rid;
+      asked = rid.at;
       while (now() < deadline - 25_000) {
         await d.sleep(POLL_MS);
         const r = await d.sp.spRetry_<{ processingStatus?: string; reportDocumentId?: string }>(b, '/reports/2021-06-30/reports/' + rid.id, 'get');
@@ -229,14 +238,15 @@ export function ordersFromAmazon(d: OrdersAmazonDeps): PartRunner {
         await save();
       }
       if (h.cursor <= today) { det.history = `through ${addDays(h.cursor, -1)} (${h.lines} lines so far)`; return res; }
-      h.done = true; st.lastOrd = now();
+      h.done = true; st.lastOrd = now(); st.lastAsk = asked || now();
       await save();
       det.history = `done: ${h.lines} order lines, ${ORD_START} → ${today}`;
       return res;
     }
 
     /* ---- the rolling pull (ord): the last 20 Pacific days, every 6 hours ---- */
-    if (!run.full && !st.rid && st.lastOrd && t0 - st.lastOrd < ORD_EVERY_MS) {
+    const dayOver = !!d.afterMidnight && !!st.lastOrd && ptDay(st.lastAsk ?? st.lastOrd) !== today;
+    if (!run.full && !st.rid && !dayOver && st.lastOrd && t0 - st.lastOrd < ORD_EVERY_MS) {
       det.same = 'next pull after ' + new Date(st.lastOrd + ORD_EVERY_MS).toISOString();
       return res;
     }
@@ -246,7 +256,7 @@ export function ordersFromAmazon(d: OrdersAmazonDeps): PartRunner {
     if ('notYet' in got) { det.rolling = 'Amazon is preparing the report…'; return res; }
     const rows = parseOrders(got.text);
     await merge(start, end, rows);
-    st.lastOrd = now();
+    st.lastOrd = now(); st.lastAsk = asked || now();
     await save();
     det.rolling = `${rows.length} order lines, ${start} → ${end}`;
     return res;
