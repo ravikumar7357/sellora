@@ -25,6 +25,14 @@ let SD_CH = 'SP';                      // the channel on view: SP (Ridhi), CPC o
 // function that fills it — a `let` read above its own line is a ReferenceError that kills the whole
 // module, and this file has already been taken down that way twice.
 let SD_LIVE = '';        // when the live top-up last ran, as the backend stamps it (shown beside "Last synced")
+// Last night's order sheets as they came, their last 60 days (SD.d is topped up after it is read): what Numbers Check holds against Amazon's days.
+let SD_SHEET = { at: '', d: {} };
+function sdSheetKeep(data) {
+  if (!data || !data.at || !data.d) return;
+  const from = sdShift(sdToday(), -60), d = {};
+  Object.entries(data.d).forEach(([b, days]) => { d[b] = Object.fromEntries(Object.entries(days || {}).filter(([day, v]) => day >= from && v).map(([day, v]) => [day, [...v]])); });
+  SD_SHEET = { at: data.at, d };
+}
 let SD_LIVE_MS = 0;      // the same moment as a timestamp, for the ten-minute freshness check
 // How long each leg of the load actually took, printed beside the stamps. Guessing at which of the
 // three round trips is the slow one costs a deploy per guess; the screen can just say.
@@ -79,9 +87,9 @@ function sdSaveLocal() {
 /** Sensible default range: this month so far. Set BEFORE any render, since renderSales reads them. */
 function sdDefaults() {
   if ($('sdFrom').value) return;
-  const now = new Date();
-  $('sdFrom').value = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString().slice(0, 10);
-  $('sdTo').value = sdToday();
+  const today = sdToday();                         // the US day: on the 1st in India it is still last month there
+  $('sdFrom').value = today.slice(0, 8) + '01';
+  $('sdTo').value = today;
 }
 
 // Opening the tab: paint from the saved copy (or fetch the history once), then, behind the painted screen,
@@ -102,6 +110,7 @@ async function ensureSales() {
     const t0 = Date.now();
     try {
       const reply = await baCall({ cache: 'daily' });
+      sdSheetKeep(reply.data);
       SD = { at: (reply.data && reply.data.at) || '', d: (reply.data && reply.data.d) || {} };
       SD_MS.history = Date.now() - t0;
       sdMsg('');
@@ -116,7 +125,7 @@ async function ensureSales() {
   // --- 3. behind the painted screen: Amazon's own totals, a newer nightly run?, then the live top-up ---
   // Seller Central's day totals (sdDays lays them over the Amazon channels). Not awaited: the screen is already painted,
   // and it repaints once when they arrive. At most one round trip every ten minutes, shared with the Ad Console.
-  tMatchEnsure().then(() => { if (T_MATCH.biz && SD.at) renderSales(); }).catch(() => { /* the workbook figures stay */ });
+  tMatchEnsure().then(() => { if ((T_MATCH.biz || tLiveAt()) && SD.at) renderSales(); if (typeof ncSoon === 'function') ncSoon(); }).catch(() => { /* the workbook figures stay */ });
   if (SD_BUSY) return;                                  // already working from an earlier visit
   SD_BUSY = (async () => {
     try {
@@ -126,6 +135,7 @@ async function ensureSales() {
       if (fromDisk) {
         try {
           const reply = await baCall({ cache: 'daily' });
+          sdSheetKeep(reply.data);
           const at = (reply.data && reply.data.at) || '';
           if (at && at !== SD.at) {
             SD = { at, d: (reply.data && reply.data.d) || {} };
@@ -233,18 +243,16 @@ const sdLastYear = iso => (Number(iso.slice(0, 4)) - 1) + iso.slice(4);
  * AMAZON'S OWN TOTALS WIN (16 Nov 2026). For the two Amazon accounts, every day Seller Central's Business Report holds
  * (the backend's matchBiz cache, shared with the Ad Console through T_MATCH — ads/account-trends.js) replaces the day
  * added up from the Orders workbooks: Ordered Product Sales, Units Ordered and Total Order Items. That is what makes this
- * screen say what Seller Central says. The newest day or two, which Amazon has not published, stay on the workbooks and
- * the live top-up. SD itself — and the copy saved in this browser — keeps the workbook figures.
+ * screen say what Seller Central says. The newest day or two, which the Business Report does not hold yet, and today so far
+ * come from Amazon's Sales API (tAmzDays, 2 Jan 2027); the workbooks and the live top-up show only where that has no figure.
+ * SD itself — and the copy saved in this browser — keeps the workbook figures.
  */
 function sdDays(chan) {
   if (!SD_CHANS.includes(chan)) return {};       // no Shopify: only Ridhi and CPC have days
-  const own = SD.d[chan] || {};
-  const amz = tMatchBizDays(chan), days = Object.keys(amz);
-  if (!days.length) return own;
-  const out = Object.assign({}, own);
-  days.forEach(day => {
-    const v = amz[day];
-    out[day] = [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0];
+  const out = tAmzDays(chan, SD.d[chan]);
+  Object.keys(out).forEach(day => {
+    const v = out[day] || [];
+    if (v.length !== 3) out[day] = [Number(v[0]) || 0, Number(v[1]) || 0, Number(v[2]) || 0];
   });
   return out;
 }
@@ -409,8 +417,9 @@ function renderSales() {
     const ty = sdSum(`${yr}-${mm}-01`, last)[0];
     const ly = sdSum(`${lyr}-${mm}-01`, `${lyr}-${mm}-31`)[0];
     if (!ty && !ly) continue;                       // a month neither year has is just noise
-    mrows += `<tr><td class="ui-strong">${MON[m]}</td><td class="num">${sdMoney(ty)}</td><td class="sd-ly num">${sdMoney(ly)}</td>`
-      + `<td class="num">${sdDelta(ty, ly)}</td></tr>`;
+    const ahead = `${yr}-${mm}` > today.slice(0, 7), dash = '<span class="ui-dim">—</span>';   // a month still to come has no sales yet: not $0, not ▼100%
+    mrows += `<tr><td class="ui-strong">${MON[m]}</td><td class="num">${ahead ? dash : sdMoney(ty)}</td><td class="sd-ly num">${sdMoney(ly)}</td>`
+      + `<td class="num">${ahead ? dash : sdDelta(ty, ly)}</td></tr>`;
   }
   $('sdMonthlyBody').innerHTML = mrows || '<tr><td colspan="4" class="ui-empty">Nothing yet.</td></tr>';
 
@@ -422,6 +431,7 @@ function renderSales() {
   const legs = Object.entries(SD_MS).map(([leg, took]) => `${leg} ${(took / 1000).toFixed(1)}s`).join(', ');
   $('sdSynced').textContent = (SD.at || '—') + (SD_LIVE ? ` · today refreshed ${SD_LIVE}` : '')
     + (T_MATCH.biz ? ` · Amazon accounts: Seller Central's own totals as at ${T_MATCH.biz.at || '?'}` : '')
+    + (tLiveAt() ? ' · newest days: Amazon\'s own sales, read every 10 minutes' : '')
     + (legs ? ` · read: ${legs}` : ' · read from this browser');
   // "This week in plain English" (sales/sales-insight.js): the box above the cards, for the channel on view — it reads, never writes
   if (typeof viDraw === 'function') viDraw();

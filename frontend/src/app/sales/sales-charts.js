@@ -126,9 +126,10 @@ const sdcDaysFrom = (from, to) => { const out = []; for (let d = from; d <= to; 
 const sdcR2 = v => (v == null ? null : Math.round(v * 100) / 100);
 // Values added up, gaps left out: null when there is no value at all (never a made-up 0).
 const sdcAddUp = vals => { let s = null; vals.forEach(v => { if (v != null) s = (s || 0) + Number(v); }); return sdcR2(s); };
-/** The days on view (US Pacific): the last 30 / 90 days to today, or 1 Jan to today ('ytd'). There is no custom range here. */
+/** The days on view (US Pacific): the last 30 / 90 FINISHED days and today so far, or 1 Jan to today ('ytd'). There is no custom range here.
+ *  (Until 2 Jan 2027 today was one of the 30, and the totals, which leave it out, added up 29 days: less than Amazon's 30.) */
 function sdcWindow(range, today) {
-  const from = range === 'ytd' ? today.slice(0, 4) + '-01-01' : sdShift(today, -((Number(range) || 90) - 1));
+  const from = range === 'ytd' ? today.slice(0, 4) + '-01-01' : sdShift(today, -(Number(range) || 90));
   return { from, to: today, days: sdcDaysFrom(from, today) };
 }
 /** Previous period: as many days as the window, just before it starts (This year → the same count of days before 1 Jan). */

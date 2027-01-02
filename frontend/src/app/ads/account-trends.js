@@ -177,8 +177,8 @@ function tWidenAdWindow(days) {
  *
  * WHAT IT REPLACES, per day it holds: Sales, Units and Order items (matchBiz — Seller Central's Total Order Items, which is
  * why the row is titled "Order items" and no longer "Orders"); Impressions, Clicks, Ad Spend, Ad Sales and Ad Orders
- * (matchAds, the three types added up). Days neither cache holds keep the figures they had — the newest day or two (Amazon
- * publishes late; there the count is still this app's distinct orders) and ad days older than Amazon keeps.
+ * (matchAds, the three types added up). Days neither cache holds: the newest day or two (Amazon publishes late) take Amazon's
+ * Sales API (tLiveSales, below; there the count is still distinct orders), and ad days older than Amazon keeps stay as they were.
  *
  * ONE COPY FOR EVERY SCREEN (16 Nov): T_MATCH is the page's only copy of the two caches. The Ad Console lays it over TREND
  * here; the Sales Dashboard reads the same days through tMatchBizDays (sales/sales-dashboard.js, sdDays). tMatchEnsure is
@@ -206,13 +206,60 @@ function tMatchBizDays(b) {
   });
   return out;
 }
-// Read matchBiz and matchAds from the backend. Either may be missing (AmazonMatch not installed, or still filling).
-// → what could not be read: [error]. (Not written yet is none: the snapshot stays as it is.)
+/* THE NEWEST DAYS ARE AMAZON'S TOO (2 Jan 2027, Vishesh: "data matches Amazon always, for the last day, the last 30 days"). Business Reports
+ * come a day or two late, and until they did those days were added up from the order sheets. A sheet whose own read of Amazon had stopped
+ * has no such day at all: on 1 Jan 2027 Ridhi's had none for 31 Dec. Amazon's Sales API has every day within minutes: Sellora-Backend reads
+ * the last days of it every 10 minutes (the figures of Live vs Last Year, and of the "Data as of" bar's live line: ADS_LIVE in
+ * ads/ads-numbers.js). In December 2026 it gave the Business Report's own sales to within 0.1% for both brands.
+ *
+ * tLiveSales: one brand's last T_LIVE_DAYS finished days of it, and today so far: { ok, d: { day: [sales, units, orders] } }. ok is false when
+ * its last read of Amazon failed: its newest day may then be a part of a day. Its third figure is orders, as the sheets count them, not order
+ * items. Older days are left to the Business Report: what the live store holds from before 13 Nov 2026 was copied from the sheets.
+ * tAmzDays: the days to show for a brand, the last of these winning: own (the sheets' days), the live days, the Business Report's. */
+const T_LIVE_DAYS = 10;
+function tLiveSales(b) {
+  const pd = typeof ADS_LIVE !== 'undefined' && ADS_LIVE ? ADS_LIVE.pd : null, out = { ok: true, d: {} };
+  if (!pd || !pd.day) return out;
+  const run = (pd.runs || {})['amazon_sales:' + b], from = sdShift(pd.day, -T_LIVE_DAYS);
+  out.ok = !(run && run.ok === false);
+  const num = v => [Math.round((Number(v[0]) || 0) * 100) / 100, Number(v[1]) || 0, Number(v[2]) || 0];
+  Object.entries((((pd.daily || {})[b] || {}).amazon) || {}).forEach(([day, v]) => {
+    if (v && day >= from && day < pd.day && (v[0] || v[1])) out.d[day] = num(v);
+  });
+  // today: its hours so far, [hour, orders, units, sales] each (an answer from before midnight Pacific is not today's any more)
+  if (pd.day === sdToday()) {
+    const t = ((((pd.hours || {})[b] || {}).amazon || {}).now || []).reduce((a, h) => [a[0] + (Number(h[3]) || 0), a[1] + (Number(h[2]) || 0), a[2] + (Number(h[1]) || 0)], [0, 0, 0]);
+    if (t[0] || t[1]) out.d[pd.day] = num(t);
+  }
+  return out;
+}
+function tAmzDays(b, own) {
+  const out = Object.assign({}, own), live = tLiveSales(b);
+  // (after a failed read, the live day wins only where it holds more units: the sheets may have the whole day)
+  Object.entries(live.d).forEach(([day, v]) => { if (live.ok || !out[day] || v[1] > (Number(out[day][1]) || 0)) out[day] = v; });
+  return Object.assign(out, tMatchBizDays(b));
+}
+// The last day a brand has Amazon's own sales for (today so far counts, as it does in last night's run), '' when none is here.
+const tAmzEnd = b => Object.keys(tAmzDays(b, {})).sort().pop() || '';
+// When the live figures on hand were read (ms), 0 while there are none: a screen that keeps what it worked out works it out again when it moves.
+const tLiveAt = () => (typeof ADS_LIVE !== 'undefined' && ADS_LIVE && ADS_LIVE.pd ? ADS_LIVE.at || 1 : 0);
+// The live figures, waited for at most T_LIVE_WAIT: a page never stands still for them (they are asked for again with the next read). Only
+// through Sellora's own backend, as the person signed in: the sales pages never fall back on the public address in public/live-data.js.
+const T_LIVE_WAIT = 6000;
+function tLiveWait() {
+  if (typeof adsLiveGet !== 'function' || !(typeof onNewBackend === 'function' && onNewBackend('live:page'))) return null;
+  const got = Promise.resolve().then(adsLiveGet).catch(() => null);
+  if (typeof setTimeout !== 'function') return got;
+  let t = 0;
+  return Promise.race([got, new Promise(res => { t = setTimeout(res, T_LIVE_WAIT); })]).finally(() => clearTimeout(t));
+}
+// Read matchBiz and matchAds from the backend, and the live figures beside them. Either may be missing (AmazonMatch not installed, or still
+// filling). → what could not be read: [error]. (Not written yet is none: the snapshot stays as it is. Nor are live figures that did not come.)
 async function tMatchLoad() {
   T_MATCH_AT = Date.now();
   const bad = [];
   const read = (name, put) => baCall({ cache: name }).then(r => { if (r && r.data && r.data.d) put(r.data); }, e => { if (!/nothing cached/i.test(String((e && e.message) || e))) bad.push(e); });
-  await Promise.all([read('matchBiz', d => { T_MATCH.biz = d; }), read('matchAds', d => { T_MATCH.ads = d; })]);   // at the same time
+  await Promise.all([read('matchBiz', d => { T_MATCH.biz = d; }), read('matchAds', d => { T_MATCH.ads = d; }), tLiveWait()]);   // at the same time
   return bad;
 }
 // LABELS SAY WHAT THEY COUNT (16 Nov 2026). The Ad Console's ad figures are Sponsored Products, Brands and Display added
@@ -235,6 +282,18 @@ function tMatchApply() {
   const brands = tBrands();
   const r2 = x => Math.round((Number(x) || 0) * 100) / 100;
   let n = 0;
+  // the days the Business Report does not hold yet, from Amazon's Sales API (tLiveSales), then the Business Report's own
+  brands.forEach(b => {
+    const live = tLiveSales(b);
+    Object.entries(live.d).forEach(([day, v]) => {
+      const c = tCell(b, day);
+      if (!live.ok && !(v[1] > (Number(c[T_I.units]) || 0))) return;
+      c[T_I.sales] = v[0];
+      c[T_I.units] = v[1];
+      c[T_I.orders] = v[2];
+      n++;
+    });
+  });
   if (T_MATCH.biz) {
     brands.forEach(b => Object.entries(tMatchBizDays(b)).forEach(([day, v]) => {
       const c = tCell(b, day);
