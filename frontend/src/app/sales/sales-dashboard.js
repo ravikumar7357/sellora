@@ -79,9 +79,9 @@ function sdSaveLocal() {
 /** Sensible default range: this month so far. Set BEFORE any render, since renderSales reads them. */
 function sdDefaults() {
   if ($('sdFrom').value) return;
-  const now = new Date();
-  $('sdFrom').value = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString().slice(0, 10);
-  $('sdTo').value = sdToday();
+  const today = sdToday();                         // the US day: on the 1st in India it is still last month there
+  $('sdFrom').value = today.slice(0, 8) + '01';
+  $('sdTo').value = today;
 }
 
 // Opening the tab: paint from the saved copy (or fetch the history once), then, behind the painted screen,
@@ -409,8 +409,9 @@ function renderSales() {
     const ty = sdSum(`${yr}-${mm}-01`, last)[0];
     const ly = sdSum(`${lyr}-${mm}-01`, `${lyr}-${mm}-31`)[0];
     if (!ty && !ly) continue;                       // a month neither year has is just noise
-    mrows += `<tr><td class="ui-strong">${MON[m]}</td><td class="num">${sdMoney(ty)}</td><td class="sd-ly num">${sdMoney(ly)}</td>`
-      + `<td class="num">${sdDelta(ty, ly)}</td></tr>`;
+    const ahead = `${yr}-${mm}` > today.slice(0, 7), dash = '<span class="ui-dim">—</span>';   // a month still to come has no sales yet: not $0, not ▼100%
+    mrows += `<tr><td class="ui-strong">${MON[m]}</td><td class="num">${ahead ? dash : sdMoney(ty)}</td><td class="sd-ly num">${sdMoney(ly)}</td>`
+      + `<td class="num">${ahead ? dash : sdDelta(ty, ly)}</td></tr>`;
   }
   $('sdMonthlyBody').innerHTML = mrows || '<tr><td colspan="4" class="ui-empty">Nothing yet.</td></tr>';
 
