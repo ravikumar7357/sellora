@@ -32,6 +32,7 @@ both_healthy() {
   done
 }
 note() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" >> deploy.log; echo "$*"; }
+one_line() { tr -s '[:space:]' ' ' <<< "$*" | sed 's/ $//' | cut -c1-300; }
 
 # logs/<container>-<when it was made>-<its id>.log.gz: the same container kept twice is one file. Always called with "|| true".
 keep_logs() {
@@ -52,6 +53,31 @@ keep_logs() {
     [ -n "$f" ] && rm -f "$f" || break
   done
 }
+
+# The version before this one: the last tag that ran well here and holds ANOTHER commit. Not simply .last_good: when the same version is sent
+# again, or test-<commit> becomes live-<commit>, .last_good is this very code. Then deploy.log knows the one before.
+version_before() {
+  if [ "${OLD#*-}" != "${NEW#*-}" ]; then echo "$OLD"; return 0; fi
+  [ -f deploy.log ] || return 0
+  awk -v code="${NEW#*-}" '$2 == "deployed" && $3 ~ /^(test|live)-[0-9a-f]+$/ && substr($3, 6) != code { tag = $3 } END { if (tag) print tag }' deploy.log
+}
+
+# THE CLEAN-UP: only this tag and the version before it stay, of Sellora's two images (a quick way back; the disk is shared). No version
+# before known = nothing is removed. Always called with "|| true", once the new version runs: a clean-up that fails never fails a deploy, but
+# each image that stays behind leaves its line in deploy.log.
+clean_up() {
+  local i t tags why
+  [ -n "$BEFORE" ] || return 0
+  for i in $IMAGES; do
+    if ! tags="$(docker image ls --format '{{.Tag}}' "$i" 2>&1)"; then note "clean-up failed: the images of $i could not be listed: $(one_line "$tags")"; continue; fi
+    for t in $tags; do
+      case "$t" in "$NEW" | "$BEFORE" | "<none>") continue ;; esac
+      why="$(docker image rm "$i:$t" 2>&1)" || note "clean-up failed: $i:$t is still on the disk: $(one_line "$why")"
+    done
+  done
+}
+
+BEFORE="$(version_before || true)"
 
 # A pull that fails (no image, no access) stops here, before anything running is touched.
 export IMAGE_TAG="$NEW"
@@ -78,10 +104,5 @@ until both_healthy; do
 done
 
 echo "$NEW" > .last_good
-# Keep only this tag and the one before it of Sellora's two images (a quick way back; the disk is shared).
-for I in $IMAGES; do
-  docker image ls --format '{{.Repository}}:{{.Tag}}' "$I" \
-    | grep -vxF -e "$I:$NEW" -e "$I:${OLD:-none}" \
-    | xargs -r docker image rm >/dev/null 2>&1 || true
-done
-note "deployed $NEW (before: ${OLD:-nothing})"
+clean_up || true
+note "deployed $NEW (before: ${BEFORE:-nothing})"

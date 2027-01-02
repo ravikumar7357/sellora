@@ -43,7 +43,7 @@ async function main(): Promise<void> {
   const jobs = [...core.jobs, ...mods.jobs], left = [...core.left, ...mods.left];
   for (const l of left) app.log.warn({ job: l.job, notSet: l.missing }, 'job left out until these are set');
   const scheduler = new Scheduler({ runner: services.runner, tz: services.session.getScriptTimeZone(), timersOn: config.TIMERS === '1', only: timersOnlyOf(config),
-    mirrorSkip: mirrorSkipOf(config), logger: jobLogger });
+    mirrorSkip: mirrorSkipOf(config), lastRun: job => services.jobLog.lastStart(job), logger: jobLogger });
   scheduler.start(jobs);
   services.kick = (job, ms) => scheduler.kick(job, ms);   // kwscout:run → kws, ai learn_style → style (batch 12)
 

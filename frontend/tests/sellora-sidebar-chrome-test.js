@@ -316,7 +316,7 @@ async function runSales() {
   console.log('== the new menu on every page, its groups drop-downs in every module ==');
   const WANT = { secResearch: [['Products', true, 'New,Pr', '']], secSales: [['Overview', true, 'Sales,Vins', ''], ['Check & alerts', false, '', ''], ['Analyse', false, '', '']],
     secListing: [['Fix & improve', true, 'Opt,Lerr,Img,Create', ''], ['Check', false, '', ''], ['Rules & ideas', false, '', ''], ['Records', false, '', '']], secAds: [['Results', true, 'Today,Trends,Ppcn,Yoy', ''], ['Optimise', false, '', ''], ['Plan', false, '', ''], ['Records', false, '', '']],
-    secInv: [['Stock', true, 'Age', '']], secReimb: [['Results', true, 'Reimb', ''], ['Claims', false, '', '']], secSocial: [['TikTok', true, 'Tiktok', ''], ['Posts', false, '', '']] };
+    secInv: [['Stock', true, 'Age,Invguard', '']], secReimb: [['Results', true, 'Reimb', ''], ['Claims', false, '', '']], secSocial: [['TikTok', true, 'Tiktok', ''], ['Posts', false, '', '']] };
   await Hm(`showTab('dash')`);
   await sleep(500);
   const home = await ev(LOOK);
@@ -336,7 +336,7 @@ async function runSales() {
     const at = await Hm(`(async () => { showTab(${J(tab)}); await null; await null; const s = document.getElementById(${J(sec)}), a = s.classList.contains('is-sliding') && s.getAnimations()[0]; return { to: a ? Math.round(parseFloat(a.effect.getKeyframes().pop().height)) : -1, open: [...s.querySelectorAll('.navcol:not(.sx-shut) .navcol-h')].map(h => h.innerText.trim()).join() }; })()`);
     await sleep(700);
     const l = await ev(LOOK), d = await ev(DROPS(sec)), st2 = await Hm(STATE), h = await ev(`document.getElementById(${J(sec)}).scrollHeight`);
-    ok(`${st2.title}: the same menu, "${group}" alone open, the trail "${crumb}"; the page keeps its own colours`, l.bg === SKY && l.on === ROYAL && l.lime === LIME && !l.ads && l.page === home.page && d.filter(g => g[1]).map(g => g[0]).join() === group && st2.crumb === crumb, { l, d, crumb: st2.crumb, home: home.page });
+    ok(`${st2.title}: the same menu, "${group}" alone open, the trail "${crumb}"; ${tab === 'age' ? 'the page in Advertising\'s look' : 'the page keeps its own colours'}`, l.bg === SKY && l.on === ROYAL && l.lime === LIME && l.ads === (tab === 'age') && (l.page === home.page) === (tab !== 'age') && d.filter(g => g[1]).map(g => g[0]).join() === group && st2.crumb === crumb, { l, d, crumb: st2.crumb, home: home.page });
     ok('…its group open before anything was drawn, and the slide ends where the menu stays', at.open === group && at.to > 0 && Math.abs(at.to - h) <= 2, { at, h });   // (2 px: the margins of its first and last row, while it slides)
   }
   // by click and by keyboard
@@ -685,10 +685,12 @@ async function runSales() {
   const r1 = await ev(seen);
   // (a local test copy opens the Reimbursement menu to anyone: core/access.js accLocalOpen, as before)
   const local = await Hm(`typeof accLocalOpen === 'function' && accLocalOpen('reimb')`);
-  const want = 'tabDash,grpAds' + (local ? ',grpReimb' : '');
-  ok('only the Dashboard and Advertising are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
+  const want = 'tabDash,grpAds,grpInv' + (local ? ',grpReimb' : '');
+  ok('only the Dashboard, Advertising and Inventory (for Inventory Guard, which comes with it) are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
   const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
-  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabInvguard,tabPpch', r2);
+  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabPpch', r2);
+  const inInv = await ev(`[...document.querySelectorAll('#secInv .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
+  ok('…and under Inventory only Inventory Guard (Inventory Age has its own right)', inInv === 'tabInvguard', inInv);
   await click('#navMini');
   await sleep(600);
   ok('…folded too', (await ev(seen)).join() === want);

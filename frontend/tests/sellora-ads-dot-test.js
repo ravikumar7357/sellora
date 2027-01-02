@@ -77,7 +77,7 @@ console.log('== 4. every Advertising page ==');
   ok('the build hands adsFresh to the layout (window.__sxApp.fresh), and the dot is drawn from it', /fresh: t => \(typeof adsFresh === 'function' \? adsFresh\(t\) : null\)/.test(read('scripts/assemble.js')) && /const F = app\('fresh', t\)/.test(js));
   ok('the three pages without a "Data as of" bar ask for the last days themselves: Live vs Last Year, Inventory Guard, Deal Calendar', /\['yoy', 'invguard', 'deals'\]\.includes\(tab\)/.test(src) && /adsKit\(\(\) => adsFreshAsk\(now\)\)/.test(leave));
   const C = ads({ now: '2026-12-22T20:00:00Z' }), bars = JSON.parse(C.run('JSON.stringify(ADS_BARS)')), html = read('src/index.html');
-  ok('every other page has its bar in the page', Object.keys(L.PAGES).filter(t => !['yoy', 'invguard', 'deals'].includes(t)).every(t => bars[t] && (html.includes(`id="${bars[t]}"`) || read('src/app/ads/ppc-new.js').includes(bars[t]) || read('src/app/ads/daypart.js').includes(bars[t]))), bars);
+  ok('every other page has its bar in the page (not Inventory Age: its figures are a stock report, PAGES\' stock)', Object.keys(L.PAGES).filter(t => !['yoy', 'invguard', 'deals'].includes(t) && !L.PAGES[t].stock).every(t => bars[t] && (html.includes(`id="${bars[t]}"`) || read('src/app/ads/ppc-new.js').includes(bars[t]) || read('src/app/ads/daypart.js').includes(bars[t]))), bars);
 }
 
 console.log('== 5. the dates in words ==');
