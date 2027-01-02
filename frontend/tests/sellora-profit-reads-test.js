@@ -16,7 +16,7 @@ function page(o) {
   const snap = k => ({ id: k.split('/').pop(), exists: () => k in docs, data: () => JSON.parse(JSON.stringify(docs[k])) });
   const C = app({ now: NOW, files: ['ads/ppc-organic.js', 'sales/profit-margin.js'], vals: { pfWeeks: '4', pfBrand: 'ALL', pfView: 'asin', pfHave: '', pfFilter: '', wWeeks: '13', wBrand: 'ALL', wView: 'asin', wFilter: '', wMetric: 'sales' },
     ctx: { db: {}, doc: (d, a, b) => a + '/' + b, collection: (d, a) => a, getDoc: async k => { if (bad.has(k)) throw OFF; return snap(k); }, getDocs: async () => { throw OFF; }, setDoc: async (k, v) => { writes.push([k, v]); },
-      prompt: () => '5', sdToday: () => '2026-12-16', serverTimestamp: () => 0, loadParentNames: async () => {}, HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, H_LOADED: false, H_AGAIN: false, H_UNREAD: {}, PNAME: {}, PNAME_LOADED: true, BSR_UNREAD: {}, BSR_WEEKS: {}, BSR_LOADED: true,
+      prompt: () => '5', sdToday: () => '2026-12-16', sdShift: (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), serverTimestamp: () => 0, loadParentNames: async () => {}, HEALTH: { SP: { rows: [] }, CPC: { rows: [] } }, H_LOADED: false, H_AGAIN: false, H_UNREAD: {}, PNAME: {}, PNAME_LOADED: true, BSR_UNREAD: {}, BSR_WEEKS: {}, BSR_LOADED: true,
       wParentOf: () => 'P', wTitle: a => 'Product ' + a, adsKit: f => f(), hLost: () => true } });
   C.loadHealthCache = async () => { C.H_LOADED = true; if (bad.has('health/SP')) C.H_UNREAD.SP = OFF; else delete C.H_UNREAD.SP; };
   Object.assign(C, { bad, writes, docs, open: async () => { await C.run('ensureProfit()'); return C; } });
@@ -65,7 +65,7 @@ const click = C => C.$('pfTable').on.click.forEach(f => f({ target: { closest: (
   console.log('== 4. with costs, the boxes are as before ==');
   {
     const C = await page({ docs: { 'audit/costs': { c: { K1: { c: 5 } } } } }).open();
-    ok('one costed row: its money, 61% of the sales covered, and the note about the rest', /\$200 Sales \(costed rows\) \$50 COGS \$20 Ad spend \$33 Profit 16\.5% Margin 66% ROI on goods 61% Sales covered 2 ASINs with no cost Every figure above covers ONLY the rows that have a unit cost — \$130 of sales is not in them\./.test(boxes(C)), boxes(C));
+    ok('one costed row: its money, 67% of the sales covered (the running week is not counted), and the note about the rest', /\$200 Sales \(costed rows\) \$50 COGS \$20 Ad spend \$33 Profit 16\.5% Margin 66% ROI on goods 67% Sales covered 2 ASINs with no cost Every figure above covers ONLY the rows that have a unit cost — \$100 of sales is not in them\./.test(boxes(C)), boxes(C));
     C.$('pfBrand').value = 'CPC';
     C.run('renderProfit()');
     ok('CPC alone has none: its own words, no $0', /None of these rows has a unit cost yet/.test(boxes(C)) && !/\$0/.test(boxes(C)), boxes(C));

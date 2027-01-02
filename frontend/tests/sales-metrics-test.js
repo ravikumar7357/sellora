@@ -377,6 +377,18 @@ console.log('== 6. Profit & Margin (fee model ref 15 · FBA 11 · returns 10 % o
   C.$('pfView').value = 'asin';
   const kids = C.run('pfRows()').filter(r => r.m);
   eq('every child costed: the whole parent, no mark; its profit = its children\'s less the $3 of ads that sold nothing', [whole.partial, whole.m.sales, whole.m.ads, Math.round((kids.reduce((s, r) => s + r.m.profit, 0) - whole.m.profit) * 100) / 100], [false, 400, 30, 3]);
+  // the weeks: finished ones only (1 Nov is a Sunday: the week of 1–7 Nov has just begun)
+  C.run(`WEEKLY.weeks = ['2026-10-11', '2026-10-18', '2026-10-25', '2026-11-01']; WEEKLY.rows.K1.weeks['2026-11-01'] = { u: 9, rev: 99, spend: 0 };`);
+  C.$('pfWeeks').value = '1';
+  eq('"Last week" is the last finished one, Sunday 25 to Saturday 31 October, not the one just begun', [C.run('pfWeeks()'), C.run('pfRows()').find(r => r.asin === 'K1').rev], [['2026-10-25'], 200]);
+  C.run('renderProfit()');
+  ok('…and the boxes name its first and last day', /^Profit — 1 week\(s\) 2026-10-25 → 2026-10-31 /.test(T(C, 'pfKpis')), T(C, 'pfKpis'));
+  C.$('pfWeeks').value = '4';
+  eq('"Last 4 weeks": the finished ones the store holds', C.run('pfWeeks()'), ['2026-10-11', '2026-10-18', '2026-10-25']);
+  C.run(`WEEKLY.weeks = wWeeksList(26)`);
+  C.$('pfWeeks').value = '25';
+  eq('the store\'s 26 weeks: 25 finished ones, the longest choice', [C.run('pfWeeks()').length, C.run('pfWeeks()').pop()], [25, '2026-10-25']);
+  ok('…and the page offers no more than that', /<option value="25">Last 25 weeks<\/option>\s*<\/select>\s*<select id="pfView"/.test(read(path.join(ROOT, 'src', 'index.html'))));
 }
 
 console.log('== 7. Inventory Age: Aged 181+ and Storage — the screen = the Dashboard tile ==');
@@ -482,7 +494,7 @@ console.log('== 8d. why they differ: unassigned rows, the per-ASIN report, finis
   D.run("WEEKLY.weeks.push('2026-11-01'); WEEKLY.rows.A1.weeks['2026-11-01'] = { u: 1, rev: 50, spend: 1, adSales: 0 }; WEEKLY.rows.C1.weeks['2026-11-01'] = { u: 1, rev: 10, spend: 1, adSales: 0 }; $('pfWeeks').value = '4';");
   const r = D.run('ncRun()').find(x => x.id === 'pm-sales' && x.view === 'Ridhi');
   eq('Profit & Margin vs Sales Dashboard uses its FINISHED weeks only: 420.55 = 420.55 (the running week\'s $50 and today left out)', [r.status, r.a.v, r.b.v], ['ok', 420.55, 420.55]);
-  eq('…and names them', r.sub, 'Oct 11-17 → Oct 25-31 · 3 finished wk (running week Nov 1-7 and today left out)');
+  eq('…and names them', r.sub, 'Oct 11-17 → Oct 25-31 · 3 finished wk');
 }
 
 console.log('== 8c. a brand not loaded (the real-data case: Overview CPC) — "— not loaded", never $0, never "differs" ==');

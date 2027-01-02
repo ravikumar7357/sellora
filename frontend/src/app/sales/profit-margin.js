@@ -133,10 +133,11 @@ function pfMoney(cell, unitCost) {
   };
 }
 
-/** The weeks being added up — the tail of the weekly cache, however many the picker asks for. */
+/** The weeks being added up: the last FINISHED ones of the weekly cache (Sunday to Saturday, US Pacific), however many the picker asks for.
+ *  The week still running is left out (2 Jan 2027): "Last week" used to be that one, a few days of sales with hardly any ad spend yet. */
 function pfWeeks() {
   const nWeeks = Number($('pfWeeks').value) || 4;
-  return (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).slice(-nWeeks);
+  return (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).filter(wWeekDone).slice(-nWeeks);
 }
 
 // The rows: one per ASIN (or per parent) with units, sales and ad spend over the weeks picked, its unit
@@ -242,7 +243,7 @@ function renderProfitKpis(rows) {
   const weeks = pfWeeks();
   $('pfKpis').innerHTML = `<div class="kpi sa-basis-full">
     <div class="kpihead"><span class="kpiname">Profit — ${weeks.length} week(s)</span>
-      <span class="kpiwhen">${weeks.length ? weeks[0] + ' → ' + weeks[weeks.length - 1] : 'no weekly data yet'}</span></div>
+      <span class="kpiwhen">${weeks.length ? weeks[0] + ' → ' + sdShift(weeks[weeks.length - 1], 6) : 'no finished week yet'}</span></div>
     <div class="metrics">
       ${tile('Sales (costed rows)', usd(salesCosted))}
       ${tile('COGS', usd(cogs))}
