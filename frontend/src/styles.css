@@ -8867,6 +8867,14 @@
   .pk-dim{color:var(--faint)}
   .pk-note{font-size:12.5px;color:var(--muted)}
   .pk-conf-btns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+  /* one window for a question (core/page-kit.js pkAsk): over everything, a drawer too */
+  .modal.pk-ask{z-index:400}
+  .pk-ask h3{margin:0 0 6px;font-size:16px}
+  .pk-ask p{margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+  .pk-ask .pk-note{display:block;margin-top:6px}
+  .pk-ask .pk-askwhy{margin:8px 0 12px;min-height:1.5em;color:var(--bad-ink)}
+  .pk-ask .pk-conf-btns button{width:auto;min-width:96px;margin:0}
+  .pk-ask button.pk-askdel{background:var(--bad-ink);color:var(--on-bad)}
   .pk-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(720px,92vw);display:flex;gap:12px;align-items:center;padding:10px 14px;border-radius:var(--r-ctl);background:var(--ink);color:var(--card);box-shadow:var(--sh-3);font-size:13px}
   .pk-toast.hide{display:none}
   /* a money tile's window and scope (pkScope), and the "Why these differ" i (pkWhyI) with its answer */
