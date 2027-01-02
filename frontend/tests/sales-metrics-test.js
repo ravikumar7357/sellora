@@ -95,9 +95,11 @@ console.log('== 1. which orders count, and on which day (backend rules, Pricing-
 }
 
 /* =============================== the app files, in a sandbox =============================== */
-const FILES = ['inventory/inventory-age.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'sales/profit-margin.js',
+const FILES = ['core/save-errors.js', 'inventory/inventory-age.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'sales/profit-margin.js',
   'sales/sales-check.js', 'core/dashboard.js'];
-const SRC = FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f))).join('\n;\n');
+// core/page-kit.js's own "Try again" and the words for what could not be read (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('/* ---------- the product ----------')))(read(path.join(APP, 'core', 'page-kit.js')).replace(/\r\n/g, '\n'));
+const SRC = [KIT].concat(FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f)))).join('\n;\n');
 function makeEl(id, vals) {
   const cls = new Set();
   const el = {

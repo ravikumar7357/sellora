@@ -7,6 +7,8 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 600) : '')); } };
 const SRC = p => fs.readFileSync(path.join(__dirname, '..', 'src', p), 'utf8');
 const FILES = ['app/core/save-errors.js', 'app/sales/sales-alerts.js', 'app/reimb/reimb-core.js', 'app/sales/tasks.js', 'app/sales/returns.js'];
+// core/page-kit.js's own "Try again" (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('// The brands whose Listing Health could not be read')))(SRC('app/core/page-kit.js'));
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
 const STUBS = [];
 
@@ -34,7 +36,7 @@ function world(opt) {
     STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });
     const ctx = vm.createContext(base);
     try {
-      vm.runInContext(FILES.map(src).join('\n;\n') + '\n;this.__x = { RS, RS_M, rsParse, rsMerge, rsUpload, rsLoad, rsCompute, rsIsSpike, rsFor, rsData, rsSectionHtml, rsChipHtml, rsBarBtn, rsDetailHtml, rsWeek, returnsCheck, tkVerdict, AL, alBarHtml, alRender: typeof alRender === "function" ? alRender : null, rsWeeks: typeof rsWeeks === "function" ? rsWeeks : null, rsJob: typeof rsJob === "function" ? rsJob : null, rsPeek: typeof rsPeek === "function" ? rsPeek : null, rsSpikeOn, rsChartSvg, ensureSalert: typeof ensureSalert === "function" ? ensureSalert : null };', ctx);
+      vm.runInContext([KIT].concat(FILES.map(src)).join('\n;\n') + '\n;this.__x = { RS, RS_M, rsParse, rsMerge, rsUpload, rsLoad, rsCompute, rsIsSpike, rsFor, rsData, rsSectionHtml, rsChipHtml, rsBarBtn, rsDetailHtml, rsWeek, returnsCheck, tkVerdict, AL, alBarHtml, alRender: typeof alRender === "function" ? alRender : null, rsWeeks: typeof rsWeeks === "function" ? rsWeeks : null, rsJob: typeof rsJob === "function" ? rsJob : null, rsPeek: typeof rsPeek === "function" ? rsPeek : null, rsSpikeOn, rsChartSvg, ensureSalert: typeof ensureSalert === "function" ? ensureSalert : null };', ctx);
       return Object.assign(ctx.__x, { ctx, store, writes });
     } catch (e) {
       const m = /^(\w+) is not defined/.exec(e.message);
@@ -161,6 +163,9 @@ const saved = (W, b) => savedIds(W, b).map(p => W.store[p]).filter(d => d.n === 
     const W2 = world(o); Object.assign(W2.store, JSON.parse(JSON.stringify(W.store)));
     o.down = what => what === 'read';
     await W2.rsLoad();
+    W2.AL.brand = 'SP';
+    const card = W2.rsSectionHtml('SP').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    ok('the page says they could not be read, and why, with "Try again" — not "No returns uploaded yet"', /The uploaded returns could not be read \(Sellora could not reach the database[^)]*\)\. Try again/.test(card) && !/uploaded yet/.test(card) && /data-pkretry="rs"/.test(W2.rsSectionHtml('SP')), card);
     lpn = 9000;
     const m = await W2.rsUpload('SP', [HEAD, line('2026-11-20', 'NP-RED', 'B0BBBBBBB1', 1, 'DEFECTIVE')].join('\n'), 'x.txt');
     ok('the kept returns cannot be read: the upload says so, and removes nothing', /1 new, 0 already there .* the returns kept for everybody could not be read just now: they are still there, and show again once this page is reloaded\.$/.test(m) && savedIds(W2, 'SP').length === 2, m);

@@ -80,9 +80,14 @@ async function loadSaCache() {
     };
   } catch (e) {
     if (SA.brand !== brand) return;
-    SA.err = e.message || String(e);
+    SA.err = readErrWhy(e);
     SA.data = null;
   }
+}
+// "Try again", when the saved table could not be read.
+async function saAgain() {
+  await loadSaCache();
+  renderSa();
 }
 
 // Save a table that was just worked out: the SKU rows into the place not in use, then the summary that points to them.
@@ -213,7 +218,6 @@ async function saRebuild() {
     const of = SA.brand === brand ? '' : ` (${SA_NAME[brand]})`;
     if (built) saMsg(`The new table${of} was worked out but not saved: ${saEsc(saveErrWhy(e))}. The saved one is unchanged. Press Rebuild from orders to try again.`, true);
     else saMsg(`Could not build it${of}: ${saEsc(e.message || String(e))}`, true);
-    if (SA.brand === brand && !SA.data) SA.err = e.message || String(e);
   }
   SA.loading = false;
   btn.disabled = false;
@@ -267,8 +271,9 @@ function renderSa() {
   if (legend) legend.hidden = !SA.data;
   if (!SA.data && typeof saiAfterTable === 'function') saiAfterTable({ shown: [], rest: 0 }, SA.view);
   if (SA.err && !SA.data) {
-    $('saTable').innerHTML = '<tbody><tr><td class="ui-empty">Nothing to show.'
-      + '</td></tr></tbody>';
+    const text = pkUnread([{ what: `the saved table of ${SA_NAME[SA.brand]}`, why: SA.err }]);
+    saMsg('');
+    $('saTable').innerHTML = `<tbody><tr><td class="ui-empty"><span${pkAloud('sa', text)}>${esc(text)}</span> ${pkRetryBtn('sa', saAgain)}</td></tr></tbody>`;
     return;
   }
   if (!SA.data) {

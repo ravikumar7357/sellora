@@ -60,7 +60,7 @@ function load(srcText, opts) {
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ getPropertyValue: () => '' }),
   };
   Object.assign(ctx, opts.ctx ? opts.ctx(docs) : {});
-  const tail = '\n;return { SA: () => SA, renderSa, ensureSa, loadSaCache, saRebuild' + (opts.sai ? ', SAI, saiModel, saiRender, saiReveal, saiToggleTrend, saiLimit, saCellMark' : '') + ' };';
+  const tail = '\n;return { SA: () => SA, renderSa, ensureSa, loadSaCache, saRebuild' + (srcText.includes('function saAgain') ? ', saAgain' : '') + (opts.sai ? ', SAI, saiModel, saiRender, saiReveal, saiToggleTrend, saiLimit, saCellMark' : '') + ' };';
   const api = new Function(...Object.keys(ctx), srcText + tail)(...Object.values(ctx));
   return Object.assign(api, { el, els, blobs, docs });
 }
@@ -278,7 +278,9 @@ const rowsOf = h => (String(h).match(/<tr[ >]/g) || []).length - 1;             
 
   console.log('== 8. a rebuild replaces the saved table only when the new one is whole (2 Jan 2027) ==');
   {
-    const WORDS = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'save-errors.js'), 'utf8');
+    const core = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', f), 'utf8');
+    // the real words for a failed save or read, and core/page-kit.js's own "Try again"
+    const WORDS = core('save-errors.js') + '\n;' + (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('// The brands whose Listing Health could not be read')))(core('page-kit.js'));
     // an order book of 600 SKUs (three documents of rows), one unit at $10 a month for two months; the catalogue knows half of them
     const book = n => Object.fromEntries(Array.from({ length: n }, (x, i) => ['NEW-' + i, { '2026-10': [1, 10], '2026-09': [1, 10] }]));
     const net = { down: null, hold: null, writes: [] };
@@ -316,6 +318,18 @@ const rowsOf = h => (String(h).match(/<tr[ >]/g) || []).length - 1;             
     B.docs['sarows/SP_1'].build += 1;
     await B.loadSaCache();
     ok('rows of two rebuilds mixed: not shown as one table, and it says what to do', B.SA().data === null && /two rebuilds were saved at the same moment .* press Rebuild from orders once more/.test(B.SA().err), B.SA().err);
+
+    B.renderSa();
+    ok('…on the page too', /The saved table of Ridhi could not be read: two rebuilds were saved at the same moment .* press Rebuild from orders once more\. Try again$/.test(strip(B.el('saTable').innerHTML)), strip(B.el('saTable').innerHTML));
+
+    // the saved table cannot be read: the reason and "Try again", not "Nothing to show" (and not "Nothing built")
+    let off = true;
+    const R = load(WORDS + '\n;' + SRC('sales-analysis.js'), { ctx: docs => ({ getDoc: async ref => { if (off) throw new Error('Failed to fetch'); return { exists: () => ref.path in docs, data: () => JSON.parse(JSON.stringify(docs[ref.path])) }; } }) });
+    await R.ensureSa();
+    ok('a failed read says why, with "Try again"', strip(R.el('saTable').innerHTML) === 'The saved table of Ridhi could not be read: Sellora could not reach the database — check your internet connection and try again. Try again' && /data-pkretry="sa"/.test(R.el('saTable').innerHTML), strip(R.el('saTable').innerHTML));
+    off = false;
+    await R.saAgain();
+    ok('…pressed with the line back: the table', R.SA().err === '' && (R.el('saTable').innerHTML.match(/<tr[ >]/g) || []).length > 20);
 
     // the other brand is picked while one is being rebuilt
     const C = page();

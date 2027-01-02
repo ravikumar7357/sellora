@@ -456,7 +456,10 @@ const rsBrand = () => (typeof AL !== 'undefined' && (AL.brand === 'CPC' || AL.br
 const RS_NAME = { SP: 'Ridhi', CPC: 'CPC' };
 const rsBrandsOf = b => (b === 'ALL' ? ['SP', 'CPC'] : [b]);
 // The section's note when the brand on view has no returns data: never the other brand's spikes.
-const rsNoneHtml = b => `<p class="rs-none" role="status">${b === 'ALL' ? 'No returns uploaded yet — choose the Customer Returns file above.' : `No ${RS_NAME[b]} returns uploaded yet — choose the ${RS_NAME[b]} Customer Returns file above.`}${RS.open ? '' : ' <button type="button" class="al-btn" data-rs-act="panel">Upload</button>'}</p>`;
+// "No returns uploaded yet" only when they were read: a failed read says so, with "Try again".
+const rsAgain = async () => { await rsLoad(true); rsRepaint(); };
+const rsUnread = () => (RS.err && !RS.cache ? `<p class="rs-none"><span${pkAloud('rs', RS.err)}>${rsEsc(RS.err)}</span> ${pkRetryBtn('rs', rsAgain).replace('sta-btn sm', 'al-btn')}</p>` : '');
+const rsNoneHtml = b => rsUnread() || `<p class="rs-none" role="status">${b === 'ALL' ? 'No returns uploaded yet — choose the Customer Returns file above.' : `No ${RS_NAME[b]} returns uploaded yet — choose the ${RS_NAME[b]} Customer Returns file above.`}${RS.open ? '' : ' <button type="button" class="al-btn" data-rs-act="panel">Upload</button>'}</p>`;
 // brand: the Sales Alerts view — the same as rsBrand() (read from AL, so a repaint of the box alone follows it too)
 function rsChipHtml(brand) {
   brand = rsBrand();
