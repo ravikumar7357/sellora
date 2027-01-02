@@ -74,8 +74,9 @@ const collect = v => {
 collect(L.PAGES);
 const missingIds = [...ids].filter(id => !HTML.includes(`id="${id}"`) && !new RegExp(`['"\`]${id}['"\`]`).test(APP));
 ok(`every id the layout moves or reads is still on the page (${ids.size} ids)`, ids.size > 60 && !missingIds.length, missingIds.join(', '));
-ok('every Ads tab the layout knows is in the Ads menu (#grpAds data-tabs), and every Ads tab has a layout',
-  (() => { const m = /id="grpAds"[^>]*data-tabs="([^"]+)"/.exec(HTML) || /data-tabs="([^"]+)"[^>]*id="grpAds"/.exec(HTML); const tabs = m ? m[1].split(',').filter(t => t !== 'weekly') : [];
+ok('every Ads tab the layout knows is in the Ads menu (#grpAds data-tabs) or named on another menu\'s heading (data-ads: Inventory Guard; data-look: Inventory Age), and every one has a layout',
+  (() => { const m = /id="grpAds"[^>]*data-tabs="([^"]+)"/.exec(HTML) || /data-tabs="([^"]+)"[^>]*id="grpAds"/.exec(HTML); const more = [...HTML.matchAll(/<button class="navgrp"[^>]*>/g)].flatMap(x => [...x[0].matchAll(/ data-(?:ads|look)="([^"]+)"/g)].flatMap(y => y[1].split(',')));
+    const tabs = m ? m[1].split(',').concat(more).filter(t => t !== 'weekly') : [];
     return tabs.length > 5 && tabs.every(t => L.PAGES[t]) && Object.keys(L.PAGES).every(t => tabs.includes(t)); })());
 // the classes, attributes and words it finds the page's pieces by
 const PIECES = [

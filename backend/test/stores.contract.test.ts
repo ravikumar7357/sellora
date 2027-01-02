@@ -280,6 +280,22 @@ for (const p of PROVIDERS) {
     ]);
   });
 
+  test(`[${p.name}] job_runs: when a job's newest run began — running, failed or done, not a skipped one; another job's run is not its own; never ran → null`, async () => {
+    const log = p.make().stores.jobLog;
+    assert.equal(await log.lastStart('ent'), null);
+    const at = (h: string) => new Date('2026-12-07T' + h + ':00:00Z');
+    const done = async (job: string, h: string, status: 'ok' | 'failed' | 'skipped') => log.finish(await log.start(job, at(h)), { status, finishedAt: at(h) });
+    await done('ent', '03', 'ok');
+    await done('ent', '01', 'ok');                     // put in later, began earlier
+    await done('ent', '05', 'skipped');
+    await done('dec', '06', 'ok');
+    assert.equal((await log.lastStart('ent'))!.toISOString(), '2026-12-07T03:00:00.000Z');
+    await done('ent', '07', 'failed');
+    assert.equal((await log.lastStart('ent'))!.toISOString(), '2026-12-07T07:00:00.000Z');
+    await log.start('ent', at('08'));                  // still running, or cut off
+    assert.equal((await log.lastStart('ent'))!.toISOString(), '2026-12-07T08:00:00.000Z');
+  });
+
   test(`[${p.name}] live_changes: stored with an id, read since a time (oldest first, a limit), old ones trimmed`, async () => {
     const ch = p.make().stores.changes;
     const a = await ch.append({ topic: 'cache:daily', brand: null, at: '2026-12-01T10:00:00.000Z' });

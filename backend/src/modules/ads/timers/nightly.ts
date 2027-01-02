@@ -200,12 +200,16 @@ export async function nMergeDayAsin_(x: StepCtx): Promise<J> {
 /** Fold every appended daily slice into { brand: { date: [sales, units, orders] } }. ADDS (one day's orders arrive spread
  *  over the slices they fell in; the Shopify slices are disjoint runs of days). */
 export async function nMergeDaily_(x: StepCtx): Promise<J> {
-  const out: J = {};
   // Logged, so a cache that comes out wrong can be traced to what went into it.
   const raw = await acc.raw(x, 'daily'), kept = await acc.all(x, 'daily');
   x.d.log.info({ written: raw.length, counted: kept.length, dropped: raw.length - kept.length }, 'merge daily: '
     + raw.length + ' slice(s) written, ' + kept.length + ' counted, ' + (raw.length - kept.length) + ' dropped as repeats');
-  kept.forEach(part => {
+  return nFoldDaily_(kept);
+}
+/** The same over slices already read (the nightly's own, and the sales timer's: nightly-sales.ts). */
+export function nFoldDaily_(parts: J[]): J {
+  const out: J = {};
+  parts.forEach(part => {
     const into = out[part.brand] || (out[part.brand] = {});
     Object.keys(part.d || {}).forEach(day => {
       const v = part.d[day], b = into[day] || (into[day] = [0, 0, 0]);
@@ -349,8 +353,8 @@ export async function nMergeWeekly_(x: StepCtx): Promise<J> {
  * The per-ASIN weekly totals against the account DAILY totals, week by week (the daily cache is the reference). Only WHOLE
  * weeks the daily window covers are compared, never the week in progress; a week is bad when the two differ by over 2%.
  */
-export async function nWeekVsDay_(d: TimerDeps, rows: J): Promise<J> {
-  const c = await cacheRead_(d, 'daily');
+export async function nWeekVsDay_(d: TimerDeps, rows: J, days?: J): Promise<J> {
+  const c = days ? { d: days } : await cacheRead_(d, 'daily');      // days: the daily totals about to be published with these weeks
   const daily = (c && c.d) || {};
   const todayPt = formatDate(new Date(d.now()), ORDERS_PT, 'yyyy-MM-dd');
   const thisWeek = weekKeyOf_(Date.parse(todayPt + 'T00:00:00Z'));
