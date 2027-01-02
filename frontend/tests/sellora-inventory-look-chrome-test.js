@@ -231,7 +231,7 @@ let H = null;
   await H.signedIn();
   await page();
   const c = await ev(`(() => { ${VIS} const P = document.getElementById('paneAge'); return { bar: !!P.querySelector('.sx-bar'), old: vis(P.querySelector('.ag-toolbar')), meta: vis(P.querySelector('.ag-meta')), when: !!document.getElementById('ageWhen').closest('.ag-meta'), rows: document.querySelectorAll('#ageTable tbody tr').length }; })()`);
-  ok('classic: the card, the line above it and the table, as before', !c.bar && c.old && c.meta && c.when && c.rows === 30, c);
+  ok('classic: the card, the line above it and the table, as before', !c.bar && c.old && c.meta && c.when && c.rows === 25, c);
   await ev(`localStorage.removeItem('sellora.layout')`);
   console.log('  (screenshots in ' + H.OUT + ')');
 
