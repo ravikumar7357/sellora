@@ -213,6 +213,31 @@ async function adminRun() {
     rec = await recOf();
     eq('…unticked and saved: taken away, the rest kept', [rec.adsApply, rec.tabs.sort(), rec.replTabs], [false, ['st', 'trends'], ['fgi']]);
 
+    /* ---------- Access: a person's brand in Advertising (2 Jan 2027) ---------- */
+    await people(rec);
+    await click('#acx-sidenav [data-nav="special"]');
+    await click(`#acx-content [data-open-person="${PAT}"]`);
+    eq('Access: "Brand in Advertising" stands at Both brands for a person with none saved', await ev(`(s => [s.value, [...s.options].map(o => o.text).join()])(document.getElementById('acx-pBrand'))`), ['', 'Both brands,Ridhi only,Cotton Print Club only']);
+    await ev(`(s => { s.value = 'SP'; s.scrollIntoView({ block: 'center' }); })(document.getElementById('acx-pBrand'))`);
+    await shot('access-brand');
+    await ev('window.__FB.writes.length = 0');
+    await click('#acx-drawerBody [data-brand]');
+    await until(`window.__FB.writes.includes('perms/${PAT}')`, 5000, 'the brand saved');
+    const was = rec;
+    rec = await recOf();
+    eq('…Ridhi only, saved: the brand is in the record, the screens and the rest as they were', [rec.brands, rec.tabs.sort(), rec.replTabs, rec.adsApply], [['SP'], was.tabs, was.replTabs, was.adsApply]);
+    await people(rec);
+    await click('#acx-sidenav [data-nav="special"]');
+    await click(`#acx-content [data-open-person="${PAT}"]`);
+    await size(390, 844, true);
+    await sleep(300);
+    await ev(`document.getElementById('acx-pBrand').scrollIntoView({ block: 'center' })`);
+    ok('…opened again on a phone: Ridhi only is picked, and the choice and its button are whole on the screen', await ev(`(s => s.value === 'SP' && [s, document.querySelector('#acx-drawerBody [data-brand]')].every(e => { const r = e.getBoundingClientRect(); return r.width > 40 && r.left >= 0 && r.right <= 390; }))(document.getElementById('acx-pBrand'))`));
+    await shot('access-brand-phone');
+    await ev(`document.querySelector('#acx-drawerHead [data-close], #acx-drawerHead button').click()`);
+    await size(1440, 900);
+    await sleep(300);
+
     /* ---------- dark ---------- */
     await theme('dark');
     for (const s of ['profile', 'ads', 'data', 'ai']) { await click(`#setxNav [data-sec="${s}"]`); await sleep(300); await shot(s + '-dark'); }

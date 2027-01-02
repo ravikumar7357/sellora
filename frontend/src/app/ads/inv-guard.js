@@ -1,5 +1,5 @@
 /* ================= ADVERTISING · INVENTORY GUARD: ad actions from stock (2 Dec 2026) =================
- * Screen: Advertising › 3 · Plan › Inventory Guard (tab 'invguard', pane paneInvguard; core/nav.js calls ensureInvGuard). It
+ * Screen: Inventory › Stock › Inventory Guard (tab 'invguard', pane paneInvguard; core/nav.js calls ensureInvGuard). It
  * comes with Search Term Analysis's right (TAB_INHERIT invguard: 'st'). Cards in Search Term Analysis's look, each ending in an
  * action — Apply (through the existing Apply path, only when its switches allow it), Send to review, the bulk file — a product
  * table, a 14-day forecast and a drawer per product.

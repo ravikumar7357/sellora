@@ -73,7 +73,7 @@ export class OrdersAmazon {
   }
 }
 
-export function ordersRig(amz: OrdersAmazon, startIso = '2026-12-12T10:00:00Z', env: Record<string, string> = {}) {
+export function ordersRig(amz: OrdersAmazon, startIso = '2026-12-12T10:00:00Z', env: Record<string, string> = {}, o2: { afterMidnight?: boolean } = {}) {
   const clock = { t: Date.parse(startIso) };
   const doFetch = async (url: string, init: RequestInit) => {
     const body = typeof init.body === 'string' ? init.body : '';
@@ -95,7 +95,7 @@ export function ordersRig(amz: OrdersAmazon, startIso = '2026-12-12T10:00:00Z', 
   const log = { info: (o: object, m: string) => { logs.push(m + ' ' + JSON.stringify(o)); }, warn: (o: object, m: string) => { logs.push(m + ' ' + JSON.stringify(o)); } };
   const sp = new SpApi({ config, fetch: doFetch as never, sleep, log: log as never });
   const orders = new MemoryOrdersStore(), props = new MemoryPropertyStore();
-  const runner = ordersFromAmazon({ sp, fetch: doFetch as never, sleep, orders, props, log });
+  const runner = ordersFromAmazon({ sp, fetch: doFetch as never, sleep, orders, props, log, ...o2 });
   const run = (b: Brand, full = false) => runner(b, { full, now: () => clock.t });
   const runWith = (b: Brand, o: { full?: boolean; deadline?: number }) => runner(b, { full: !!o.full, now: () => clock.t, ...(o.deadline ? { deadline: o.deadline } : {}) });
   return { clock, orders, props, run, runWith, logs };

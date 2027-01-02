@@ -243,7 +243,7 @@ function showTab(which) {
   if (which === 'ngram') ensureNgram();
   if (which === 'plc') ensurePlc();
   if (which === 'daypart') ensureDaypart();
-  if (which === 'invguard') ensureInvGuard();   // Advertising › Inventory Guard (ads/inv-guard.js): ad actions from stock, with Search Term Analysis's right   // Dayparting (ads/daypart.js): the uploaded hourly report, the schedule, Apply to Amazon
+  if (which === 'invguard') ensureInvGuard();   // Inventory › Inventory Guard (ads/inv-guard.js): ad actions from stock, with Search Term Analysis's right   // Dayparting (ads/daypart.js): the uploaded hourly report, the schedule, Apply to Amazon
   if (which === 'budgets') ensureBudgets();   // Advertising › Budgets (ads/budgets.js): ad spend against the monthly plan, with Search Term Analysis's right
   if (which === 'ppch') ensurePpch();
   if (which === 'deals') ensureDeals();
