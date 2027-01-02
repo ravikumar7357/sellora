@@ -357,7 +357,7 @@ Unit cost × units sold.
 
 - **Screens:** Profit & Margin
 - **Data source:** Unit costs typed per ASIN (audit/costs) × WEEKLY units.
-- **Formula:** unit cost × units; a parent adds child by child (only children with a cost).
+- **Formula:** unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).
 - **Day cut-off:** Profit & Margin's weeks.
 - **Included / excluded:** Rows with a cost only.
 - **Brands:** As Profit & Margin.
@@ -719,9 +719,9 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     26 Dec 2026 these hold on the Advertising pages only for a brand with no target TACoS typed in; with one, all three go by it.
 11. **CVR is two different numbers under one name** — units ÷ sessions (PPC & Organic) vs ad orders ÷ clicks (Overview,
     Placement, Search terms). Fixture: 10 units / 200 sessions = 5 %; 30 ad orders / 400 clicks = 7.5 %.
-12. **Profit & Margin overstates a partly-costed parent's profit.** The parent keeps ALL its children's sales and ad spend but
-    only the costed children's units. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → parent profit $161;
-    the costed half alone is $53. (`pfRows`, the `cell` line.)
+12. *(Mended 2 Jan 2027: a partly-costed parent in Profit & Margin is its costed children only: their units, sales and ad spend, with the share of
+    its sales that is. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → profit $53, "50% of its sales". It was $161, all $400
+    of sales against the costs of one child.)*
 13. **Profit & Margin's "Last week" is the running week, and "Last 52 weeks" covers 26** — the week list is `WEEKLY.weeks`
     (26 Sunday keys including the running week).
 14. **Week lists use the browser's date, not PT.** `wWeeksList` (PPC & Organic, Profit & Margin) uses the local (Indian) date, so

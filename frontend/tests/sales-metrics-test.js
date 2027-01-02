@@ -12,7 +12,7 @@
  *   3. Dashboard = Sales Dashboard (MTD, YTD, both brands, Both = All = Ridhi + CPC)
  *   4. PPC & Organic: latest-week card (Ad spend, TACoS, ACoS, Organic share, Sessions, CVR), the grid metrics, Dashboard = the card
  *   5. Overview: TACOS, ACOS, Organic, Organic %, ROAS, CPC, CTR, CVR (T_ROWS)
- *   6. Profit & Margin: Fees (est.), COGS, Profit, Margin, ROI, per unit, TACoS; the partly-costed parent (as it is today)
+ *   6. Profit & Margin: Fees (est.), COGS, Profit, Margin, ROI, per unit, TACoS; the partly-costed parent (its costed children only)
  *   7. Inventory Age: Aged 181+ units, Storage $ — the screen's way = the Dashboard tile
  *   8. Numbers Check: every check's verdict on the fixtures; it reads only caches / Firestore, never writes, never asks Amazon
  *   9. the rule book: every metric named in docs/sales-metrics.md */
@@ -97,7 +97,9 @@ console.log('== 1. which orders count, and on which day (backend rules, Pricing-
 /* =============================== the app files, in a sandbox =============================== */
 const FILES = ['inventory/inventory-age.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'sales/profit-margin.js',
   'sales/sales-check.js', 'core/dashboard.js'];
-const SRC = FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f))).join('\n;\n');
+// core/page-kit.js's own "Try again" and the words for what could not be read (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('/* ---------- the product ----------')))(read(path.join(APP, 'core', 'page-kit.js')).replace(/\r\n/g, '\n'));
+const SRC = [KIT].concat(FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f)))).join('\n;\n');
 function makeEl(id, vals) {
   const cls = new Set();
   const el = {
@@ -349,8 +351,8 @@ console.log('== 6. Profit & Margin (fee model ref 15 · FBA 11 · returns 10 % o
   near('Per unit = 3.30', m.perUnit, 3.3);
   near('TACoS = 10 %', m.tacos, 10);
   eq('no unit cost → no money at all (null)', C.run('pfMoney({ rev: 1000, u: 50, spend: 100 }, 0)'), null);
-  // the partly-costed parent, as pfRows builds it today
-  C.run(`HEALTH = { SP: { rows: [{ asin: 'K1', parent: 'PX' }, { asin: 'K2', parent: 'PX' }] }, CPC: { rows: [] } };
+  // the partly-costed parent: its costed children only (since 2 Jan 2027)
+  C.run(`HEALTH = { SP: { rows: [{ asin: 'K1', parent: 'PX' }, { asin: 'K2', parent: 'PX' }, { asin: 'K3', parent: 'PX' }] }, CPC: { rows: [] } };
     WEEKLY.weeks = ['2026-10-25']; WEEKLY.rows = { K1: { brand: 'SP', weeks: { '2026-10-25': { u: 10, rev: 200, spend: 0 } } }, K2: { brand: 'SP', weeks: { '2026-10-25': { u: 10, rev: 200, spend: 0 } } } };
     COST = { K1: { c: 5 } };`);
   C.$('pfWeeks').value = '1'; C.$('pfView').value = 'parent';
@@ -358,8 +360,23 @@ console.log('== 6. Profit & Margin (fee model ref 15 · FBA 11 · returns 10 % o
   C.$('pfView').value = 'asin';
   const kid = C.run('pfRows()').find(r => r.asin === 'K1');
   eq('child K1 alone ($200, 10 units, cost $5): profit $53', Math.round(kid.m.profit), 53);
-  eq('parent PX (K1 costed + K2 not): profit $161 — all $400 of sales against the costed units only (documented, not fixed)', Math.round(par.m.profit), 161);
-  eq('…marked "partial"', par.partial, true);
+  eq('parent PX (K1 costed + K2 not): K1\'s own profit, $53 — not $161, all $400 of sales against one child\'s costs', [Math.round(par.m.profit), par.m.sales, par.m.units], [53, 200, 10]);
+  eq('…marked "partial": 50% of its sales', [par.partial, C.run('pfShare')(par)], [true, '50% of its sales']);
+  // ads of both, a third child that only spent, and the whole parent once every child has a cost
+  C.run(`WEEKLY.rows.K1.weeks['2026-10-25'].spend = 20; WEEKLY.rows.K2.weeks['2026-10-25'].spend = 7; WEEKLY.rows.K3 = { brand: 'SP', weeks: { '2026-10-25': { u: 0, rev: 0, spend: 3 } } };`);
+  C.$('pfView').value = 'parent';
+  C.run('renderProfit()');
+  const tbl = T(C, 'pfTable');
+  ok('the row: 10 units, 50% of its sales, $200 of sales, $20 of ads, profit $33', /PX — Ridhi 10 50% of its sales \$200 \$20 10\.0% \$5\.00 \$50 .* \$33 /.test(tbl), tbl);
+  ok('…the tip says what is left out: 2 children, $200 of sales, $10 of ad spend', /title="2 child ASIN\(s\)[^"]*Left out: \$200 of sales and \$10 of ad spend\."/.test(C.$('pfTable').innerHTML));
+  ok('…and the boxes cover 50% of the sales', /\$200 Sales \(costed rows\)/.test(T(C, 'pfKpis')) && /50% Sales covered/.test(T(C, 'pfKpis')) && /\$200 of sales is not in them/.test(T(C, 'pfKpis')), T(C, 'pfKpis'));
+  C.run(`COST.K2 = { c: 5 }`);
+  eq('only the child that sold nothing has no cost: all of its sales, still "part"', C.run('(() => { const r = pfRows()[0]; return [r.partial, pfShare(r), r.m.sales, r.m.ads]; })()'), [true, 'part', 400, 27]);
+  C.run(`COST.K3 = { c: 5 }`);
+  const whole = C.run('pfRows()')[0];
+  C.$('pfView').value = 'asin';
+  const kids = C.run('pfRows()').filter(r => r.m);
+  eq('every child costed: the whole parent, no mark; its profit = its children\'s less the $3 of ads that sold nothing', [whole.partial, whole.m.sales, whole.m.ads, Math.round((kids.reduce((s, r) => s + r.m.profit, 0) - whole.m.profit) * 100) / 100], [false, 400, 30, 3]);
 }
 
 console.log('== 7. Inventory Age: Aged 181+ and Storage — the screen = the Dashboard tile ==');
