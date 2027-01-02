@@ -264,9 +264,10 @@ migration `0021_page_data_private.sql` takes the anonymous right away (docs/runb
 for the page `frontend/src/app/sales/hov.js`: the brand's parents (with the month of their first sale, and `g: 'mwc'` for
 My Whimsical Corner in CPC's account), every month's figures per parent, the children of the month asked and the one
 before, the ad report types uploaded per month, the brand's own order count, and Amazon's own month totals to compare
-with. Read only: the cache tabs `monthAsin`, `monthAds`, `adsAsinDay`, `adsAsinMonth`, `matchBiz`, `matchAds` and the brand's catalog. No Amazon call,
+with. Read only: the cache tabs `monthAsin`, `monthAds`, `adsAsinDay`, `adsAsinMonth`, `hovLaunch`, `matchBiz`, `matchAds` and the brand's catalog. No Amazon call,
 nothing written. An answer is kept 5 minutes in memory. No month = the month running (Pacific).
 - Ad figures per product: the month's uploaded report (`monthAds`); with none, the nightly read `adsAsinDay` (Sponsored Products, by day, 45 days) when the whole month lies inside it (type `auto`; the running month: its days so far); then the month the job `admonths` kept while it was whole (`adsAsinMonth`, type `kept`). A month with none of these has `null` ad figures, never 0, and never a part of a month.
 - A listing in the catalog with no parent is its own row; a listing the catalog no longer has goes under the one row `GONE`.
 - A parent's orders are its children's added up (an order with two sizes counts twice); `orders` is the brand's own count.
+- New and old: by default the page goes by the first sale (the 6 months that end with the month on view). When the cache tab `hovLaunch` holds a kept list for the brand, `{ v, at, d: { SP | CPC: { new: [parent ASINs], groups: { name: [parent ASINs] } } } }`, the answer hands it on as `launch` and the page goes by it: the listed parents are New, each named group has its own card, everything else is old. Nothing in the backend writes `hovLaunch`: it is a row Vishesh adds by hand.
 No Apps Script function, so no parity.

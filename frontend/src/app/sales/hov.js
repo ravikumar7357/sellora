@@ -31,6 +31,7 @@ if (typeof PK_PAGES !== 'undefined') {
       + 'Ad sales count the orders of the 30 days after a click. Sponsored Brands and Display are not in a product\'s figures, so a parent\'s ad spend is a little under the account\'s. ACoS is ad spend divided by ad sales; TACoS is ad spend divided by all sales. '
       + 'A product\'s launch month is the month of its first sale; a parent\'s is the earliest of its children. New means launched in the 6 months that end with the month on view. Everything else is old. '
       + 'The orders start in January 2025, so a product first seen then counts as old. '
+      + 'Where a list of new products is kept for the brand, the list decides instead: the listed parents are new, a named group such as Pillow Inserts has a card of its own, and everything else is old; the page then says "kept list" on the New card. '
       + 'The change against the month before is at the same daily pace: each month divided by its days, and the month still running by its days so far. '
       + 'A parent\'s orders are its children\'s orders added up, so an order with two sizes of one parent counts twice there; the total of a whole brand counts each order once. '
       + 'My Whimsical Corner holds the parents of CPC\'s account whose listings carry that brand or name. '
@@ -110,9 +111,10 @@ function hovCard(kind, title, c, V, A) {
     return `<tr><th scope="row">${label}</th><td class="num">${x == null ? hovNoAd(V.month) : f(x)}</td><td class="num hov-was">${y == null ? hovNoAd(V.prev) : f(y)}</td>`
       + `<td class="num">${hovMove(txt, ch, good)}</td></tr>`;
   };
-  const top = Math.max(1, ...V.bars.map(x => Math.max(x.neu, x.old, x.neu + x.old)));
+  const top = Math.max(1, ...V.bars.map(x => (kind === 'neu' ? x.neu : kind === 'old' ? x.old : kind === 'grp' ? (x.x || {})[c.name] || 0 : x.neu + x.old + Object.keys(x.x || {}).reduce((s, n) => s + x.x[n], 0))));
+  const sumX = x => Object.keys(x.x || {}).reduce((s, n) => s + x.x[n], 0);
   const bars = V.bars.map(x => {
-    const v = kind === 'neu' ? x.neu : kind === 'old' ? x.old : x.neu + x.old;
+    const v = kind === 'neu' ? x.neu : kind === 'old' ? x.old : kind === 'grp' ? (x.x || {})[c.name] || 0 : x.neu + x.old + sumX(x);
     return `<i class="hov-bar${x.ym === V.month ? ' on' : ''}" style="height:${Math.max(2, Math.round((v / top) * 100))}%" title="${hovEsc(hovYmName(x.ym))}: ${hovEsc(hovMoney(v))} a day"></i>`;
   }).join('');
   const count = kind === 'all' ? `${hovInt(V.rows.filter(r => !r.gone).length)} parents with a sale or an ad`
@@ -139,7 +141,8 @@ const HOV_COLS = [
 // The figures of one row (a parent or a child), in the columns' order after the product.
 function hovCells(r, V, paceOf) {
   const a = r.now, p = paceOf(r);
-  return `<td class="hov-first">${r.f ? hovEsc(hovYmName(r.f)) + (r.isNew ? ' <span class="hov-new">New</span>' : '') : PK_NA}</td>`
+  const mark = r.isNew ? ' <span class="hov-new">New</span>' : r.lg ? ` <span class="hov-new hov-lg">${hovEsc(r.lg)}</span>` : '';
+  return `<td class="hov-first">${r.f ? hovEsc(hovYmName(r.f)) + mark : mark || PK_NA}</td>`
     + `<td class="num"><b>${hovMoney(a.s)}</b></td><td class="num">${hovMove(p && p.pct != null ? Math.abs(p.pct).toFixed(0) + '%' : '', p ? p.pct : null, 'up')}</td>`
     + `<td class="num">${hovInt(a.u)}</td><td class="num">${hovInt(a.o)}</td><td class="num">${hovAdCell(a.as, V.month, hovMoney)}</td><td class="num">${hovAdCell(a.sp, V.month, hovMoney)}</td>`
     + `<td class="num">${a.as == null ? hovNoAd(V.month) : hovPct(a.acos)}</td><td class="num">${a.sp == null ? hovNoAd(V.month) : hovPct(a.tacos)}</td>`;
@@ -150,7 +153,7 @@ function hovTable(V, A) {
   const head = HOV_COLS.map(c => `<th scope="col" data-hovsort="${c.k}" class="${c.num ? 'num' : ''}${HOV.sort.k === c.k ? ' is-sorted' : ''}" aria-sort="${HOV.sort.k === c.k ? (HOV.sort.d > 0 ? 'ascending' : 'descending') : 'none'}" tabindex="0">`
     + `${hovEsc(c.t)}${HOV.sort.k === c.k ? `<span class="hov-arw" aria-hidden="true">${HOV.sort.d > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('');
   const body = rows.map(r => {
-    const open = HOV.open.has(r.k), kids = open ? hovKids(A, V.month, r.i) : [];
+    const open = HOV.open.has(r.k), kids = open ? hovKids(A, V.month, r.i, V.byList ? r.isNew : null) : [];
     const name = r.gone ? 'Not in the catalog (deleted listings)' : r.t || r.k;
     const sub = r.gone ? 'their sales stay in every total' : `${hovEsc(r.k)}${r.solo ? ' · no variations' : ` · ${hovInt(r.n)} listings`}`;
     return `<tr class="hov-prow${open ? ' is-open' : ''}" data-hovrow="${hovEsc(r.k)}" tabindex="0" aria-expanded="${open}">`
@@ -201,7 +204,7 @@ function renderHov() {
     V.grp = HOV.brand === 'CPC' ? HOV.grp : '';
     const who = HOV.brand === 'CPC' ? HOV_GRP[HOV.grp] : HOV_BRAND[HOV.brand];
     main = hovNotes(V, A)
-      + `<div class="hov-cards">${hovCard('all', 'All of ' + who, { now: V.total, was: V.totalWas, pace: V.totalPace }, V, A)}${hovCard('neu', 'New: launched in the last 6 months', V.cards.neu, V, A)}${hovCard('old', 'Old', V.cards.old, V, A)}</div>`
+      + `<div class="hov-cards">${hovCard('all', 'All of ' + who, { now: V.total, was: V.totalWas, pace: V.totalPace }, V, A)}${hovCard('neu', V.byList ? 'New: kept list' : 'New: launched in the last 6 months', V.cards.neu, V, A)}${V.extra.map(x => hovCard('grp', x.name, x, V, A)).join('')}${hovCard('old', 'Old', V.cards.old, V, A)}</div>`
       + `<section class="card hov-tcard"><h3 class="hov-h">By parent · ${hovEsc(hovYmName(month))}${V.partial ? ' so far' : ''}</h3>${hovTable(V, A)}</section>`
       + (HOV.err ? pkError(HOV.err, 'data-hovretry="1"') : '');
   }
