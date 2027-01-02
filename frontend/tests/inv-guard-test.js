@@ -350,7 +350,7 @@ if (require.main === module) (async () => {
   const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), nav = fs.readFileSync(path.join(APP, 'core', 'nav.js'), 'utf8');
   const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
   ok('invguard inherits Search Term Analysis\'s right; its title; its loader', inherit.invguard === 'st' && /invguard: 'Inventory Guard'/.test(nav) && /which === 'invguard'\) ensureInvGuard\(\)/.test(nav));
-  ok('the menu: 3 · Plan holds Inventory Guard, then Deal Calendar', /<div class="navcol-h num">Plan<\/div>\r\n\s*<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>\r\n\s*<a id="tabDeals" class="nav" href="#deals">Deal Calendar<\/a><\/div>/.test(html));
+  ok('the menu: Inventory holds Inventory Age, then Inventory Guard (moved from Advertising › Plan, 2 Jan 2027)', /<a id="tabAge" class="nav" href="#age">Inventory Age<\/a>\r\n\s*<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>\r\n/.test(html));
   const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/);
   ok('ORDER: ads/inv-guard.js after the Dayparting files; LF; the name in one constant', ORDER.indexOf('ads/inv-guard.js') === ORDER.indexOf('ads/daypart-demo.js') + 1
     && !/\r/.test(fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8')) && /const IG_NAME = 'Inventory Guard';/.test(fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8')));

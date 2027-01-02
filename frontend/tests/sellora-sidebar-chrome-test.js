@@ -316,7 +316,7 @@ async function runSales() {
   console.log('== the new menu on every page, its groups drop-downs in every module ==');
   const WANT = { secResearch: [['Products', true, 'New,Pr', '']], secSales: [['Overview', true, 'Sales,Vins', ''], ['Check & alerts', false, '', ''], ['Analyse', false, '', '']],
     secListing: [['Fix & improve', true, 'Opt,Lerr,Img,Create', ''], ['Check', false, '', ''], ['Rules & ideas', false, '', ''], ['Records', false, '', '']], secAds: [['Results', true, 'Today,Trends,Ppcn,Yoy', ''], ['Optimise', false, '', ''], ['Plan', false, '', ''], ['Records', false, '', '']],
-    secInv: [['Stock', true, 'Age', '']], secReimb: [['Results', true, 'Reimb', ''], ['Claims', false, '', '']], secSocial: [['TikTok', true, 'Tiktok', ''], ['Posts', false, '', '']] };
+    secInv: [['Stock', true, 'Age,Invguard', '']], secReimb: [['Results', true, 'Reimb', ''], ['Claims', false, '', '']], secSocial: [['TikTok', true, 'Tiktok', ''], ['Posts', false, '', '']] };
   await Hm(`showTab('dash')`);
   await sleep(500);
   const home = await ev(LOOK);
@@ -685,10 +685,12 @@ async function runSales() {
   const r1 = await ev(seen);
   // (a local test copy opens the Reimbursement menu to anyone: core/access.js accLocalOpen, as before)
   const local = await Hm(`typeof accLocalOpen === 'function' && accLocalOpen('reimb')`);
-  const want = 'tabDash,grpAds' + (local ? ',grpReimb' : '');
-  ok('only the Dashboard and Advertising are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
+  const want = 'tabDash,grpAds,grpInv' + (local ? ',grpReimb' : '');
+  ok('only the Dashboard, Advertising and Inventory (for Inventory Guard, which comes with it) are in the menu' + (local ? ' (and Reimbursement, open to all on a local copy)' : ''), r1.join() === want, r1);
   const r2 = await ev(`[...document.querySelectorAll('#secAds .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
-  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabInvguard,tabPpch', r2);
+  ok('…and under Advertising only what comes with it (Placement has its own right)', r2 === 'tabToday,tabSt,tabCamp,tabCbuild,tabNgram,tabDaypart,tabBudgets,tabPpch', r2);
+  const r3 = await ev(`[...document.querySelectorAll('#secInv .nav')].filter(b => !b.classList.contains('hide')).map(b => b.id).join()`);
+  ok('…and under Inventory only Inventory Guard (Inventory Age has its own right)', r3 === 'tabInvguard', r3);
   await click('#navMini');
   await sleep(600);
   ok('…folded too', (await ev(seen)).join() === want);
