@@ -37,7 +37,7 @@
 
 const IG_NAME = 'Inventory Guard';
 // The thresholds' defaults (Lists & settings → Inventory Guard, per brand).
-const IG_DEF = { win: 30, low: 5, watch: 10, ready: 20, zeroImp: 7, over: 90, inbound: 7, budget: 10, bid: 0.5 };
+const IG_DEF = { win: 30, low: 5, watch: 10, ready: 20, over: 90, budget: 10, bid: 0.5 };
 const IG_WINS = [7, 14, 30, 60];
 const IG_STALE_H = 24;          // stock older than this: no pause offered
 const IG_LOWER = 0.3;           // Low cover: bids −30%
@@ -56,7 +56,8 @@ let IG_M = null;   // the model of the last draw
 
 /* ---------- settings ---------- */
 const igSet = b => Object.assign({}, IG_DEF, ((typeof staSet === 'function' ? staSet(b) : null) || {}).ig || {});
-// Lists & settings' Inventory Guard fields (search-terms.js staSetDraw draws them, staSetOk reads them back with igSetRead).
+// Lists & settings' Inventory Guard fields (search-terms.js staSetDraw draws them, staSetOk reads them back with igSetRead). Seven, and each one changes
+// something on the page: "Zero-impression days" and "Inbound counted within (days)" were asked for and read by no rule, so they are gone (2 Jan 2027).
 function igSetFieldsHtml(S) {
   const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
   const f = (id, label, v, min, max, step, tip) => `<div class="sta-f"><label for="${id}">${label}</label><input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}"><small>${tip}</small></div>`;
@@ -65,17 +66,15 @@ function igSetFieldsHtml(S) {
     + f('igSetLow', 'Low-cover days', s.low, 1, 60, 1, 'Below this: pause or lower bids.')
     + f('igSetWatch', 'Watch-cover days', s.watch, 1, 90, 1, 'Below this: on the watch list.')
     + f('igSetReady', 'Ready to advertise (units)', s.ready, 1, 1000, 1, 'Fulfillable at least this with no impressions.')
-    + f('igSetZero', 'Zero-impression days', s.zeroImp, 1, 30, 1, 'Wanted window (Amazon\'s report Sellora holds is 30 days).')
     + f('igSetOver', 'Overstock cover (days)', s.over, 10, 720, 1, 'Above this: push.')
-    + f('igSetIn', 'Inbound counted within (days)', s.inbound, 1, 60, 1, 'Needs an arrival date.')
     + f('igSetBudget', 'New campaign budget ($/day)', s.budget, 1, 1000, 1, 'Create campaign\'s default.')
     + f('igSetBid', 'New campaign default bid ($)', s.bid, 0.02, 20, 0.01, 'Create campaign\'s default.') + '</div>';
 }
 function igSetRead(S) {
   const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
   const n = (id, k, min, max) => { const el = typeof $ === 'function' ? $(id) : null; const v = el ? Number(el.value) : NaN; if (v >= min && v <= max) s[k] = v; };
-  n('igSetWin', 'win', 7, 60); n('igSetLow', 'low', 1, 60); n('igSetWatch', 'watch', 1, 90); n('igSetReady', 'ready', 1, 1000); n('igSetZero', 'zeroImp', 1, 30);
-  n('igSetOver', 'over', 10, 720); n('igSetIn', 'inbound', 1, 60); n('igSetBudget', 'budget', 1, 1000); n('igSetBid', 'bid', 0.02, 20);
+  n('igSetWin', 'win', 7, 60); n('igSetLow', 'low', 1, 60); n('igSetWatch', 'watch', 1, 90); n('igSetReady', 'ready', 1, 1000);
+  n('igSetOver', 'over', 10, 720); n('igSetBudget', 'budget', 1, 1000); n('igSetBid', 'bid', 0.02, 20);
   if (!IG_WINS.includes(s.win)) s.win = IG_DEF.win;
   if (s.watch < s.low) s.watch = s.low;
   return s;

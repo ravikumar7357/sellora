@@ -201,6 +201,14 @@ if (require.main === module) (async () => {
   same('campaign states on the rows = the entities cache', M.cards.oos.flatMap(c => c.rows).map(r => r.cpSt), M.cards.oos.flatMap(c => c.rows).map(r => E.cp[r.cid][1]));
   same('product-ad states = the adGroup cache rows', prod(M, 'B0A3').ads.map(r => r.st), C.run(`ST.ag.SP.rows.filter(r => r.a === 'B0A3').map(r => r.st)`));
 
+  console.log('== the settings: seven, each read by a rule (2 Jan 2027) ==');
+  {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'ads', 'inv-guard.js'), 'utf8').replace(/\r\n/g, '\n'), a = src.indexOf('/* ---------- settings ---------- */'), rules = src.slice(src.indexOf('/* ---------- the sources', a));
+    const W = app(), keys = W.run('Object.keys(IG_DEF)'), html = W.run('igSetFieldsHtml({ ig: {} })');
+    ok('every setting is read by a rule of the page, outside its own form', a > 0 && keys.length === 7 && keys.every(k => new RegExp('\\bset\\.' + k + '\\b').test(rules)), keys.filter(k => !new RegExp('\\bset\\.' + k + '\\b').test(rules)).join());
+    ok('…and the form asks for those seven', (html.match(/ id="igSet/g) || []).length === 7 && !/Zero-impression|Inbound counted/.test(html));
+    ok('…what an older save still holds stays as it is', W.run(`JSON.stringify(igSetRead({ ig: { low: 6, zeroImp: 9 } }))`) === JSON.stringify({ win: 30, low: 6, watch: 10, ready: 20, over: 90, budget: 10, bid: 0.5, zeroImp: 9 }), W.run(`JSON.stringify(igSetRead({ ig: { low: 6, zeroImp: 9 } }))`));
+  }
   console.log('== 4. actions ==');
   const A = app({ cfg: { on: true, dryRun: false, editor: true, route: true }, answer: b => ({ ok: true, results: b.calls.map(c => ({ ids: c.ids, ok: true, would: 'ok' })) }) });
   fixture(A);
