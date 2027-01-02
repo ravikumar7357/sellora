@@ -19,8 +19,8 @@ export const routes: RouteHandler[] = [
   route('age:create', 'ageCreate_ (InventoryAge.gs)', (d, c) => ageCreateShared(d, c.services.scriptCache, setBrand_(c.query.brand))),
   route('age:poll', 'agePoll_ (InventoryAge.gs)', (d, c) => agePollShared(d, c.services.scriptCache, setBrand_(c.query.brand), c.query.id)),
   /* 16 Dec 2026, a NEW route (no Apps Script one): new Sellora's own stored stock for the Forecast and Inventory Guard, read
-   * only (stock.ts). Asked as ?route=stock:get&brand=SP. */
-  { key: 'stock:get', module: 'inventory', replaces: 'NEW — no Apps Script function', handle: ctx => stockGet(ctx.services.erpStock, ctx.query.brand) },
+   * only (stock.ts). Asked as ?route=stock:get&brand=SP; with &more=1 also what the set knows of each SKU (2 Jan 2027, for Inventory Age). */
+  { key: 'stock:get', module: 'inventory', replaces: 'NEW — no Apps Script function', handle: ctx => stockGet(ctx.services.erpStock, ctx.query.brand, ctx.query.more) },
 ];
 
 export const MODULE = { name: 'inventory', owner: 'Vishesh', routes };

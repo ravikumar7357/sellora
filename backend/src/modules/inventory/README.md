@@ -70,6 +70,12 @@ copy (which the Replenish app reads). Code: `stock.ts`; tests: `test/vishesh-sto
   from Amazon's FBA inventory (`STOCK_SOURCE=amazon`, Vansh) or the ERP's set. Nothing new is stored: both come from the
   same one row per brand.
 
+### 2 Jan 2027: `stock:get` with `&more=1`
+The same answer with `more`: what the stored set knows of each SKU besides its stock, so Inventory Age can name a product and say what is unsellable, in
+AWD and on its way, month by month. `{ on, months, v: { sku: { p, c, z, s, u, w, r } } }`, as the header of `stock.ts` spells it out. Only what is there is
+listed, and `on` says which columns the set has: no column (or AWD refused by Amazon) is unknown, never 0. Without `&more=1` the answer is what it was.
+Product photos are not in it: who sees them is Image Manager's right. Tests: `test/inventory-stock-more.test.ts`.
+
 ### 24 Dec 2026: one report for everyone who asks within 30 minutes (`share.ts`)
 Five screens ask for the same report. The first `age:create` of a brand goes to Amazon; whoever asks for that brand in the next 30
 minutes, or at the same moment, gets the same `reportId`. The answer has one more field, `at` (when Amazon was asked, ISO time), and a
