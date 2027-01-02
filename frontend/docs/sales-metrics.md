@@ -411,7 +411,8 @@ Units in FBA that are 181 days old or more.
 - **Data source:** Firestore age/SP, age/CPC — Amazon's FBA inventory planning report, saved on "Refresh both brands" (at most 1,500 rows each).
 - **Formula:** Keep the coarsest age buckets that do not overlap (totalCols); add every bucket STARTING at 181 days or later.
 - **Day cut-off:** The snapshot's time.
-- **Included / excluded:** FBA only; the snapshot's rows.
+- **Included / excluded:** FBA only; every SKU of the snapshot. Since 2 Jan 2027 all of them are saved while the document has room (1 MB, about 4,000 SKUs),
+  and Inventory Age says how many did not fit: the 1,500 rows named above and in the risk list (17) is how it was before.
 - **Brands:** Ridhi / CPC / Both (the two added).
 - **Rounding:** Whole units.
 - **How fresh:** Only as new as the last Refresh (amber after 7 days).

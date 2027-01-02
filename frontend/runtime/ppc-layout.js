@@ -97,6 +97,15 @@
     const words = level === base ? LEVEL_WORDS[level] : level === own ? ownWords || LEVEL_WORDS[level] : 'Newer data is in';
     return { level, words, days };
   }
+  /* The same for a page whose figures are one stock report a brand (PAGES' stock). S: [{ name, day, at, old, lost }] of the brands on screen, null while they are
+   * read. Never "sales to …, ads to …": it names the stock's own day. Orange: one is over a week old, or missing; red: one could not be read (lost). */
+  function stockState(S, busy) {
+    if (busy || !S) return { level: 'wait', words: 'Checking', days: '' };
+    if (S.some(x => x.lost)) return { level: 'red', words: 'A stock report could not be read', days: S.map(x => `${x.name} ${x.lost ? 'not read' : x.day || 'none'}`).join(', ') };
+    if (!S.some(x => x.at)) return { level: 'amber', words: 'No stock report yet', days: '' };
+    const old = S.some(x => x.old), miss = S.some(x => !x.at);
+    return { level: old || miss ? 'amber' : 'green', words: old ? 'Stock report is old' : miss ? 'A stock report is missing' : 'Stock report is fresh', days: S.map(x => `${x.name} ${x.day || 'none'}`).join(', ') };
+  }
   // "1,234 term rows not judged: no target." → 1234
   const numIn = t => { const m = /(\d[\d,]*)/.exec(String(t || '')); return m ? Number(m[1].replace(/,/g, '')) : 0; };
   const nOf = (n, one, many) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -215,10 +224,10 @@
       old: 'Stock data is old',
     },
     // Inventory Age (2 Jan 2027: inventory/inventory-age.js), a page of the Inventory menu. stock: its figures are one report of the stock, not
-    // sales and ads, so the dot has nothing to say here; each brand's time stands under the bar, in the page's own words (#ageWhen).
+    // sales and ads, so the dot names each brand's own report (stockState).
     age: {
-      card: '#paneAge > .ag-toolbar', brand: ['#ageBrandView'], inline: ['#ageViewParent^'], search: '#ageFilter', actions: ['#ageGo'], menu: ['#ageCsv'],
-      under: ['#ageMsg', '#ageWhen'], busy: ['#ageMsg'], stock: true,
+      card: '#paneAge > .ag-toolbar', brand: ['#ageBrandView'], inline: ['#ageViewParent^'], search: '#ageFilter', views: '#ageViews', actions: ['#ageGo'], menu: ['#ageCsv', '#ageXl'],
+      under: ['#ageMsg'], busy: ['#ageMsg'], stock: true,
       help: { q: 'How long has the stock been at Amazon?', how: 'Every figure comes from Amazon\'s FBA inventory age report, one for each brand. Stock counts as aged from 181 days, and as over a year old from 366 days. '
         + 'The storage cost is Amazon\'s own estimate for next month, for all of a product\'s stock. Refresh both brands asks Amazon for a new report; until then the page shows the last one, with its time.' },
     },
@@ -242,7 +251,7 @@
   };
 
   if (typeof module === 'object' && module && module.exports) {
-    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, dotState, dayTxt, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, isBadMsg, shortLine, firstParts, winChip, PAGES };
+    module.exports = { isPlaceholder, ageDays, dayFromTxt, brandLevel, worst, dotState, stockState, dayTxt, numIn, tgtLineText, isNotJudged, isNightlyMsg, isBusyMsg, isBadMsg, shortLine, firstParts, winChip, PAGES };
     return;
   }
   if (typeof document === 'undefined' || !document.documentElement) return;
@@ -820,7 +829,7 @@
   }
   // 8. never "old" while the page is still loading, and never green over an old copy: grey until both are over (dotState).
   function freshState(t, pane) {
-    if ((PAGES[t] || {}).stock) return { level: 'none', words: LEVEL_WORDS.none, days: '' };
+    if ((PAGES[t] || {}).stock) return stockState(app('stock', t), pageBusy(t, pane));
     const F = app('fresh', t), own = ownState(t, pane, F);
     const w = (PAGES[t] || {}).old || (t === 'ppcn' ? 'Sessions are behind' : t === 'trends' ? 'The nightly run may be stuck' : 'Part of the data is old');
     return dotState(F, own, w, pageBusy(t, pane));
@@ -853,9 +862,11 @@
     parts.forEach(p => box.appendChild(copyOf(p, '#' + pane.id + ' :is(' + FRESH_SEL + ')', all.indexOf(p))));
     if (m && isNightlyMsg(m.textContent)) box.appendChild(mk('p', 'sx-fresh-msg', esc(m.textContent)));
     if (!devOn()) [...box.querySelectorAll('*')].filter(x => !x.children.length && /test site/i.test(x.textContent)).forEach(x => x.remove());
+    const S = (PAGES[t] || {}).stock ? app('stock', t) || [] : null;
+    if (S) S.forEach(x => box.appendChild(mk('p', 'sx-fresh-msg', `<b data-sx>${esc(x.name)}</b>: ${x.at ? 'Amazon\'s report of ' + esc(x.at) : x.lost ? 'the last report could not be read' : 'no report yet'}${x.old ? ', over a week old' : ''}`)));
     if (!box.childNodes.length) box.appendChild(mk('p', 'sx-fresh-msg', 'This page names no data dates.'));
     D.appendChild(box);
-    D.appendChild(mk('p', 'sx-fresh-key', 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
+    D.appendChild(mk('p', 'sx-fresh-key', S ? 'Green: every stock report is at most 7 days old. Orange: one is older, or missing. Red: one could not be read. Grey: they are being read.' : 'Green: sales reach yesterday, ads are at most 2 days old. Orange: sales are one day late, or newer figures are in but not shown yet. Red: over 2 days old, or missing. Grey: newer figures are on their way.'));
   }
 
   /* ---------------------------------------------------------------- 6 + 11a. the help drawer: every note of the page */

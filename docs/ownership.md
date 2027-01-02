@@ -59,6 +59,7 @@ Replenish / FabriCrush apps; it stays in Pricing-API and is not part of this mov
 | core/settings.js | Settings screen, saving the Access form | core/settings.js | Vansh | AS | 1 | |
 | core/backend.js | Message line plus one Amazon lookup via backend | core/backend.js | Vansh | AS | 1 | |
 | core/stock-doc.js | Saves Amazon stock figures to stock/{brand} for Replenish | core/stock-doc.js | Vansh | AS | 1 | |
+| core/product.js | One rule for a product's name (sub-category, category) and photo, for every page | core/product.js | Vishesh | AS | 1 | 2 Jan 2027: moved out of ads/ppc-new.js, same names |
 | core/dashboard.js | First screen: business in five seconds | core/dashboard.js | Vansh | AS | 1 | |
 | core/version-check.js | "New version ready" bar, checks every 3 min | core/version-check.js | Vansh | AS | 1 | |
 | listing (group) | Listing Health, rules, workspace, fixes, images, create listing | Pricing-App/src/app/listing/ | Vansh | AS | 48: aplus-audit, bought-together, bsr-audit, bsr-decide, category-check, create-listing, create-new, create-wizard, debug-90244, debug-round, debug-title-fix, family-check, family-format, fix-all, fix-status, flat-file, image-manager, image-quality, ip-guard, kw-fix, kw-win, launch, listing-ai, listing-audit, listing-bf, listing-content, listing-copy, listing-errors, listing-feed, listing-health-data, listing-health, listing-history, listing-kid, listing-match, listing-optimiser, listing-priority, listing-rules-tab, listing-rules, listing-saved, listing-send-check, listing-sync, listing-workspace, new-listings, parent-check, picture-check, season-planner, stock-import, title-fix | 3 debug-* files are console helpers |
@@ -427,7 +428,7 @@ localStorage unless the Kind column says otherwise.
 | selloraDeviceId, selloraDeviceName, selloraPerson | localStorage | This device and who is making changes | ads/ppc-history.js:28 | Vishesh | AS |
 | pxState2 | localStorage | PPC (new) remembered choices | ads/ppc-new.js:59 | Vishesh | AS |
 | pxAmzParents | localStorage | PPC (new) Amazon parents copy, 7-day TTL | ads/ppc-new.js:861 | Vishesh | AS |
-| pxCats | localStorage | Product Performance: Amazon product types (ASIN list per type) | ads/ppc-new.js pxCatFill | Vishesh | AS |
+| pxCats | localStorage | Product Performance: Amazon product types (ASIN list per type) | core/product.js pxCatFill | Vishesh | AS |
 | pxMovedOpen | localStorage | Product Performance: What moved, open or shut | ads/ppc-new.js pxMovedSet | Vishesh | AS |
 | rbPrefs | localStorage | Reimbursement overview prefs | reimb/reimb-overview.js:42 | Vishesh | AS |
 | reimbCases, reimbCasesSample | localStorage | Case records kept in this browser (local/sample) | reimb/reimb-overview.js:48 | Vishesh | AS |

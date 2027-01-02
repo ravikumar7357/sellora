@@ -897,15 +897,20 @@
         <label class="ag-search"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ageFilter" placeholder="Search SKU / ASIN / Parent / product" aria-label="Search SKU, ASIN, parent or product"></label>
         <span class="ui-spacer"></span>
         <button id="ageCsv" class="ghost ag-btn" type="button" title="Exactly what the table shows — view, brand, search, focus and sort — as a CSV">Export</button>
+        <button id="ageXl" class="ghost ag-btn pk-xl" type="button" data-pkxl="age" title="The same rows, every column, with the SKUs of each parent, as an Excel file with a Summary sheet">Download Excel</button>
+        <span id="ageViews"></span>
         <button id="ageGo" class="ag-btn ag-dark" type="button" title="Asks Amazon for a fresh FBA inventory age report for Ridhi, then CPC (a few minutes each)">Refresh both brands</button>
       </div>
       <div id="ageMsg" class="muted"></div>
     </div>
 
     <div id="ageResult" class="hide">
+      <div id="ageUnread" class="hide"></div>
+      <div id="ageSay" class="ag-say"></div>
+      <div id="ageFirst" class="card ag-firstcard"></div>
       <div id="ageKpis" class="ag-boxes"></div>
       <div id="ageMix" class="card ag-card ag-mix"></div>
-      <div class="card ag-card ag-tcard">
+      <div class="card ag-card ag-tcard" id="ageCard">
         <div class="ag-thead">
           <div class="tt"><b id="ageTitle">Every parent ASIN</b><small id="ageSub"></small></div>
           <div class="seg ag-seg" id="ageFocusSeg" role="group" aria-label="Show">
@@ -916,6 +921,7 @@
           </div>
         </div>
         <div class="ag-wrap"><table class="xl ag-tbl" id="ageTable"></table></div>
+        <div id="ageTablePg"></div>
       </div>
     </div>
   </div><!-- /paneAge -->
