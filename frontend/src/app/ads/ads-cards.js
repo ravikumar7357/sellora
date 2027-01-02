@@ -168,18 +168,15 @@ function ovcFirst(el) {
     OVC.asked = 'busy';
     adsSettled().then(() => Promise.all([tdySavedLoad(), niteSoon('today', ovcFirstAgain), mkLoad()])).catch(() => { /* none: the page's own checks */ }).then(() => { OVC.asked = 'in'; ovcFirstAgain(); });
   }
-  const pick = ovcPick(), F = ovcFirstOf(pick), to = adsEsc(pkHref('today', pick === 'ALL' ? {} : { brand: pick }));
+  const pick = ovcPick(), F = ovcFirstOf(pick), to = pkHref('today', pick === 'ALL' ? {} : { brand: pick });
   if (F && F.none) return false;
-  const list = F ? F.list.slice(0, 4) : [];
-  const row = x => {
-    const K = TDY_KINDS[x.id], why = x.tags && x.tags[0] ? x.tags[0][0] : '', sub = x.id === 'oosSpend' && x.tags[1] ? x.tags[1][0] : why || K.s;
-    return `<li><a class="ovf-a" href="${to}" title="${adsEsc(`${K.s}${x.v >= 0.5 ? ` · ${staMoney0(x.v)} ${tdyMoneyL(K, x.n, x.c)}` : ''}`)}"><span class="ovf-ic is-${K.g}">${tdyIc(K.ic)}</span>`
-      + `<span class="ovf-t"><b>${adsEsc(ovcFirstName(K, x.n, x.c))}</b><small>${adsEsc(sub)}</small></span><span class="ovf-v">${x.v >= 0.5 ? staMoney0(x.v) : ''}</span></a></li>`;
+  const line = x => {
+    const K = TDY_KINDS[x.id], why = x.tags && x.tags[0] ? x.tags[0][0] : '', sub = x.id === 'oosSpend' && x.tags[1] ? x.tags[1][0] : why || K.s, money = x.v >= 0.5;
+    return { href: to, tip: `${K.s}${money ? ` · ${staMoney0(x.v)} ${tdyMoneyL(K, x.n, x.c)}` : ''}`, tone: K.g, icon: tdyIc(K.ic), name: ovcFirstName(K, x.n, x.c), sub, v: money ? staMoney0(x.v) : '' };
   };
-  const html = `<div class="ovc-h"><h3 class="ui-card-title">Actions at a Glance</h3></div>`
-    + (!F ? `<ul class="ovf" aria-busy="true">${'<li><span class="ovf-a"><span class="ovf-ic"></span><span class="ovf-t"><span class="adh-skel"></span></span></span></li>'.repeat(4)}</ul>`
-      : list.length ? `<ul class="ovf">${list.map(row).join('')}</ul>` : '<p class="ovf-none">Nothing to do in the ads right now.</p>')
-    + `<div class="ovf-f"><span>${F && F.of > list.length ? `${list.length} of ${F.of}` : ''}</span><a class="adt-sk-see" href="${to}"${F && F.when ? ` title="${adsEsc(F.when.charAt(0).toUpperCase() + F.when.slice(1))}"` : ''}>Open Today</a></div>`;
+  // (the card itself is the page kit's, core/page-kit.js pkGlance)
+  const html = pkGlance({ title: 'Actions at a Glance', list: F ? F.list.slice(0, 4).map(line) : null, of: F ? F.of : 0, none: 'Nothing to do in the ads right now.',
+    more: { href: to, t: 'Open Today', tip: F && F.when ? F.when.charAt(0).toUpperCase() + F.when.slice(1) : '' } });
   if (OVC.first !== html || !el.innerHTML) { OVC.first = html; el.innerHTML = html; }
   return true;
 }

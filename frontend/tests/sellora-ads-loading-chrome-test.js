@@ -190,10 +190,10 @@ let H = null;
   await shot('loading-ngram-phone');
   await size(1440, 900);
 
-  console.log('== 5. Advertising only ==');
+  console.log('== 5. Advertising, and Inventory Age with words of its own ==');
   const APP = path.join(__dirname, '..', 'src', 'app'), users = [];
   (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/adsLoadOn\(/.test(fs.readFileSync(p, 'utf8'))) users.push(path.relative(APP, p).split(path.sep).join('/')); }); })(APP);
-  ok('only the Advertising pages\' own files call it (Live vs Last Year\'s is in sales/)', users.length > 5 && users.every(u => u.startsWith('ads/') || u === 'sales/live-yoy.js'), users.join(', '));
+  ok('only the Advertising pages\' own files call it (Live vs Last Year\'s is in sales/), and Inventory Age (2 Jan 2027), which brings its own words', users.length > 5 && users.every(u => u.startsWith('ads/') || ['sales/live-yoy.js', 'inventory/inventory-age.js'].includes(u)), users.join(', '));
   await go('sales');
   await sleep(500);
   ok('the Sales Dashboard has none', !await ev(`[...document.querySelectorAll('.adl')].some(e => e.getClientRects().length)`));
