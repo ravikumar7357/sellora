@@ -143,7 +143,7 @@ function dashStore(key) {
 /* ================= WORKING OUT THE FIGURES — from what is in memory, all three views at once (kept until an input changes) ================= */
 // What each source's figures are worked out from — when any of these is a different object or value, they are worked out again.
 const DASH_SIG = {
-  sales: () => [SD && SD.at, SD && SD.d, SD_LIVE, typeof T_MATCH !== 'undefined' && T_MATCH.biz, sdToday()],
+  sales: () => [SD && SD.at, SD && SD.d, SD_LIVE, typeof T_MATCH !== 'undefined' && T_MATCH.biz, typeof tLiveAt === 'function' ? tLiveAt() : 0, sdToday()],
   ads: () => [WEEKLY.rows, WEEKLY.at, DASH.weekly],
   inv: () => [typeof VINS !== 'undefined' ? VINS.L : null, DASH.rsv],
   sa: () => [DASH.sa, typeof sdToday === 'function' ? sdToday() : ''],

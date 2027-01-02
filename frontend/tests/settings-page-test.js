@@ -43,7 +43,6 @@ function sandbox(extra) {
     document: { documentElement: makeEl('html'), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, contains: () => true, activeElement: null },
     window: { addEventListener() {}, dispatchEvent() {} }, location: { hash: '' }, history: { pushState() {}, replaceState() {} },
   }, extra || {});
-  ctx.globalThis = ctx;
   return vm.createContext(ctx);
 }
 const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` + read(path.join(APP, f))).join('\n;\n') + '\n;\n' + (tail || ''), ctx);
@@ -149,6 +148,12 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
       db: {}, doc: (db, ...p) => ({ path: p.join('/') }), ME: { email: 'tester@example.com' }, saveErrWords: e => 'words for ' + (e.code || e.message),
       getDoc: async ref => { if (deny) throw refused(); const v = docs[ref.path]; return { exists: () => v !== undefined, data: () => JSON.parse(JSON.stringify(v)) }; },
       setDoc: async (ref, v) => { if (deny) throw refused(); writes.push(ref.path); docs[ref.path] = v; },
+      // as the ERP's database does it (vendor/erp-data/build.js): no second look when somebody else saved in between, each write on what is there then
+      runTransaction: async (db, fn) => {
+        const put = [];
+        await fn({ get: ref => ctx.getDoc(ref), set: (ref, v) => { put.push([ref, () => v]); }, update: (ref, v) => { put.push([ref, () => Object.assign({}, docs[ref.path], v)]); } });
+        for (const [ref, v] of put) await ctx.setDoc(ref, v());
+      },
     });
     run(ctx, ['core/ads-targets.js']);
     const A = await vm.runInContext('adtLoad(["SP", "CPC"])', ctx);
@@ -178,9 +183,32 @@ const run = (ctx, files, tail) => vm.runInContext(files.map(f => `/* ${f} */\n` 
     ctx.STA_SET_DEF = { SP: { brandTerms: ['ridhi'], fallbackTgt: null } };
     await vm.runInContext('adtSave("SP", "24", "41")', ctx);
     ok('a Search Terms page already loaded in this tab gets the new values (its STS), so both screens agree', ctx.STS.SP && ctx.STS.SP.fallbackTgt === 24 && ctx.STS.stamp === 1);
+    /* a colleague saves while this save is under way, or since this page was read */
+    const plain = ctx.getDoc, save = (...a) => vm.runInContext(`adtSave(${a.map(x => JSON.stringify(x)).join(', ')})`, ctx), put = v => { docs['adsSettings/SP'] = Object.assign({ brandTerms: ['ridhi'], blocked: ['cheap'], ig: { low: 14 }, fallbackTgt: 20, fallbackBe: 35, fallbackTacos: 9, up: 5, by: 'a@b.c' }, v); };
+    put({});
+    let meanwhile = () => { docs['adsSettings/SP'] = Object.assign({}, docs['adsSettings/SP'], { blocked: ['cheap', 'free'], ig: { low: 21 } }); };
+    ctx.getDoc = async ref => { const s = await plain(ref), v = s.exists() ? s.data() : undefined; if (meanwhile) { const m = meanwhile; meanwhile = null; m(); } return { exists: s.exists, data: () => v }; };
+    await save('SP', '22', '35', { tgt: 20, be: 35 });
+    ctx.getDoc = plain;
+    eq('a word list and a limit saved by a colleague at the same moment are still there after the save, and so is the new target',
+      (x => [x.blocked, x.ig.low, x.fallbackTgt, x.fallbackBe, x.fallbackTacos])(docs['adsSettings/SP']), [['cheap', 'free'], 21, 22, 35, 9]);
+    put({ fallbackBe: 45 });
+    eq('only the target was changed here: the break-even a colleague saved since stays theirs, and comes back to the page', (x => [x.tgt, x.be, docs['adsSettings/SP'].fallbackBe])(await save('SP', '22', '35', { tgt: 20, be: 35 })), [22, 45, 45]);
+    put({ fallbackBe: 24 });
+    const held = JSON.stringify(docs['adsSettings/SP']);
+    err = '';
+    try { await save('SP', '30', '35', { tgt: 20, be: 35 }); } catch (e) { err = e.message; }
+    ok('…and when the two would no longer fit: said, nothing written', /^Somebody else changed these targets meanwhile/.test(err) && JSON.stringify(docs['adsSettings/SP']) === held, err);
+    /* an account of one brand */
+    const ACC = read(path.join(APP, 'core/access.js')).replace(/\r\n/g, '\n');
+    vm.runInContext(/function adBrands\(\) \{[\s\S]*?\n\}/.exec(ACC)[0], ctx);
+    const at = writes.length, as = async (me, b) => { ctx.ME = Object.assign({ email: 'tester@example.com' }, me); try { await save(b, '21', '40', {}); return 'saved'; } catch (e) { return e.message; } };
+    eq('an account of one brand: its own is saved, the other brand\'s is refused and not written', [await as({ brands: ['CPC'] }, 'CPC'), /^Your account is for the other brand/.test(await as({ brands: ['CPC'] }, 'SP')), writes.slice(at).join(), JSON.stringify(docs['adsSettings/SP']) === held],
+      ['saved', true, 'adsSettings/CPC', true]);
+    eq('both brands, none ticked, or an admin: as before', [await as({ brands: ['SP', 'CPC'] }, 'SP'), await as({ brands: [] }, 'CPC'), await as({ admin: true, brands: ['CPC'] }, 'SP')], ['saved', 'saved', 'saved']);
     const src = read(path.join(APP, 'core/ads-targets.js'));
     ok('the same document and field names as ads/search-terms.js (adsSettings/{brand}, fallbackTgt, fallbackBe, up, by) — read from its source, not edited',
-      ['doc(db, \'adsSettings\', b)', 'fallbackTgt', 'fallbackBe', 'up:', 'by:'].every(s => src.includes(s))
+      ['doc(db, \'adsSettings\', b)', 'runTransaction(', 'fallbackTgt', 'fallbackBe', 'up:', 'by:'].every(s => src.includes(s))
       && /setDoc\(doc\(db, 'adsSettings', b\), clean\)/.test(read(path.join(APP, 'ads/search-terms.js'))) && /fallbackTgt: tgt > 0 \? tgt : null, fallbackBe: be > 0 \? be : null/.test(read(path.join(APP, 'ads/search-terms.js'))));
   }
 

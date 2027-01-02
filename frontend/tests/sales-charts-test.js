@@ -157,21 +157,21 @@ const sdDays = ch => DAYS[ch] || {};
   {
     const X = loadFull();
     const w30 = X.sdcWindow('30', T), w90 = X.sdcWindow('90', T), ytd = X.sdcWindow('ytd', T);
-    ok('30 days = the 30 days to today (Nov 22 → Dec 21)', w30.days.length === 30 && w30.from === '2026-11-22' && w30.days[29] === T);
-    ok('90 days = the 90 days to today (Sep 23 → Dec 21)', w90.days.length === 90 && w90.from === '2026-09-23' && w90.days[89] === T);
+    ok('30 days = the last 30 finished days and today so far (Nov 21 → Dec 21)', w30.days.length === 31 && w30.from === '2026-11-21' && w30.days[30] === T);
+    ok('90 days = the last 90 finished days and today so far (Sep 22 → Dec 21)', w90.days.length === 91 && w90.from === '2026-09-22' && w90.days[90] === T);
     ok('This year = 1 Jan to today (355 days)', ytd.from === '2026-01-01' && ytd.days.length === 355 && ytd.days[354] === T);
     const ly = X.sdcCmpDays(w90.days, 'ly');
     ok('Last year = the same weekday 364 days back, day by day (today\'s rule)', ly.every((d, i) => d === shift(w90.days[i], -364) && dowOf(d) === dowOf(w90.days[i])));
     const p30 = X.sdcCmpDays(w30.days, 'prev');
-    ok('Previous period (30 days) = the 30 days just before the window: Oct 23 → Nov 21', p30.length === 30 && p30[0] === '2026-10-23' && p30[29] === '2026-11-21' && shift(p30[29], 1) === w30.from);
+    ok('Previous period (30 days) = as many days just before the window: Oct 21 → Nov 20', p30.length === 31 && p30[0] === '2026-10-21' && p30[30] === '2026-11-20' && shift(p30[30], 1) === w30.from);
     const pY = X.sdcCmpDays(ytd.days, 'prev');
     ok('Previous period (This year) = the same count of days just before 1 Jan', pY.length === 355 && pY[354] === '2025-12-31' && pY[0] === shift('2026-01-01', -355));
-    ok('…and Custom starts from the previous period', JSON.stringify(X.sdcCmpDefault(w30.days)) === JSON.stringify({ from: '2026-10-23', to: '2026-11-21' }));
+    ok('…and Custom starts from the previous period', JSON.stringify(X.sdcCmpDefault(w30.days)) === JSON.stringify({ from: '2026-10-21', to: '2026-11-20' }));
     const cu = X.sdcCustomFix('2026-10-10', '2026-10-01', T);
     ok('Custom dates: From after To are swapped; nothing after today; one missing → none yet',
       cu.from === '2026-10-01' && cu.to === '2026-10-10' && X.sdcCustomFix('2026-12-01', '2027-01-05', T).to === T && X.sdcCustomFix('', '2026-10-01', T) === null);
     const cd = X.sdcCmpDays(w30.days, 'custom', cu);
-    ok('Custom lines up day 1 with day 1 (Nov 22 ↔ Oct 1, Dec 1 ↔ Oct 10)', cd[0] === '2026-10-01' && cd[9] === '2026-10-10' && w30.days[9] === '2026-12-01');
+    ok('Custom lines up day 1 with day 1 (Nov 21 ↔ Oct 1, Nov 30 ↔ Oct 10)', cd[0] === '2026-10-01' && cd[9] === '2026-10-10' && w30.days[9] === '2026-11-30');
     ok('…a shorter compare leaves the extra days with no compare day', cd.slice(10).every(d => d === null) && cd.filter(Boolean).length === 10);
     const S = X.sdcSeries(w30.days, cd, () => 50, 'day');
     ok('…and so no grey value there: a gap (null), never 0', S.was.slice(10).every(v => v === null) && S.was.slice(0, 10).every(v => v === 50) && S.ty.every(v => v === 50));
@@ -180,16 +180,16 @@ const sdDays = ch => DAYS[ch] || {};
   {
     const X = loadFull();
     const days = X.sdcWindow('90', T).days, W = X.sdcWeeks(days);
-    ok('the window starts on a Wednesday: the first week is a part week of 4 days (Wed 23 → Sat 26 Sep), labelled by its first day',
-      W[0].first === '2026-09-23' && W[0].last === '2026-09-26' && W[0].n === 4 && dowOf(W[0].last) === 6);
+    ok('the window starts on a Tuesday: the first week is a part week of 5 days (Tue 22 → Sat 26 Sep), labelled by its first day',
+      W[0].first === '2026-09-22' && W[0].last === '2026-09-26' && W[0].n === 5 && dowOf(W[0].last) === 6);
     ok('every week in between runs Sunday → Saturday (7 days)', W.slice(1, -1).every(w => w.n === 7 && dowOf(w.first) === 0 && dowOf(w.last) === 6));
     ok('the week holding today is a part week too (Sun 20 + Mon 21 Dec = 2 days)', W[W.length - 1].first === '2026-12-20' && W[W.length - 1].n === 2 && W[W.length - 1].last === T);
-    ok('every day is in exactly one week', W.reduce((s, w) => s + w.n, 0) === 90);
-    const cmp = X.sdcCmpDays(days, 'prev'), val = d => (d < '2026-09-23' ? 10 : 20);   // compare days 10 a day, this window 20 a day
+    ok('every day is in exactly one week', W.reduce((s, w) => s + w.n, 0) === 91);
+    const cmp = X.sdcCmpDays(days, 'prev'), val = d => (d < '2026-09-22' ? 10 : 20);   // compare days 10 a day, this window 20 a day
     const S = X.sdcSeries(days, cmp, val, 'week');
     ok('a week\'s value adds up its days; its compare value adds up the MATCHING compare days only (a part week against a part week)',
-      S.ty[0] === 80 && S.was[0] === 40 && S.ty[1] === 140 && S.was[1] === 70 && S.ty[S.ty.length - 1] === 40 && S.was[S.was.length - 1] === 20 && S.labels[0] === '2026-09-23');
-    const cu = { from: '2026-06-01', to: '2026-06-02' };              // 2 compare days against a 90-day window
+      S.ty[0] === 100 && S.was[0] === 50 && S.ty[1] === 140 && S.was[1] === 70 && S.ty[S.ty.length - 1] === 40 && S.was[S.was.length - 1] === 20 && S.labels[0] === '2026-09-22');
+    const cu = { from: '2026-06-01', to: '2026-06-02' };              // 2 compare days against a window of 90 days and today
     const S2 = X.sdcSeries(days, X.sdcCmpDays(days, 'custom', cu), () => 5, 'week');
     ok('…a week with no compare day at all has no grey point (null)', S2.was[0] === 10 && S2.was.slice(1).every(v => v === null));
   }
@@ -197,11 +197,11 @@ const sdDays = ch => DAYS[ch] || {};
   {
     const X = loadFull();
     const days = X.sdcWindow('30', T).days, cmp = X.sdcCmpDays(days, 'prev');
-    const val = d => (d === T ? 1e6 : d === shift(T, -30) ? 5e5 : d >= days[0] ? 100 : 80);   // today and its compare day huge
+    const val = d => (d === T ? 1e6 : d === shift(T, -31) ? 5e5 : d >= days[0] ? 100 : 80);   // today and its compare day huge
     const t = X.sdcTotals(days, cmp, val, T);
-    ok('today is left out on BOTH sides (29 complete days: $2,900 vs $2,320)', t.cur === 2900 && t.was === 2320 && t.n === 29, JSON.stringify(t));
+    ok('today is left out on BOTH sides (30 complete days: $3,000 vs $2,400)', t.cur === 3000 && t.was === 2400 && t.n === 30, JSON.stringify(t));
     const sp = X.sdcSpan(days, cmp, T);
-    ok('the line names the complete days: Nov 22 – Dec 20 vs Oct 23 – Nov 20, "complete days"', sp.from === '2026-11-22' && sp.to === '2026-12-20' && sp.cFrom === '2026-10-23' && sp.cTo === '2026-11-20' && sp.part === true);
+    ok('the line names the complete days: Nov 21 – Dec 20 vs Oct 21 – Nov 19, "complete days"', sp.from === '2026-11-21' && sp.to === '2026-12-20' && sp.cFrom === '2026-10-21' && sp.cTo === '2026-11-19' && sp.part === true);
     ok('% change: +25.0% / −10.0%; "—" when the compare total is 0 or missing (never +100%)',
       X.sdcPctTxt(2900, 2320) === '+25.0%' && X.sdcPctTxt(90, 100) === '−10.0%' && X.sdcPctTxt(100, 0) === '—' && X.sdcPctTxt(100, null) === '—' && X.sdcPctTxt(null, 100) === '—');
     const ads = { d: { SP: {} } };
@@ -211,9 +211,9 @@ const sdDays = ch => DAYS[ch] || {};
     const a = Y.sdcTotals(days, cmp, Y.sdcValueOf('ads'), T, true);
     ok('ad spend: only the days Amazon has published (25 days: $250 vs their 25 compare days, $200) — a day not published yet is left out of both sides, never a 0', a.cur === 250 && a.was === 200 && a.n === 25, JSON.stringify(a));
     const sales = Y.sdcTotals(days, cmp, d => (d === days[3] ? null : 10), T);
-    ok('…Sales and Units: every complete day (a day nobody holds adds nothing, and is not made a 0)', sales.cur === 280 && sales.was === 290 && sales.n === 28, JSON.stringify(sales));
+    ok('…Sales and Units: every complete day (a day nobody holds adds nothing, and is not made a 0)', sales.cur === 290 && sales.was === 300 && sales.n === 29, JSON.stringify(sales));
     const cs = Y.sdcSpan(days, Y.sdcCmpDays(days, 'custom', { from: '2026-06-01', to: '2026-06-10' }), T);
-    ok('…a shorter custom compare: the line can say both counts (29 days vs 10 days)', cs.n === 29 && cs.cn === 10 && cs.cFrom === '2026-06-01' && cs.cTo === '2026-06-10');
+    ok('…a shorter custom compare: the line can say both counts (30 days vs 10 days)', cs.n === 30 && cs.cn === 10 && cs.cFrom === '2026-06-01' && cs.cTo === '2026-06-10');
     const Z = loadFull();
     const none = Z.sdcTotals(days, cmp, Z.sdcValueOf('ads'), T, true);
     ok('…no ad figures at all: no total (shown "—"), never $0', none.cur === null && none.was === null && none.n === 0);

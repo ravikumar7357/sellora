@@ -336,12 +336,12 @@ function pxPrevOf(f, p, pp, adTo) {
  * are untouched: orders per ASIN at [2] of 'v2_weekly' / 'v2_dailyAsin', ad units at [5] of 'v2_adsAsin' /
  * 'v2_adsAsinDay'. The account's UNIQUE orders come from [2] of the main 'daily' cache, as before.
  * A cache that is missing or lacks the position stores nothing, and the page shows "—", never 0. */
-// wk / day: asin → key → [orders, ad units]; acct: brand → day → unique orders; miss: ad windows Amazon did not
+// wk / day: asin → key → [orders, ad units]; acct: brand → day → unique orders; own: brand → day → [sales, units, unique orders]; miss: ad windows Amazon did not
 // deliver; cov: the first date each figure exists for; run: when this was last read.
-let PXN = { wk: {}, day: {}, acct: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, oAt: '', run: 0 };
+let PXN = { wk: {}, day: {}, acct: {}, own: {}, miss: [], cov: { oWk: '', oDay: '', ad: '' }, oAt: '', run: 0 };
 // Read the second worker's caches (and the main daily cache) into PXN, all at the same time.
 async function pxExtra() {
-  const brands = adBrands(), wk = {}, day = {}, acct = {}, miss = [], bad = [];
+  const brands = adBrands(), wk = {}, day = {}, acct = {}, own = {}, miss = [], bad = [];
   let oAt = '';                                // when the second worker read the order items (v2_dailyAsin's stamp)
   // --- helpers ---
   const put = (store, a, key, i, v) => {
@@ -396,16 +396,17 @@ async function pxExtra() {
     }),
     read('daily', d => brands.forEach(b => {
       const o = acct[b] = {};
+      own[b] = (d.d || {})[b] || {};
       Object.entries((d.d || {})[b] || {}).forEach(([k, v]) => { if (v && v[2] != null) o[k] = v[2]; });
     })),
   ]);
-  PXN = { wk, day, acct, miss, cov, oAt, run: Date.now(), bad };
+  PXN = { wk, day, acct, own, miss, cov, oAt, run: Date.now(), bad };
 }
 /* The account's UNIQUE orders over a plan — never ASIN orders added up (an order holding two sizes is
  * one order). Only for whole brands: a searched list has no unique count to give, so "—". */
 // The account's unique orders over a plan for the brands in view, or null when any day is missing.
 function pxAcctOrders(p) {
-  if (!p || p.src === 'none' || PX.q.trim()) return null;
+  if (!p || p.src === 'none' || pxPart()) return null;
   const bs = PX.brand === 'ALL' ? adBrands() : [PX.brand];
   let n = 0;
   // EVERY day of the range for every brand, or no figure: a day the nightly has not written yet (or one
@@ -640,75 +641,90 @@ function pxRowStats(asins, ctx) {
  * finished a day stays short (5 Oct, Ridhi: $16,827 / 428 units against Seller Central's $16,944.03 / 432). The Sales
  * Dashboard and the Ad Console already lay Seller Central's Business Report by date (matchBiz — T_MATCH, tMatchEnsure,
  * tMatchBizDays in ads/account-trends.js) over their days. This does the same for every WHOLE-BRAND figure here — the
- * All row, the six boxes and "vs prev" — for the days Amazon has published: Sales, Units, Order items
- * (Total Order Items, as Seller Central counts), and Sessions when every day of the range is published. Nothing is
- * laid over a searched list (it is not a whole brand), over a range with an older day missing, or over the newest
- * day or two Amazon has not published yet (those keep the workbook figures, as on the other two screens).
+ * All row, the six boxes and "vs prev": Sales, Units, Order items (Total Order Items, as Seller Central counts), and
+ * Sessions when every day of the range is published.
+ * DAY BY DAY AND BRAND BY BRAND (2 Jan 2027), exactly as the other two screens (tAmzDays): a day the Business Report does not
+ * hold yet comes from Amazon's Sales API, else from the account's own day in the sheets. Before, the products' sheets filled the
+ * newest days (and a sheet that lacked a day made every range holding it read low), one brand's late day took the other brand's
+ * report away with it, and 13 weeks lost Amazon's totals altogether while last Saturday was not published. Nothing is laid over a
+ * searched list or one parent (pxPart: not a whole brand), nor over a range with an older day that nobody holds.
  * The ad figures of the same whole-brand totals take Campaign manager's Sponsored Products days (matchAds, 7-day sales,
  * as the console shows them) — the products' own ad report (AdsApi.gs) asks Amazon for 30-day sales, which read
  * 7–15% higher (5 Oct, Ridhi: $14,454 against the console's $13,404.08).
  * The product rows still add up the workbooks and the 30-day ad report; pxAmzGapTxt says so behind the table's (i). */
-// Seller Central's days for the brands in view from lo, up to the last one in a row every brand has published:
-// { cut, s: [sales, units, order items, sessions, page views] }, or null when none is, or when an older day is missing.
+// Is the list narrowed by the search or to one parent? Then its totals are not a whole brand's.
+const pxPart = () => !!(PX.q.trim() || PX.par);
+/* The whole brands' days from lo to hi, added up, or null when nothing of Amazon's is here, or when an older day is nowhere:
+ *   s     [sales, units, order items, sessions, page views]; the last three are the Business Report's days only
+ *   cut   the last day in a row the Business Report has for every brand in view ('' when not even the first)
+ *   late  [brand, day, orders, units, sheet] of each day taken from elsewhere: the Sales API, or (sheet) the account's day in the sheets
+ *   miss  [brand, day] of each newest day nobody has a figure for: the sum is short by it */
 function pxAmzDays(lo, hi) {
-  if (typeof T_MATCH === 'undefined' || !T_MATCH.biz) return null;
+  if (typeof T_MATCH === 'undefined' || !(T_MATCH.biz || tLiveAt())) return null;
   const bs = PX.brand === 'ALL' ? adBrands() : [PX.brand];
-  const maps = bs.map(b => tMatchBizDays(b)), fresh = sdShift(pxToday(), -3);
-  const s = [0, 0, 0, 0, 0];
-  let cut = '';
+  const maps = bs.map(b => [b, tMatchBizDays(b), tAmzDays(b, (PXN.own || {})[b]), tLiveSales(b).d]), fresh = sdShift(pxToday(), -3);
+  const out = { s: [0, 0, 0, 0, 0], cut: '', late: [], miss: [] };
   for (const d of wDaysBetween(lo, hi)) {
-    const vs = maps.map(m => m[d]);
-    if (vs.some(v => !v)) {
-      if (d < fresh) return null;            // a hole in the older days: not "not published yet" — no overlay
-      break;                                 // the newest days Amazon has not published: they keep the workbooks
+    for (const [b, biz, any, live] of maps) {
+      const v = any[d];
+      if (biz[d]) for (let i = 0; i < 5; i++) out.s[i] += Number(biz[d][i]) || 0;
+      else if (v) {
+        out.s[0] += Number(v[0]) || 0;
+        out.s[1] += Number(v[1]) || 0;
+        out.late.push([b, d, Number(v[2]) || 0, Number(v[1]) || 0, !live[d] || live[d][1] !== v[1]]);
+      } else if (d < fresh) return null;       // a hole in the older days: not "not published yet" — no overlay
+      else out.miss.push([b, d]);
     }
-    vs.forEach(v => { for (let i = 0; i < 5; i++) s[i] += Number(v[i]) || 0; });
-    cut = d;
+    if (!out.late.length && !out.miss.length) out.cut = d;
   }
-  return cut ? { cut, s } : null;
+  return out;
+}
+// The order items of the days the Business Report does not hold, and the units of the same counts: the products' own order items where they
+// have that brand's day, else its orders. [order items, units]
+function pxLateItems(asins, late) {
+  const look = pxLookup(), own = {}, t = [0, 0];
+  late.forEach(([b, d, orders, units]) => {
+    if (!own[b]) own[b] = asins.filter(a => ((WEEKLY.rows[a] || {}).brand || (look[a] || {}).brand) === b);
+    const x = late.length <= 14 ? pxStats(own[b], pxPlan(d, d)) : {};
+    const has = !!x.o && x.oU != null;
+    t[0] += has ? x.o : orders;
+    t[1] += has ? x.oU : units;
+  });
+  return t;
 }
 // Lay Amazon's own totals over a whole-brand totals object `o` (from pxStats, with o.o already the account's orders)
-// for plan p, then work the ratios out again. Returns o.amz ({ cut, dRev, dU }, cut '' when only the ads were laid over)
-// or null when nothing was.
-//  - Seller Central (matchBiz): sales and units move by the gap between Seller Central and the products over the
-//    published days, so the days after them keep what they had; Order items and, when every day is published,
-//    Sessions are Seller Central's.
+// for plan p, then work the ratios out again. Returns o.amz ({ cut, dRev, dU, late, miss }, cut and late empty when only the ads
+// were laid over) or null when nothing was.
+//  - Sales and units: every day's own total (pxAmzDays). Order items: Seller Central's over its days, pxLateItems' after them.
+//    Sessions: Seller Central's, when it has every day.
 //  - Campaign manager (matchAds, Sponsored Products — the ads this page counts — on 7-day sales as the console shows
 //    them): spend, ad sales, ad orders and clicks over the days the ad report covers here (to o.adTo), and only when
 //    every one of those days is in for every brand in view. Ad units stay the products' own (Amazon's campaign report
 //    has none).
 function pxAmzOver(o, asins, p) {
-  if (!o || !o.has || !p || p.src === 'none' || PX.q.trim()) return null;
+  if (!o || !p || p.src === 'none' || pxPart()) return null;
   const amz = pxAmzDays(p.lo, p.hi);
-  const own = amz && pxStats(asins, pxPlan(p.lo, amz.cut));   // what the products add up to over the same days
+  // a day the products' sheets do not have at all still has its total (the rows below then show none of it)
+  if (!o.has && !(amz && amz.s[1])) return null;
+  o.has = true;
   let did = false;
-  if (amz && own.has) {
-    const dRev = amz.s[0] - own.rev, dU = amz.s[1] - own.u;
-    o.rev += dRev;
-    o.u += dU;
+  if (amz) {
+    const dRev = amz.s[0] - o.rev, dU = amz.s[1] - o.u;
+    o.rev = amz.s[0];
+    o.u = amz.s[1];
     // The ad ratios set ad figures against sales over the days the ad report covers (revA / uA, see pxDerive).
-    if (!o.adTo || o.adTo >= amz.cut) {
-      o.revA += dRev;
-      o.uA += dU;
-    } else {
-      const a2 = pxAmzDays(p.lo, o.adTo), own2 = a2 && pxStats(asins, pxPlan(p.lo, a2.cut));
-      if (a2 && own2 && own2.has) {
-        o.revA += a2.s[0] - own2.rev;
-        o.uA += a2.s[1] - own2.u;
-      }
-    }
-    // Order items: Seller Central's over the published days, the products' own order items over the days after them — and
-    // the units of the same counts (oU: Seller Central's units, then the order snapshot's own), so the two always pair up.
-    const restS = amz.cut < p.hi ? pxStats(asins, pxPlan(sdShift(amz.cut, 1), p.hi)) : null;
-    o.o = amz.s[2] + ((restS && restS.o) || 0);
-    o.oU = !restS ? amz.s[1] : restS.oU != null ? amz.s[1] + restS.oU : null;
+    const A = o.adTo && o.adTo < p.hi ? o.adTo >= p.lo && pxAmzDays(p.lo, o.adTo) : amz;
+    if (A) { o.revA = A.s[0]; o.uA = A.s[1]; }
+    const more = amz.late.length ? pxLateItems(asins, amz.late) : [0, 0];
+    o.o = amz.s[2] + more[0];
+    o.oU = amz.s[1] - amz.late.reduce((t, x) => t + x[3], 0) + more[1];
     // Sessions (and page views): Seller Central's daily Sessions - Total, only when every day is published.
     if (amz.cut === p.hi) {
       o.se = amz.s[3];
       o.pv = amz.s[4];
       o.seAmz = true;
     }
-    o.amz = { cut: amz.cut, dRev, dU };
+    o.amz = { cut: amz.cut, dRev, dU, late: amz.late, miss: amz.miss };
     did = true;
   }
   // Campaign manager's figures go in whether or not the products' own ad report has come in (17 Nov 2026: when it had
@@ -725,10 +741,9 @@ function pxAmzOver(o, asins, p) {
     o.adAmz = true;
     o.adTo = hiAd < p.hi ? hiAd : '';
     if (hiAd < p.hi) {
-      const sub = pxStats(asins, pxPlan(p.lo, hiAd)), a3 = pxAmzDays(p.lo, hiAd);
-      const own3 = a3 && pxStats(asins, pxPlan(p.lo, a3.cut));
-      o.revA = sub.rev + (a3 && own3 && own3.has ? a3.s[0] - own3.rev : 0);
-      o.uA = sub.u + (a3 && own3 && own3.has ? a3.s[1] - own3.u : 0);
+      const a3 = pxAmzDays(p.lo, hiAd), sub = a3 ? { rev: a3.s[0], u: a3.s[1] } : pxStats(asins, pxPlan(p.lo, hiAd));
+      o.revA = sub.rev;
+      o.uA = sub.u;
     } else {
       o.revA = o.rev;
       o.uA = o.u;
@@ -736,7 +751,7 @@ function pxAmzOver(o, asins, p) {
     // All three types over the same days — the Ad Console's figure — for the table's (i) and the Organic share box's.
     const ts = pxTypeSums(p.lo, hiAd);
     if (ts) o.allTypes = [0, 1, 2, 3, 4].map(i => ts.sp[i] + ts.sb[i] + ts.sd[i]);
-    if (!o.amz) o.amz = { cut: '', dRev: 0, dU: 0 };
+    if (!o.amz) o.amz = { cut: '', dRev: 0, dU: 0, late: [], miss: [] };
     did = true;
   }
   if (!did) return null;
@@ -765,18 +780,26 @@ function pxTotStats(asins, p) {
   pxAmzOver(o, asins, p);
   return o;
 }
+// Some brand-days in words, "Ridhi 29 Dec to 31 Dec, Cotton Print Club 31 Dec": each brand's first and last day.
+const pxDaysOf = xs => [...new Set(xs.map(x => x[0]))].map(b => {
+  const ds = xs.filter(x => x[0] === b).map(x => x[1]).sort(), z = ds[ds.length - 1];
+  return `${BRAND_NAME[b] || b} ${pxDM(ds[0])}${z === ds[0] ? '' : ' to ' + pxDM(z)}`;
+}).join(', ');
 // Behind the table's (i) (a row of its own under the All row until 22 Dec 2026): which of that row's figures are Amazon's own, and
 // how far the product rows are from them.
 function pxAmzGapTxt(tot) {
   const g = tot && tot.amz;
   if (!g) return '';
   const parts = [];
-  if (g.cut && (Math.abs(g.dRev) >= 1 || g.dU)) {
-    const more = g.dRev >= 0 ? 'more' : 'less', u = Math.round(Math.abs(g.dU));
-    parts.push(`Sales, units and order items are Seller Central’s own (Business Reports, to ${pxEsc(pxDM(g.cut))}):`
-      + ` <b>${pxMoney(Math.abs(g.dRev))}</b> and <b>${u.toLocaleString('en-US')}</b> unit${u === 1 ? '' : 's'} ${more}`
-      + ' than the products below add up to — orders Amazon counts that the Orders workbooks do not have yet.');
+  if (g.cut || g.late.length) {
+    const more = g.dRev >= 0 ? 'more' : 'less', u = Math.round(Math.abs(g.dU)), sheet = g.late.filter(x => x[4]), live = g.late.filter(x => !x[4]);
+    parts.push('Sales and units are added up day by day, for each brand: '
+      + ['Seller Central’s own (Business Reports)' + (g.cut ? `, to ${pxEsc(pxDM(g.cut))} at least` : ''), live.length ? `Amazon’s live sales for the days the report does not have yet (${pxEsc(pxDaysOf(live))})` : '',
+        sheet.length ? `the order sheets where Amazon’s figure is not here (${pxEsc(pxDaysOf(sheet))})` : ''].filter(Boolean).join('; ') + '.'
+      + (Math.abs(g.dRev) >= 1 || g.dU ? ` That is <b>${pxMoney(Math.abs(g.dRev))}</b> and <b>${u.toLocaleString('en-US')}</b> unit${u === 1 ? '' : 's'} ${more}`
+        + ' than the products below add up to: orders Amazon counts that the Orders workbooks do not have yet.' : ''));
   }
+  if (g.miss.length) parts.push(`<b>No sales figure yet for ${pxEsc(pxDaysOf(g.miss))}</b>: the total is short by ${g.miss.length === 1 ? 'that day' : 'those days'}.`);
   if (tot.adAmz) {
     const at = tot.allTypes;
     parts.push('SP ad spend, ad sales and ad orders are Campaign manager’s (Sponsored Products, 7-day sales, as the console'
@@ -851,7 +874,7 @@ function pxTypeCard(ctx) {
   // [impressions, clicks, spend, sales (console), orders (console)] per row; All = the three added up.
   const row = a => a.slice(0, 5);
   const all = [0, 1, 2, 3, 4].map(i => sp[i] + sb[i] + sd[i]);
-  const biz = pxAmzDays(p.lo, hi), allSales = biz && biz.cut === hi ? biz.s[0] : null;
+  const biz = pxAmzDays(p.lo, hi), allSales = biz && !biz.miss.length ? biz.s[0] : null;
   const pctOf = (a, b) => (b ? a / b * 100 : null);
   const views = (a, i, j) => Math.max(0, a[i] - a[j]);          // all sales/orders − those from clicks
   const tr = (cls, name, f, note) => {
