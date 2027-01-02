@@ -25,7 +25,7 @@ const take = (file, names) => names.map(n => {
 /* ----- the stand-in database: documents by path; MODE.fail makes every read fail, MODE.hold keeps reads waiting ----- */
 function database(docs) {
   const store = JSON.parse(JSON.stringify(docs || {})), MODE = { fail: false, hold: null, reads: 0, writes: 0 };
-  return { store, MODE, api: {
+  const api = {
     db: {}, serverTimestamp: () => 0, doc: (_, c, id) => c + '/' + id, collection: (_, c) => c,
     getDoc: async p => {
       MODE.reads++;
@@ -36,7 +36,19 @@ function database(docs) {
     },
     getDocs: async () => { throw new Error('one by one'); },
     setDoc: async (p, d) => { MODE.writes++; store[p] = JSON.parse(JSON.stringify(d)); },
-  } };
+    // one save: 'a.b' is the field b of a; null takes the field out (as the database layer, vendor/erp-data/build.js)
+    runTransaction: async (_, fn) => {
+      const put = [], r = await fn({ get: p => api.getDoc(p), set: (p, d) => put.push([p, d]), update: (p, d) => put.push([p, d, 1]) });
+      put.forEach(([p, d, some]) => {
+        MODE.writes++;
+        const v = JSON.parse(JSON.stringify(d));
+        if (!some) { store[p] = v; return; }
+        Object.entries(v).forEach(([k, x]) => { const at = k.split('.'), last = at.pop(), o = at.reduce((y, f) => y[f] || (y[f] = {}), store[p]); if (x === null) delete o[last]; else o[last] = x; });
+      });
+      return r;
+    },
+  };
+  return { store, MODE, api };
 }
 /** One page: save-errors.js, the state the functions use, the functions; then the names in `out` are handed back. */
 function page(D, state, code, out) {
@@ -61,7 +73,7 @@ const PPC_JS = take('ads/ppc-organic.js', ['wChunks', 'loadWeekly_', 'loadWeekly
 const said = async (P, f) => { try { const r = await f(); return r === false ? 'false' : typeof r === 'string' ? r : ''; } catch (e) { return P.saveErrWords(e); } };
 const LISTS = [
   { name: 'unit costs', at: 'audit/costs', full: { c: many(500, i => ['B' + i, { c: 5 }]) }, n: d => size(d.c),
-    page: D => page(D, 'const PF_DEFAULT_MODEL = {}; let PF_MODEL = {}, COST = {}, COST_AT = "", PF_LOADED = false;', take('sales/profit-margin.js', ['loadCosts', 'saveCosts']), 'load: loadCosts, one: () => { COST.NEW = { c: 9 }; return saveCosts(); }') },
+    page: D => page(D, 'const PF_DEFAULT_MODEL = {}; let PF_MODEL = {}, COST = {}, COST_AT = "", PF_LOADED = false, PF_UNREAD = "", PF_SAVING = Promise.resolve(); const PF_MANY = 60, PF_WAIT = new Map();', take('sales/profit-margin.js', ['loadCosts', 'saveCosts']), 'load: loadCosts, one: () => { COST.NEW = { c: 9 }; return saveCosts({ costs: { NEW: COST.NEW } }); }') },
   { name: 'parent names', at: 'parentnames/SP', full: { n: many(500, i => ['B' + i, { v: 'Name ' + i }]) }, n: d => size(d.n),
     page: D => page(D, 'let PNAME = { SP: {}, CPC: {} }, PNAME_LOADED = false;', take('listing/listing-rules-tab.js', ['loadParentNames', 'saveParentNames']), 'load: loadParentNames, one: () => { PNAME.SP.NEW = { v: "New" }; return saveParentNames("SP"); }') },
   { name: 'launch details', at: 'auditlaunch/SP', full: { p: many(500, i => ['B' + i, { note: 'n' + i }]) }, n: d => size(d.p),

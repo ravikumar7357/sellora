@@ -59,7 +59,8 @@ function load(srcText, opts) {
     serverTimestamp: () => 0, baCall: async () => ({ ok: false }), ME: { email: 'x' }, dToday: () => '2026-11-28', Blob: class { constructor(parts) { blobs.push(parts.join('')); } },
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} }, setTimeout: () => 0, clearTimeout() {}, matchMedia: () => ({ matches: false }), getComputedStyle: () => ({ getPropertyValue: () => '' }),
   };
-  const tail = '\n;return { SA: () => SA, renderSa, ensureSa, loadSaCache' + (opts.sai ? ', SAI, saiModel, saiRender, saiReveal, saiToggleTrend, saiLimit, saCellMark' : '') + ' };';
+  Object.assign(ctx, opts.ctx ? opts.ctx(docs) : {});
+  const tail = '\n;return { SA: () => SA, renderSa, ensureSa, loadSaCache, saRebuild' + (srcText.includes('function saAgain') ? ', saAgain' : '') + (opts.sai ? ', SAI, saiModel, saiRender, saiReveal, saiToggleTrend, saiLimit, saCellMark' : '') + ' };';
   const api = new Function(...Object.keys(ctx), srcText + tail)(...Object.values(ctx));
   return Object.assign(api, { el, els, blobs, docs });
 }
@@ -273,6 +274,73 @@ const rowsOf = h => (String(h).match(/<tr[ >]/g) || []).length - 1;             
     ok('the old peak heat-map classes are gone (sa-hot / sa-warm / sa-mild)', !/sa-(hot|warm|mild)\b/.test(css) && !/sa-(hot|warm|mild)\b/.test(SRC('sales-analysis.js')));
     // the insights cards are not touched
     ok('the insights file is unchanged by this (no colour rule in it)', !/saCellMark|sa-up|sa-dn/.test(SRC('sales-analysis-insights.js')));
+  }
+
+  console.log('== 8. a rebuild replaces the saved table only when the new one is whole (2 Jan 2027) ==');
+  {
+    const core = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', f), 'utf8');
+    // the real words for a failed save or read, and core/page-kit.js's own "Try again"
+    const WORDS = core('save-errors.js') + '\n;' + (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('// The brands whose Listing Health could not be read')))(core('page-kit.js'));
+    // an order book of 600 SKUs (three documents of rows), one unit at $10 a month for two months; the catalogue knows half of them
+    const book = n => Object.fromEntries(Array.from({ length: n }, (x, i) => ['NEW-' + i, { '2026-10': [1, 10], '2026-09': [1, 10] }]));
+    const net = { down: null, hold: null, writes: [] };
+    const page = () => load(WORDS + '\n;' + SRC('sales-analysis.js'), { ctx: docs => ({
+      setDoc: async (ref, d) => { if (net.hold) await net.hold(ref.path); if (net.down && net.down(ref.path)) throw new Error('Failed to fetch'); net.writes.push(ref.path); docs[ref.path] = JSON.parse(JSON.stringify(d)); },
+      baCall: async q => (q.sales === 'cat' ? { ok: true, map: Object.fromEntries(Object.keys(book(300)).map(s => [s, { color: 'Blue', subcat: 'Napkins', size: 'S' }])) } : { ok: true, lastRow: 1200, d: book(600), next: 0, book: q.book }),
+    }) });
+    const A = page();
+    await A.ensureSa();
+    const before = JSON.stringify(A.docs), shown = A.el('saTable').innerHTML, names0 = A.SA().data.sku.map(r => r.name).join();
+    let n = 0;
+    net.down = () => ++n === 3;                            // the line goes at the last of the three documents of rows
+    await A.saRebuild();
+    const readable = docs => JSON.stringify(Object.fromEntries(Object.entries(docs).filter(([k]) => !/^sarows\/SPb_/.test(k))));
+    ok('a save that breaks off: everything the saved table is made of is unchanged', readable(A.docs) === before && net.writes.join() === 'sarows/SPb_0,sarows/SPb_1', net.writes);
+    ok('…the page says so, and still shows the saved table, in every view', /^The new table was worked out but not saved: Sellora could not reach the database .* The saved one is unchanged\. Press Rebuild from orders to try again\.$/.test(A.el('saMsg').innerHTML)
+      && A.el('saTable').innerHTML === shown && A.SA().data.sku.map(r => r.name).join() === names0, A.el('saMsg').innerHTML);
+    await A.loadSaCache();
+    ok('…read again: the table of before, whole', A.SA().err === '' && A.SA().data.sku.map(r => r.name).join() === names0);
+
+    net.down = null; net.writes = [];
+    await A.saRebuild();
+    ok('with the line back: the rows first, in the place not in use, the summary that points to them last', net.writes.join() === 'sarows/SPb_0,sarows/SPb_1,sarows/SPb_2,salesanalysis/SP', net.writes);
+    ok('…it is on screen: 600 SKUs, half of them "(unknown)"', A.SA().data.sku.length === 600 && /\(unknown\)/.test(A.el('saTable').innerHTML));
+    const B = page(); Object.keys(B.docs).forEach(k => delete B.docs[k]); Object.assign(B.docs, JSON.parse(JSON.stringify(A.docs)));
+    await B.ensureSa();
+    ok('…somebody else reads the new one', B.SA().err === '' && B.SA().data.sku.length === 600 && B.SA().data.sku[599].name.startsWith('NEW-'), B.SA().err);
+    net.writes = [];
+    await B.saRebuild();
+    ok('the next rebuild goes back to the first place', net.writes.join() === 'sarows/SP_0,sarows/SP_1,sarows/SP_2,salesanalysis/SP', net.writes);
+    await A.loadSaCache();
+    ok('…a page that reads the older one meanwhile still gets it whole', A.SA().err === '' && A.SA().data.sku.length === 600);
+
+    // two rebuilds written over each other: said, never shown mixed
+    B.docs['sarows/SP_1'].build += 1;
+    await B.loadSaCache();
+    ok('rows of two rebuilds mixed: not shown as one table, and it says what to do', B.SA().data === null && /two rebuilds were saved at the same moment .* press Rebuild from orders once more/.test(B.SA().err), B.SA().err);
+
+    B.renderSa();
+    ok('…on the page too', /The saved table of Ridhi could not be read: two rebuilds were saved at the same moment .* press Rebuild from orders once more\. Try again$/.test(strip(B.el('saTable').innerHTML)), strip(B.el('saTable').innerHTML));
+
+    // the saved table cannot be read: the reason and "Try again", not "Nothing to show" (and not "Nothing built")
+    let off = true;
+    const R = load(WORDS + '\n;' + SRC('sales-analysis.js'), { ctx: docs => ({ getDoc: async ref => { if (off) throw new Error('Failed to fetch'); return { exists: () => ref.path in docs, data: () => JSON.parse(JSON.stringify(docs[ref.path])) }; } }) });
+    await R.ensureSa();
+    ok('a failed read says why, with "Try again"', strip(R.el('saTable').innerHTML) === 'The saved table of Ridhi could not be read: Sellora could not reach the database — check your internet connection and try again. Try again' && /data-pkretry="sa"/.test(R.el('saTable').innerHTML), strip(R.el('saTable').innerHTML));
+    off = false;
+    await R.saAgain();
+    ok('…pressed with the line back: the table', R.SA().err === '' && (R.el('saTable').innerHTML.match(/<tr[ >]/g) || []).length > 20);
+
+    // the other brand is picked while one is being rebuilt
+    const C = page();
+    await C.ensureSa();
+    const cpc = JSON.stringify([C.docs['salesanalysis/CPC'], C.docs['sarows/CPC_0'], C.docs['sarows/CPC_1']]);
+    net.writes = [];
+    net.hold = async p => { if (p === 'sarows/SPb_0') { net.hold = null; C.el('saBrand').value = 'CPC'; await C.el('saBrand')._on.change(); } };
+    await C.saRebuild();
+    ok('CPC picked while Ridhi is rebuilt: Ridhi\'s table is saved as Ridhi\'s, CPC\'s is untouched and is the one on screen', net.writes.every(p => /\/SPb?(_|$)/.test(p)) && net.writes.includes('salesanalysis/SP')
+      && JSON.stringify([C.docs['salesanalysis/CPC'], C.docs['sarows/CPC_0'], C.docs['sarows/CPC_1']]) === cpc && C.SA().brand === 'CPC' && C.SA().data.sku.every(r => r.name.startsWith('RT-')), net.writes);
+    ok('…and it says so', C.el('saMsg').innerHTML === 'The Ridhi table is rebuilt and saved.', C.el('saMsg').innerHTML);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);
