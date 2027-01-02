@@ -8,6 +8,7 @@
  *   (d) the table: no scroll box of its own, its head pinned under the bar, 54 px rows; no text under 12 px;
  *   (e) dark, and a phone (390 px): nothing wider than the window;
  *   (g) the loading card: Advertising's, with this page's own words, while the kept reports are read for the first time; gone when they are in;
+ *   (i) the view in the address, a saved view, and the Excel file: what the table shows, every page of it, with the SKUs;
  *   (h) a kept report that cannot be read: said, with "Try again", and never called "No snapshot yet";
  *   (f) the Dashboard after it is not in the look; 'sellora.layout' = 'classic': the page as it was. */
 'use strict';
@@ -105,8 +106,9 @@ let H = null;
   ok('a column sorts', await ev(`document.querySelector('#ageTable thead th[data-k="available"]').classList.contains('is-sorted')`));
   await click('#paneAge .sx-more-btn');
   await sleep(250);
-  const m = await ev(`(() => { ${VIS} const b = document.getElementById('ageCsv'), r = b.getBoundingClientRect(), p = b.closest('.sx-menu').getBoundingClientRect(); return { shown: vis(b), inside: r.left >= p.left && r.right <= p.right, t: b.textContent.trim() }; })()`);
-  ok('⋯ holds Export', m.shown && m.inside && m.t === 'Export', m);
+  const m = await ev(`(() => { ${VIS} const b = document.getElementById('ageCsv'), r = b.getBoundingClientRect(), p = b.closest('.sx-menu').getBoundingClientRect(); const x = document.getElementById('ageXl'), v = b.closest('.sx-menu').querySelector('.pk-views'); return { shown: vis(b) && vis(x) && vis(v), inside: [b, x, v].every(e => { const q = e.getBoundingClientRect(); return q.left >= p.left - 1 && q.right <= p.right + 1; }), t: [b, x].map(e => e.textContent.trim()).join(), one: Math.round(r.height) === Math.round(x.getBoundingClientRect().height) }; })()`);
+  ok('⋯ holds the saved views, Export and Download Excel', m.shown && m.inside && m.one && m.t === 'Export,Download Excel', m);
+  await shot('inventory-age-menu');
   await key('Escape');
 
   console.log('== (c) the help ==');
@@ -164,6 +166,31 @@ let H = null;
   await Hm(`showTab('age')`);
   await sleep(150);
   ok('opened again: no card, the page is there at once', !(await ev(`!!document.querySelector('#paneAge .adl')`)));
+
+  console.log('== (i) the address, saved views, Excel ==');
+  await page();
+  await Hm(`(() => { AGE_SORT = { k: '_t', dir: -1 }; AGE_FOCUS = 'all'; renderAge(); })()`);
+  ok('nothing picked: a plain address', (await ev('location.hash')) === '#age', await ev('location.hash'));
+  await ev(`location.hash = '#age?brand=CPC&view=child&show=year&by=storage&dir=up&q=pillow'`);
+  await sleep(700);
+  const V = `({ brand: document.getElementById('ageBrandView').value, q: document.getElementById('ageFilter').value, child: document.getElementById('ageViewChild').classList.contains('on'), f: (document.querySelector('#ageFocusSeg .on') || { dataset: {} }).dataset.f, by: (document.querySelector('#ageTable th.is-sorted') || {}).textContent, rows: document.querySelectorAll('#ageTable tbody tr').length, hash: location.hash, pill: (document.querySelector('#paneAge .sx-bpill .on') || { dataset: {} }).dataset.b })`;
+  const v1 = await ev(V);
+  ok('a link opens its view: the brand, the SKUs, over a year, the search and the sort; the switch in the bar follows', v1.brand === 'CPC' && v1.q === 'pillow' && v1.child && v1.f === 'year' && v1.by === 'Est. storage $↑' && v1.rows === 4, v1);
+  await Hm(`pkViewSave('age', 'Old pillows')`);
+  await ev(`location.hash = '#age?brand=nope&view=nope&show=nope&q='`);
+  await sleep(700);
+  const v2 = await ev(V);
+  ok('a link with words the page does not know: the defaults, never an empty page', v2.brand === 'ALL' && !v2.child && v2.f === 'all' && v2.rows === 25, v2);
+  await Hm(`pkViewPick('age', 'v:Old pillows')`);
+  await sleep(400);
+  const v3 = await ev(V);
+  ok('the saved view picked: the same view again, and its address', v3.rows === 4 && v3.child && v3.brand === 'CPC' && /brand=CPC/.test(v3.hash) && /show=year/.test(v3.hash), v3);
+  await ev(`location.hash = '#age?brand=ALL&view=parent&show=all&q=&by=_t&dir=down'`);
+  await sleep(700);
+  const xl = await Hm(`(() => { const s = ageXlSpec(), b = pkExportBook(s); return { names: s.sheets.map(x => x.name + ':' + x.rows.length), cols: s.sheets[1].cols.map(c => c.h).slice(0, 9), totals: s.totals, sumOf: s.sheets.map(x => { const i = x.cols.findIndex(c => c.h === 'Available'); return x.rows.reduce((t, r) => t + r[i], 0); }), file: b.name, brand: s.brand, src: s.sources.map(x => x[0]) }; })()`);
+  ok('the Excel file: all 30 parents, not one page of them, their 60 SKUs, and totals that agree', xl.names.join() === 'Parents:30,SKUs:60' && xl.cols.slice(0, 6).join() === 'SKU,ASIN,Parent ASIN,Brand,Product,Available' && xl.sumOf[0] === xl.sumOf[1] && xl.totals[0][1] === xl.sumOf[0] && xl.brand === 'Ridhi + CPC'
+    && /^Sellora_InventoryAge_Ridhi/.test(xl.file) && xl.src.length === 2, xl);
+  await Hm(`PK_VIEW_PAGES.age && pkViewDel('age', 'Old pillows')`);
 
   console.log('== (h) a kept report that cannot be read ==');
   const seen = `(() => { ${VIS} const g = id => document.getElementById(id); return { say: vis(g('ageUnread')) ? g('ageUnread').innerText.replace(/\\s+/g, ' ').trim() : '', none: /No snapshot yet/.test(g('ageKpis').textContent), table: vis(g('ageCard')),

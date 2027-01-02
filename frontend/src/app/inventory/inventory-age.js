@@ -141,6 +141,7 @@ async function saveAgeCache(brand, cols, rows, at, all) {
 // The first time, the loading card of the Advertising pages (ads/ads-loading.js) stands in the page's place, with this page's words;
 // a Refresh never shows it, because the last snapshot stays on screen meanwhile.
 async function ensureAge() {
+  if (AGE_F) AGE_F.read();                                          // a link, a refresh, the Back button: the view it names
   const first = !AGE_LOADED;
   ageLoading(first ? 0 : -1);
   try {
@@ -245,6 +246,21 @@ $('ageFocusSeg').addEventListener('click', e => {
   if (b) { AGE_FOCUS = b.dataset.f; renderAge(); }
 });
 
+/* THE FILTERS IN THE ADDRESS, and as saved views (2 Jan 2027, as on the Advertising pages: core/page-kit.js pkFilters): "#age?brand=CPC&view=child&show=year".
+ * A link opens the same view; only what is not the default stands in it. Something the page does not know falls back to the default. */
+const AGE_F_DEF = { brand: 'ALL', view: 'parent', show: 'all', by: '_t', dir: 'down' };
+const AGE_F = typeof pkFilters === 'function' ? pkFilters('age', {
+  get: () => ({ brand: $('ageBrandView').value, q: $('ageFilter').value.trim(), view: AGE_VIEW, show: AGE_FOCUS, by: AGE_SORT.k, dir: AGE_SORT.dir > 0 ? 'up' : 'down' }),
+  set: (o, reset) => {
+    if ('brand' in o || reset) $('ageBrandView').value = ['SP', 'CPC'].includes(o.brand) ? o.brand : 'ALL';
+    if ('q' in o || reset) $('ageFilter').value = String(o.q || '');
+    if ('view' in o || reset) AGE_VIEW = o.view === 'child' ? 'child' : 'parent';
+    if ('show' in o || reset) AGE_FOCUS = ['aged', 'year', 'healthy'].includes(o.show) ? o.show : 'all';
+    if ('by' in o || 'dir' in o || reset) AGE_SORT = { k: String(o.by || '_t'), dir: o.dir === 'up' ? 1 : -1 };
+  },
+  def: AGE_F_DEF, views: 'ageViews', redraw: () => renderAge(),
+}) : null;
+
 // The colour an age bucket wears, by its first day, green → red: ag-b0 0-90 … ag-b5 456+ (styles.css, INVENTORY AGE).
 function ageBucketCls(c) {
   const r = ageRange(c), d = r ? r[0] : 0;
@@ -288,6 +304,8 @@ function renderAge() {
   $('ageViewParent').classList.toggle('on', AGE_VIEW === 'parent');
   $('ageViewChild').classList.toggle('on', AGE_VIEW === 'child');
   $('ageFocusSeg').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === AGE_FOCUS));
+
+  if (AGE_F) AGE_F.write();
 
   // --- which brands; the first-run card when nothing is cached yet ---
   const pick = $('ageBrandView').value;
@@ -414,7 +432,7 @@ function renderAge() {
   };
   shown.sort(cmp);
 
-  AGE_RENDER = { rows: shown, defs, val };                       // remembered for the CSV export
+  AGE_RENDER = { rows: shown, defs, val, brands, cols, stamp, q, by: sd.t };     // remembered for the CSV and the Excel file
   // 25 rows a page, as on the Advertising pages (ads/ads-numbers.js); another view, brand, search, focus or sort starts at page 1. The boxes, the TOTAL row,
   // the tints and the export count every row, on whatever page it is.
   const page = adsPage('ageTable', shown.length, [AGE_VIEW, pick, q, AGE_FOCUS, sd.k, AGE_SORT.dir]);
@@ -697,3 +715,22 @@ $('ageCsv').onclick = () => {
   a.click();
   URL.revokeObjectURL(a.href);
 };
+
+/* Download Excel (2 Jan 2027): what the table shows, every page of it, as the Advertising pages make theirs (core/page-kit.js pkExport): a Summary, the
+ * parents, and the SKUs under them (the SKUs alone in the Child ASINs view). The CSV stays as it was. */
+function ageXlSpec() {
+  const R = AGE_RENDER;
+  if (!R.rows.length) return null;
+  const parent = AGE_VIEW === 'parent', skus = parent ? R.rows.flatMap(r => r.kids.map(k => R.stamp({ ...k }))) : R.rows;
+  const figs = [['Available', 'int', r => r.available || 0], [`Total aged ${AGED_FROM}+`, 'int', r => r._t], ['Over a year old', 'int', r => r._y], ['Est. storage $', 'money', r => r.storage || 0]]
+    .concat(R.cols.map(c => [prettyAge(c), 'int', r => r.age[c] || 0]));
+  const brand = ['Brand', 'text', r => BRAND_NAME[r.brand]], name = ['Product', 'text', r => r.product || null];
+  const sheets = [pkSheet('SKUs', [['SKU', 'text', r => r.sku], ['ASIN', 'text', r => r.asin || null], ['Parent ASIN', 'text', r => r.parent || null], brand, name, ...figs], skus)];
+  if (parent) sheets.unshift(pkSheet('Parents', [['Parent ASIN', 'text', r => r.parent], brand, ['SKUs', 'int', r => r.children], name, ...figs], R.rows));
+  const sum = f => skus.reduce((t, r) => t + (f(r) || 0), 0), left = R.brands.reduce((t, b) => t + (AGE[b].left || 0), 0);
+  return { page: 'Inventory Age', brand: R.brands.map(b => BRAND_NAME[b]).join(' + '), winNote: 'No date window: the stock on the day of each report',
+    sources: R.brands.map(b => [`${BRAND_NAME[b]}'s stock report`, AGE[b].at ? ageStamp(AGE[b].at) : '']),
+    filters: [['Search', R.q], ['Show', { aged: `Aged ${AGED_FROM}+`, year: 'Over a year', healthy: 'Healthy only' }[AGE_FOCUS] || ''], ['Sorted by', R.by]],
+    totals: figs.slice(0, 4).map(([h, t, f]) => [h, sum(f), t]), sheets, note: left ? `${ageNf(left)} SKUs with the fewest units did not fit when the report was saved and are not in this file` : '' };
+}
+if (typeof pkExportReg === 'function') pkExportReg('age', ageXlSpec);

@@ -226,7 +226,7 @@
     // Inventory Age (2 Jan 2027: inventory/inventory-age.js), a page of the Inventory menu. stock: its figures are one report of the stock, not
     // sales and ads, so the dot names each brand's own report (stockState).
     age: {
-      card: '#paneAge > .ag-toolbar', brand: ['#ageBrandView'], inline: ['#ageViewParent^'], search: '#ageFilter', actions: ['#ageGo'], menu: ['#ageCsv'],
+      card: '#paneAge > .ag-toolbar', brand: ['#ageBrandView'], inline: ['#ageViewParent^'], search: '#ageFilter', views: '#ageViews', actions: ['#ageGo'], menu: ['#ageCsv', '#ageXl'],
       under: ['#ageMsg'], busy: ['#ageMsg'], stock: true,
       help: { q: 'How long has the stock been at Amazon?', how: 'Every figure comes from Amazon\'s FBA inventory age report, one for each brand. Stock counts as aged from 181 days, and as over a year old from 366 days. '
         + 'The storage cost is Amazon\'s own estimate for next month, for all of a product\'s stock. Refresh both brands asks Amazon for a new report; until then the page shows the last one, with its time.' },
