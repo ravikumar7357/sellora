@@ -5,8 +5,10 @@
  *   (cards for the critical ones, a row per spike that opens to its details). No page of its own.
  * Data, in this order (rsLoad): 1. the backend cache "returns" (Pricing-API/Returns.gs — written, NOT deployed yet: once it runs
  *   nightly Sellora reads it on its own); 2. the uploads: Amazon's "FBA Customer Returns" report (Seller Central → Reports →
- *   Fulfillment → Customer Returns, .txt / .csv), per brand, kept in the shared history collection as history/returns_<brand>_<n>
- *   (kind 'returns'), chunked like Reimbursement's uploads: chunk 0 holds how many there are, when and who uploaded (the trail).
+ *   Fulfillment → Customer Returns, .txt / .csv), per brand, kept in the shared history collection as
+ *   history/returns_<brand>_<when>_<n> (kind 'returns'; before 2 Jan 2027 returns_<brand>_<n>), chunked like Reimbursement's
+ *   uploads: chunk 0 holds how many there are, when and who uploaded (the trail). Every upload writes documents of its own and
+ *   counts only once all of them are there, so one that breaks off leaves the returns kept before as they were.
  *   A re-upload REPLACES the rows it shares a key with (order, SKU, licence plate, date, quantity, reason) — never counted twice.
  *   3. nothing: a small note "Upload the Customer Returns report to see return spikes" — never a made-up number.
  * Does — per family (the Sales Alerts families, through the Forecast's weeks) and per SKU, per Sunday–Saturday week (US Pacific):
@@ -28,7 +30,7 @@
  * Main functions: rsParse, rsMerge, rsCompute (pure), rsLoad, rsSave, rsFor, rsSectionHtml, returnsCheck (console). Names rs / RS.
  * Tests: tests/returns-test.js. */
 
-const RS_CHUNK = 1500;                                       // rows per history/returns_<brand>_<n> document
+const RS_CHUNK = 1500;                                       // rows per history/returns_<brand>_<when>_<n> document
 const RS_M = { base: 8, minBase: 4, times: 2, pts: 0.03, units: 5, critTimes: 3, critRate: 0.15, chart: 12, comments: 5 };
 const RS_NEED = ['return-date', 'sku', 'quantity', 'reason'];
 const RS_OPT = ['asin', 'customer-comments', 'detailed-disposition', 'order-id', 'license-plate-number', 'fnsku', 'product-name', 'status'];
@@ -91,37 +93,62 @@ function rsMerge(old, fresh) {
   return { rows: [...m.values()].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)), added: (fresh || []).length - replaced, replaced };
 }
 
-/* ----- the shared copy: history/returns_<brand>_<n> ----- */
+/* ----- the shared copy: history/returns_<brand>_<when>_<n> ----- */
+/** One brand's documents → its uploads that are WHOLE (every chunk there), oldest first: [{ uploadedAt, of, trail, meta, rows, ids }].
+ *  The documents of one upload carry the same uploadedAt. One still being written, or broken off half way, is not among them. */
+function rsWhole(docs) {
+  const by = new Map();
+  (docs || []).forEach(p => { if (!by.has(p.uploadedAt)) by.set(p.uploadedAt, []); by.get(p.uploadedAt).push(p); });
+  return [...by.values()].map(ps => {
+    const head = ps.find(p => p.n === 0);
+    const parts = head ? ps.filter(p => p.n < head.of).sort((a, z) => a.n - z.n) : [];
+    return head && parts.length === head.of ? { uploadedAt: head.uploadedAt, of: head.of, trail: head.trail || [], meta: head.meta || {}, rows: parts.flatMap(p => p.rows || []), ids: ps.map(p => p.id) } : null;
+  }).filter(Boolean).sort((a, z) => a.uploadedAt - z.uploadedAt);
+}
+/** A brand's whole uploads → the one the page shows. There is one as a rule: each upload takes the rows kept before it with it, then
+ *  clears them away. Two only when two people uploaded at the same moment, or when the clearing failed: their rows together. */
+function rsJoin(ups) {
+  const last = ups[ups.length - 1];
+  if (ups.length < 2) return last;
+  const rows = ups.reduce((kept, u) => rsMerge(kept, u.rows).rows, []);
+  const trail = [...new Map(ups.flatMap(u => u.trail).map(t => [t.at + '|' + t.by, t])).values()].sort((a, z) => a.at - z.at).slice(-20);
+  return Object.assign({}, last, { rows, trail, meta: { from: rows.length ? rows[0].d : '', to: rows.length ? rows[rows.length - 1].d : '' }, ids: ups.flatMap(u => u.ids) });
+}
 async function rsUploadsLoad() {
   // filled aside and put in place at the end: until then this browser's copy stays on screen (and stays when the read fails)
   const next = { SP: RS.uploads.SP && RS.uploads.SP.mem ? RS.uploads.SP : null, CPC: RS.uploads.CPC && RS.uploads.CPC.mem ? RS.uploads.CPC : null };
   try {
     const snap = await getDocs(query(collection(db, 'history'), where('kind', '==', 'returns')));
     const by = { SP: [], CPC: [] };
-    snap.forEach(d => { const v = d.data() || {}; if (by[v.brand]) by[v.brand].push(v); });
+    snap.forEach(d => { const v = d.data() || {}; if (by[v.brand]) by[v.brand].push(Object.assign({}, v, { id: d.id })); });
     ['SP', 'CPC'].forEach(b => {
-      const head = by[b].find(p => p.n === 0);
-      if (!head) return;
-      const parts = by[b].filter(p => p.uploadedAt === head.uploadedAt && p.n < head.of).sort((a, z) => a.n - z.n);
-      if (parts.length !== head.of) { if (RS.uploads[b] && !next[b]) next[b] = RS.uploads[b]; return; }   // an upload still being written: the last whole one
-      next[b] = { brand: b, uploadedAt: head.uploadedAt, of: head.of, trail: head.trail || [], meta: head.meta || {}, rows: parts.flatMap(p => p.rows || []) };
+      if (!by[b].length) return;
+      const ups = rsWhole(by[b]);
+      if (!ups.length) { if (RS.uploads[b] && !next[b]) next[b] = RS.uploads[b]; return; }   // none is whole: what this page has of them
+      const u = rsJoin(ups), old = Date.now() - 864e5;
+      // what the next upload clears away: the documents its rows are taken from, and those of an upload broken off a day ago or longer
+      const clear = u.ids.concat(by[b].filter(p => !u.ids.includes(p.id) && p.uploadedAt < old).map(p => p.id));
+      next[b] = { brand: b, uploadedAt: u.uploadedAt, of: u.of, trail: u.trail, meta: u.meta, rows: u.rows, clear };
     });
     RS.uploads = next;
     RS.err = '';
   } catch (e) { RS.err = 'The uploaded returns could not be read (' + readErrWhy(e) + ').'; }
 }
-/** Save one brand's rows (already merged): the chunks, then any chunk left from a longer upload is removed. Nothing on the test site. */
+/** Save one brand's rows (already merged) in documents of their own, then clear away the ones they replace: until the last chunk is in,
+ *  everybody keeps the returns of before. Nothing on the test site. */
 async function rsSave(brand, rows, meta) {
-  const prev = RS.uploads[brand], at = Date.now(), me = (typeof ME !== 'undefined' && ME && ME.email) || '';
+  const prev = RS.uploads[brand], at = Math.max(Date.now(), ((prev && prev.uploadedAt) || 0) + 1), me = (typeof ME !== 'undefined' && ME && ME.email) || '';
   const trail = ((prev && prev.trail) || []).concat([{ at, by: me, name: typeof sqName === 'function' ? sqName(me) : me, rows: rows.length, file: meta.file || '', added: meta.added, replaced: meta.replaced }]).slice(-20);
   const of = Math.max(1, Math.ceil(rows.length / RS_CHUNK));
   const m = { from: rows.length ? rows[0].d : '', to: rows.length ? rows[rows.length - 1].d : '' };
-  const rec = { brand, uploadedAt: at, of, trail, meta: m, rows, mem: rsTest() };
+  const ids = Array.from({ length: of }, (x, i) => `returns_${brand}_${at}_${i}`);
+  const rec = { brand, uploadedAt: at, of, trail, meta: m, rows, mem: rsTest(), clear: ids };
   if (!rsTest()) {
     for (let i = 0; i < of; i++) {
-      await setDoc(doc(db, 'history', `returns_${brand}_${i}`), Object.assign({ kind: 'returns', brand, n: i, of, uploadedAt: at, rows: rows.slice(i * RS_CHUNK, (i + 1) * RS_CHUNK) }, i === 0 ? { trail, meta: m } : {}));
+      await setDoc(doc(db, 'history', ids[i]), Object.assign({ kind: 'returns', brand, n: i, of, uploadedAt: at, rows: rows.slice(i * RS_CHUNK, (i + 1) * RS_CHUNK) }, i === 0 ? { trail, meta: m } : {}));
     }
-    for (let i = of; i < ((prev && prev.of) || 0); i++) { try { await deleteDoc(doc(db, 'history', `returns_${brand}_${i}`)); } catch (e) { /* chunk 0 says how many */ } }
+    // one that can't be removed now harms nothing (its rows are in the new one): the next upload tries again
+    for (const id of (prev && prev.clear) || []) { try { await deleteDoc(doc(db, 'history', id)); } catch (e) { rec.clear.push(id); } }
   }
   RS.uploads[brand] = rec;
   RS.memo = {};
@@ -132,11 +159,14 @@ async function rsUpload(brand, text, file) {
   const p = rsParse(text, brand);
   if (!p.ok) return p.err;
   if (!p.rows.length) return 'No returns read from this file (every row lacked a date, SKU or quantity).';
+  // the rows kept now, somebody else's upload of today among them: the new ones are added to these, and the save replaces them. When they can't
+  // be read, the new ones are added to what this page holds, and the save replaces only that: the others stay, and the next read joins them (rsJoin)
+  if (!rsTest()) await rsUploadsLoad();
   const kept = (RS.uploads[brand] && RS.uploads[brand].rows) || [];
   const mg = rsMerge(kept, p.rows);
   try { await rsSave(brand, mg.rows, { file, added: mg.added, replaced: mg.replaced }); }
   catch (e) { return saveErrWords(e); }
-  return `${({ SP: 'Ridhi', CPC: 'CPC' })[brand]}: ${p.rows.length} returns read (${rsDay(p.from)}–${rsDay(p.to)}) · ${mg.added} new, ${mg.replaced} already there${mg.replaced ? ' (replaced, not counted twice)' : ''}${p.skipped ? ` · ${p.skipped} rows without a date / SKU / quantity skipped` : ''}${rsTest() ? ' · test site: kept in this visit only' : ''}.`;
+  return `${({ SP: 'Ridhi', CPC: 'CPC' })[brand]}: ${p.rows.length} returns read (${rsDay(p.from)}–${rsDay(p.to)}) · ${mg.added} new, ${mg.replaced} already there${mg.replaced ? ' (replaced, not counted twice)' : ''}${p.skipped ? ` · ${p.skipped} rows without a date / SKU / quantity skipped` : ''}${RS.err ? ' · the returns kept for everybody could not be read just now: they are still there, and show again once this page is reloaded' : ''}${rsTest() ? ' · test site: kept in this visit only' : ''}.`;
 }
 /** The returns rows per brand and how far they reach: the backend cache when it exists, else the uploads. */
 function rsData() {
