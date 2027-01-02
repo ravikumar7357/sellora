@@ -47,7 +47,8 @@ let H = null;
   })()`);
   const tick = (sel, n) => ev(`(() => { const c = [...document.querySelectorAll(${J(sel)})].filter(x => !x.disabled); c.filter(x => !x.checked).slice(0, ${n || 1}).forEach(x => x.click()); return c.length; })()`);
   const wait = (code, what) => until(code, 30000, what);
-  const on = id => wait(`!document.getElementById(${J(id)}).classList.contains('hide')`, id);
+  // open, and its fade-in over (.modal, 0.15 s): half-faded words read as too faint
+  const on = id => wait(`(e => !e.classList.contains('hide') && e.getAnimations().every(a => a.playState !== 'running'))(document.getElementById(${J(id)}))`, id);
   // Every place: [its name, the element that holds the button, what to press until then, how to get there; more: { many: a button on each line, whyIn: where the
   // reason stands, dark: the dark bar of ticked rows, own: it has an Apply of its own (so it opens with the lock)] }]
   const PLACES = [
