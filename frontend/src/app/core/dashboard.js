@@ -62,7 +62,8 @@ const DASH_FMT = {
   chg: v => brfPct(v),                                      // the ring's "+74%" vs last year
 };
 // The page's slots: the Briefing (headline + story, the five points), the Pulse (the ring, the three cards).
-const DASH_SLOTS = ['headline', 'points', 'ring', 'cards'];
+// (2 Jan 2027: and above them, only when a source could not be read, one line that says which, why, and "Try again": dashUnread.)
+const DASH_SLOTS = ['why', 'headline', 'points', 'ring', 'cards'];
 // Each data source: the screen whose access it needs, and the slots it fills.
 const DASH_KEYS = {
   sales: { tab: 'sales', slots: ['headline', 'ring', 'cards'] },
@@ -73,6 +74,8 @@ const DASH_KEYS = {
 };
 // The screen a point opens (the module it is about).
 const DASH_OPEN = { inv: 'vins', ads: 'ppcn', sa: 'sa', lc: 'health' };
+// What that line calls them.
+const DASH_WHAT = { sales: 'the sales figures', ads: 'the advertising figures', inv: 'the stock figures', sa: 'the colours of Sales Analysis', lc: 'the listing counts' };
 const DASH_VIEWS = ['ALL', 'SP', 'CPC'];
 const DASH_MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DASH_DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -297,6 +300,8 @@ async function dashLoadSales() {
   await ensureSales();
   dashChanged('sales');
   if (SD_BUSY) await SD_BUSY;
+  // ensureSales never throws: it keeps the reason for its own screen (SD_BAD)
+  if (!SD.at && SD_BAD.hist) throw new Error(SD_BAD.hist === 'none yet' ? 'the nightly run has not made any yet' : SD_BAD.hist);
 }
 // PPC & Organic: what that screen holds, else ONE read of its saved snapshot (audit/weekly + weeklyrows/n) into the Dashboard's own copy.
 // (Also used by This week, Sales Alerts, Numbers Check and New listings.)
@@ -317,14 +322,16 @@ async function dashLoadAds() {
 // reserved units of the same stock read (stockSnap shares one answer per brand for 5 minutes, so it is not asked twice).
 async function dashLoadInv() {
   await dashApi();
-  const L = await vinsLoad();
+  const L = await vinsLoad(!!(typeof VINS !== 'undefined' && VINS.L && !VINS.L.stockOk));   // read without its stock before: read again
   if (!L) throw new Error((typeof VINS !== 'undefined' && VINS.err) || 'Variation Insights could not load');
   const rsv = {};
+  let bad = null;
   await Promise.all(L.brands.map(async b => {
     try { const s = await stockSnap(b); const d = s && s.exists() ? s.data() : null; rsv[b] = d && d.rsv && typeof d.rsv === 'object' ? d.rsv : null; }
-    catch (e) { rsv[b] = null; }
+    catch (e) { rsv[b] = null; bad = e; }
   }));
   DASH.rsv = rsv;
+  if (!L.stockOk && bad) throw bad;                        // not "no stock saved yet": it could not be read
 }
 // Sales Analysis: each brand's saved summary (salesanalysis/{brand}: its months and colour rows; the SKU chunks are not needed here).
 async function dashLoadSa() {
@@ -340,27 +347,36 @@ async function dashLoadSa() {
 async function dashLoadLc() {
   await dashApi();
   await lmSettled();
+  if (LM.meta) return;
+  if (DASH.st.lc && DASH.st.lc.was) await lmRefresh();     // "Try again": ask the backend now, not at its own next time
+  if (!LM.meta && LM.state === 'err') throw new Error(LM.err);
 }
 const DASH_LOAD = { sales: dashLoadSales, ads: dashLoadAds, inv: dashLoadInv, sa: dashLoadSa, lc: dashLoadLc };
 
 // A source's data changed: work its figures out again, and redraw its slots when the Dashboard is on screen.
 function dashChanged(key) {
   delete DASH.memo[key];
-  if (DASH_KEYS[key] && dashShown() && DASH.rendered) dashPaint([...new Set(DASH_KEYS[key].slots)], 'swap');
+  if (DASH_KEYS[key] && dashShown() && DASH.rendered) dashPaint(['why', ...new Set(DASH_KEYS[key].slots)], 'swap');
 }
 // Load one source: its own 15-second clock, its slots redrawn when it lands (or fails), its figures kept in this browser.
 function dashRun(key) {
-  if (!dashMayKey(key)) return;
+  if (!dashMayKey(key)) return null;
   const st = DASH.st[key];
-  if (st && (st.s === 'loading' || st.s === 'ok')) return;
-  DASH.st[key] = { s: 'loading', t0: dashMs() };
+  if (st && (st.s === 'loading' || st.s === 'ok')) return null;
+  DASH.st[key] = { s: 'loading', t0: dashMs(), was: st ? dashWhyNot(st) : '' };   // was: it failed before, and is read again now
   dashChanged(key);
   const timer = setTimeout(() => { if (DASH.st[key].s === 'loading') { DASH.st[key].s = 'timeout'; dashChanged(key); } }, DASH_TIMEOUT);
-  Promise.resolve().then(DASH_LOAD[key]).then(() => { DASH.st[key] = { s: 'ok', ms: dashMs() }; DASH.lastFresh = Date.now(); },
-    e => { DASH.st[key] = { s: 'fail', why: String((e && e.message) || e || '') }; })
+  return Promise.resolve().then(DASH_LOAD[key]).then(() => { DASH.st[key] = { s: 'ok', ms: dashMs() }; DASH.lastFresh = Date.now(); },
+    e => { DASH.st[key] = { s: 'fail', why: readErrWhy(e) }; })
     .then(() => { clearTimeout(timer); delete DASH.memo[key]; if (DASH.st[key].s === 'ok') dashStore(key); dashChanged(key); dashUpdated();
       if (typeof ncSoon === 'function') ncSoon(key); });   // Numbers Check runs again on what just loaded (sales/sales-check.js)
 }
+// Why a source has no fresh figures: '' while it loads for the first time, or once it is read.
+const dashWhyNot = st => (st.s === 'timeout' ? 'it took longer than 15 seconds' : st.s === 'fail' ? st.why : st.s === 'loading' ? st.was || '' : '');
+// The sources that could not be read, for the line above the headline: [{ key, what, why }]. (One being tried again stays in it till its answer is in.)
+const dashUnread = () => Object.keys(DASH_KEYS).filter(k => DASH.st[k] && dashMayKey(k))
+  .map(k => ({ key: k, what: DASH_WHAT[k], why: dashWhyNot(DASH.st[k]) })).filter(x => x.why);
+const dashAgain = () => Promise.all(dashUnread().map(x => dashRun(x.key)));
 // Every source, sales first.
 function dashPrefetch() {
   if (!dashMay('dash')) return;
@@ -415,7 +431,7 @@ function dashView(key) {
   if (d.state === 'loading') return { state: 'loading' };
   if (d.state === 'deny') return { state: 'none', why: 'not in your access' };
   if (d.v && d.v.empty) return { state: 'none', why: d.v.why || d.v.when || 'nothing stored yet' };
-  return { state: 'none', why: "couldn't load just now" + (d.why ? ' (' + String(d.why).slice(0, 120) + ')' : '') };
+  return { state: 'none', why: "couldn't load just now" + (d.why ? ' (' + String(d.why).slice(0, 120) + ')' : ''), say: "couldn't load just now" };
 }
 const dashSk = (w, h) => `<span class="dash-sk" style="width:${w}${h ? ';height:' + h : ''}" aria-hidden="true"></span>`;
 const dashNa = why => `<span class="dash-na" title="${dashEsc(why)}" aria-label="not available: ${dashEsc(why)}">—</span>`;
@@ -431,6 +447,13 @@ function dashChg(p, what, good, unit) {
 
 /* ================= THE SLOTS ================= */
 const DASH_PAINT = {
+  // what could not be read, why, and "Try again" — in words, for a phone has no mouse tip; nothing at all when everything was read
+  why: () => {
+    const bad = dashUnread();
+    if (!bad.length) return '';
+    const text = pkUnread(bad) + (bad.some(x => dashData(x.key).state === 'cached') ? ' The figures in amber are the last ones read.' : '');
+    return `<p class="dash-why"><span${pkAloud('dash', text)}>${dashEsc(text)}</span> ${pkRetryBtn('dash', dashAgain)}</p>`;
+  },
   // the big serif headline and the story under it — written from the numbers; a month behind last year: red words
   headline: () => {
     const s = dashView('sales');
@@ -465,11 +488,11 @@ const DASH_PAINT = {
     const svg = (fill, tone) => `<svg class="dash-ring-svg" viewBox="0 0 128 128" aria-hidden="true"><circle class="dash-ring-bg" cx="64" cy="64" r="${R}"/>`
       + (fill != null ? `<circle class="dash-ring-fg is-${tone}" cx="64" cy="64" r="${R}" stroke-dasharray="${C.toFixed(2)}" style="--off:${(C * (1 - fill)).toFixed(2)};--len:${C.toFixed(2)}"/>` : '') + '</svg>';
     if (s.state === 'loading') return `<div class="dash-ring">${svg(null)}<div class="dash-ring-c">${dashSk('70%', '30px')}${dashSk('50%', '14px')}${dashSk('80%', '13px')}</div></div>`;
-    if (s.state === 'none') return `<div class="dash-ring">${svg(null)}<div class="dash-ring-c"><b class="dash-ring-v">${dashNa(s.why)}</b></div></div>`;
+    if (s.state === 'none') return `<div class="dash-ring">${svg(null)}<div class="dash-ring-c"><b class="dash-ring-v">${dashNa(s.why)}</b><span class="dash-ring-sub">${dashEsc(s.say || s.why)}</span></div></div>`;
     const r = brfRing(s.v);
     if (r.none) {
       return `<div class="dash-ring" role="img" aria-label="Month sales ${dashEsc(DASH_FMT.money(s.v.mtd))}; ${dashEsc(r.none)}">${svg(null)}<div class="dash-ring-c">`
-        + `<b class="dash-ring-v">${dashCu(s.v.mtd, 'compact', 'ringv')}</b><span class="dash-ring-sub">${dashNa(r.none)} projected</span></div></div>`;
+        + `<b class="dash-ring-v">${dashCu(s.v.mtd, 'compact', 'ringv')}</b><span class="dash-ring-sub">${brfNaSay(r.none)}</span></div></div>`;
     }
     const chg = r.chg == null ? `<span class="dash-ring-chg">${dashNa('no last-year figures to compare with')} vs LY</span>`
       : `<span class="dash-ring-chg ${r.chg <= -2 ? 'is-dn' : r.chg >= 2 ? 'is-up' : 'is-flat'}">${dashCu(r.chg, 'chg', 'ringc')} vs LY</span>`;
@@ -484,7 +507,7 @@ const DASH_PAINT = {
     const c = brfCards(s.state === 'ok' ? s.v : null, a.state === 'ok' ? a.v : null);
     const card = (lbl, src, body, tip) => {
       const inner = src.state === 'loading' ? `${dashSk('70%', '26px')}${dashSk('55%', '14px')}`
-        : src.state === 'none' || !body ? `<b class="dash-mini-v">${dashNa(src.why || 'not available')}</b>` : body;
+        : src.state === 'none' || !body ? `<b class="dash-mini-v">${dashNa(src.why || 'not available')}</b><span class="dash-mini-d"><span class="dash-vs">${dashEsc(src.say || src.why || 'not available')}</span></span>` : body;
       return `<article class="dash-mini${src.old ? ' is-old' : ''}" title="${dashEsc(tip + (src.state === 'ok' ? ' · ' + src.when : ''))}"><span class="dash-mini-l">${dashEsc(lbl)}</span>${inner}</article>`;
     };
     const yest = c.yest && `<b class="dash-mini-v">${dashCu(c.yest.v, 'money', 'yest')}</b><span class="dash-mini-d">${dashChg(c.yest.chg, dashDay(c.yest.day) + ' last year', 'up')}</span>`;
@@ -586,7 +609,7 @@ function dashRender() {
   const slot = (id, tag) => `<${tag || 'div'} class="dash-slot" id="dash-${id}"></${tag || 'div'}>`;
   root.innerHTML = dashBgHtml() + dashTopHtml()
     + '<div class="dash-body">'
-    + `<section class="dash-left" aria-label="The briefing"><p class="dash-hello">${dashEsc(dashHelloText())}</p>${slot('headline')}${slot('points')}</section>`
+    + `<section class="dash-left" aria-label="The briefing"><p class="dash-hello">${dashEsc(dashHelloText())}</p>${slot('why')}${slot('headline')}${slot('points')}</section>`
     + '<aside class="dash-right" aria-label="The pulse"><h3 class="dash-ok-h">Are we OK today?</h3>'
     + `${slot('ring')}${slot('cards')}`
     + (dashMay('sales') ? '<button type="button" class="dash-cta" data-dash-open="sales">Open the full Sales story <span aria-hidden="true">→</span></button>' : '')

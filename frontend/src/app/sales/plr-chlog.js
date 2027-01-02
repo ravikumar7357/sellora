@@ -195,6 +195,14 @@ async function chlDelete(id) {
   chlRedrawPage();
 }
 
+// The list alone, for the filters as they are now (the boxes above it stay as they are, with the cursor in them).
+function chlListDraw() {
+  const p = $('plChlog'), list = p && p.querySelector('.chl-b');
+  if (!list || CHL.state !== 'ready' || CHL.edit) return;
+  const rows = chlFiltered();
+  list.innerHTML = rows.length ? `<ul class="chl-list">${rows.map(chlItemHtml).join('')}</ul>` : '<div class="chl-state"><b>No changes match the filters</b><span class="muted">Clear a filter to see the others.</span></div>';
+}
+
 /* ---------- the controls ---------- */
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('click', e => {
@@ -223,11 +231,9 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     const f = e.target.closest && e.target.closest('#plChlog [data-chl-f]');
     if (!f) return;
     CHL.f[f.dataset.chlF] = f.value;
-    const list = $('plChlog').querySelector('.chl-b');
-    if (list && CHL.state === 'ready' && !CHL.edit) {
-      const rows = chlFiltered();
-      list.innerHTML = rows.length ? `<ul class="chl-list">${rows.map(chlItemHtml).join('')}</ul>` : '<div class="chl-state"><b>No changes match the filters</b><span class="muted">Clear a filter to see the others.</span></div>';
-    }
+    clearTimeout(CHL.typeT);
+    if (f.type === 'search') CHL.typeT = setTimeout(chlListDraw, 250);   // a typed ASIN: the list once, a quarter of a second after the last key
+    else chlListDraw();
   });
   document.addEventListener('submit', e => {
     if (!e.target || e.target.id !== 'chlForm') return;

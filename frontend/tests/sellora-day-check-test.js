@@ -3,13 +3,16 @@
  * sheets against Amazon, and how late Seller Central's report is. Its chip on the Dashboard and the Sales Dashboard names what is missing.
  *   1. all well     2. a sheet that lacks a day, and is short on another     3. not loaded is never "missing"     4. a day Amazon's figures lack
  *   5. Amazon does not answer     6. the nightly run did not come, the report is late     7. the sheets are kept as they came
+ *   8. a read that failed is not "not loaded yet": the reason, and "Try again" (2 Jan 2027)
  * The figures are made up; the dates are those of 2 Jan 2027, when Ridhi's sheet had no 31 Dec and a short 30 Dec. */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { if (c) { pass++; console.log('  PASS ' + n); } else { fail++; console.log('  FAIL ' + n + (x !== undefined ? ' — ' + JSON.stringify(x) : '')); } };
 const eq = (n, got, want) => ok(n, JSON.stringify(got) === JSON.stringify(want), { got, want });
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'src', 'app', f), 'utf8');
-const SRC = ['ads/ads-numbers.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'sales/sales-check.js'].map(read).join('\n;\n');
+// core/page-kit.js's own "Try again" and the words for what could not be read (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('// The brands whose Listing Health could not be read')))(read('core/page-kit.js'));
+const SRC = [KIT].concat(['core/save-errors.js', 'ads/ads-numbers.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'sales/sales-check.js'].map(read)).join('\n;\n');
 const NOW = '2027-01-02T07:00:00Z';         // 23:00 Pacific on 1 Jan, 12:30 in India
 const plain = o => JSON.parse(JSON.stringify(o));
 
@@ -139,6 +142,31 @@ function days(change) {
     const late = n => days(D => { span('2026-12-30', n).forEach(d => delete D.biz.d.SP[d]); });
     eq('the report to 28 Dec: still within what is normal', late(2).bad, []);
     eq('the report to 27 Dec: said, and nothing else (the live days stand in)', [late(3).bad, late(3).at('Ridhi', 'report').result], [['Ridhi report'], 'stops at 27 Dec']);
+  }
+
+  console.log('== 8. a read that failed is not "not loaded yet" ==');
+  {
+    const net = { down: true }, asked = [];
+    const C = app({ db: {}, doc: (d, c, id) => c + '/' + id, AGE: { SP: null, CPC: null }, AGE_LOADED: false, loadAgeCache: async () => {}, WEEKLY: { weeks: [], rows: {} },
+      loadSaved: 0, dashLoadAds: async () => { asked.push('ppc'); if (net.down) throw new Error('Failed to fetch'); },
+      getDoc: async ref => { asked.push(ref); if (net.down) throw Object.assign(new Error('x'), { code: 'unavailable' }); return { exists: () => false, data: () => null }; },
+      baCall: async p => { asked.push(p.cache || Object.keys(p)[0]); if (net.down) throw new Error('Failed to fetch'); throw new Error('nothing cached yet'); } });
+    const WHY = 'Sellora could not reach the database — check your internet connection and try again';
+    await C.run('salesCheck({ quiet: true })');
+    const row = (id, v) => C.run('NC.res').find(r => r.id === id && r.view === v);
+    eq('each row says what could not be read, and why', [row('sales-mtd', 'Ridhi').why, row('ads-week', 'CPC').why, row('age-units', 'Both').why],
+      [`The sales history could not be read: ${WHY}.`, `PPC & Organic could not be read: ${WHY}.`, `Inventory Age could not be read: ${WHY}.`]);
+    ok('…after the words that name what is missing, where there are some', row('ovw-sp', 'Ridhi').why.startsWith('Ridhi: Overview ad figures not loaded · Ridhi: PPC & Organic ad figures not loaded — not $0. ') && row('ovw-sp', 'Ridhi').why.endsWith(`could not be read: ${WHY}.`), row('ovw-sp', 'Ridhi').why);
+    eq('…and so do the days', C.run('NC.days').filter(r => r.brand === 'Ridhi').map(r => r.result), ['could not be read', 'could not be read', 'could not be read', 'could not be read']);
+    C.run('ncRender()');
+    const html = C.run("$('ncPane').innerHTML"), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    ok('one line above the checks names them all once, with "Try again"', /The sales history, Amazon's day totals, PPC &amp; Organic, [^.]* and Inventory Age could not be read: [^.]*\. Try again/.test(text) && /data-pkretry="ncheck"/.test(html), text.slice(0, 700));
+    ok('…no row that failed is called "not loaded"', !/is-skip">not loaded/.test(html) && /is-skip">could not be read/.test(html));
+    net.down = false; asked.length = 0;
+    await C.run('salesCheck({ quiet: true })');
+    ok('tried again with the line back: everything that failed is asked again', ['ppc', 'matchBiz', 'matchAds', 'daily', 'age/SP'].every(x => asked.includes(x)), asked);
+    C.run('ncRender()');
+    ok('…a cache that is not written yet is no failure: "not loaded", no line', !/data-pkretry/.test(C.run("$('ncPane').innerHTML")) && /is-skip">not loaded/.test(C.run("$('ncPane').innerHTML")) && row('sales-mtd', 'Ridhi').why === 'Sales not loaded yet.', [row('sales-mtd', 'Ridhi').why, C.run('NC.bad')]);
   }
 
   console.log('== 7. the sheets are kept as they came ==');

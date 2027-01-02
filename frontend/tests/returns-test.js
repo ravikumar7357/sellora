@@ -6,7 +6,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + name); } else { fail++; console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + String(extra).slice(0, 600) : '')); } };
 const SRC = p => fs.readFileSync(path.join(__dirname, '..', 'src', p), 'utf8');
-const FILES = ['app/sales/sales-alerts.js', 'app/reimb/reimb-core.js', 'app/sales/tasks.js', 'app/sales/returns.js'];
+const FILES = ['app/core/save-errors.js', 'app/sales/sales-alerts.js', 'app/reimb/reimb-core.js', 'app/sales/tasks.js', 'app/sales/returns.js'];
+// core/page-kit.js's own "Try again" (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('// The brands whose Listing Health could not be read')))(SRC('app/core/page-kit.js'));
 const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => '' : stub()), apply: () => stub() });
 const STUBS = [];
 
@@ -24,8 +26,9 @@ function world(opt) {
       sqIsTest: () => !!opt.test, sqName: e => String(e || '').split('@')[0].replace(/^./, c => c.toUpperCase()), auth: {}, onAuthStateChanged() {},
       db: {}, doc: (d, c, id) => ({ path: c + '/' + id }), collection: (d, c) => ({ c }), where: (f, o, v) => ({ f, v }), query: (c, w) => ({ c: c.c, w }),
       getDoc: async r => ({ exists: () => r.path in store, data: () => clone(store[r.path]) }),
-      setDoc: async (r, d) => { writes.push(r.path); store[r.path] = clone(d); }, deleteDoc: async r => { writes.push('del:' + r.path); delete store[r.path]; },
-      getDocs: async q => { const ds = Object.entries(store).filter(([p, d]) => p.startsWith(q.c + '/') && (!q.w || d[q.w.f] === q.w.v)).map(([p, d]) => ({ id: p.slice(q.c.length + 1), data: () => clone(d) })); return { docs: ds, forEach: fn => ds.forEach(fn) }; },
+      setDoc: async (r, d) => { if (opt.down && opt.down('save', r.path)) throw new Error('Failed to fetch'); writes.push(r.path); store[r.path] = clone(d); },
+      deleteDoc: async r => { if (opt.down && opt.down('delete', r.path)) throw new Error('Failed to fetch'); writes.push('del:' + r.path); delete store[r.path]; },
+      getDocs: async q => { if (opt.down && opt.down('read', q.c)) throw new Error('Failed to fetch'); const ds = Object.entries(store).filter(([p, d]) => p.startsWith(q.c + '/') && (!q.w || d[q.w.f] === q.w.v)).map(([p, d]) => ({ id: p.slice(q.c.length + 1), data: () => clone(d) })); return { docs: ds, forEach: fn => ds.forEach(fn) }; },
       runTransaction: async (d, fn) => fn({ get: async r => ({ exists: () => r.path in store, data: () => clone(store[r.path]) }), set: (r, x) => { writes.push(r.path); store[r.path] = clone(x); } }),
       API: { url: 'x' }, baCall: async () => (opt.cache ? { data: opt.cache } : { ok: false }), SD: { at: '', d: {} }, sdToday: () => '2026-11-25',
       foFor: b => ({ ok: true, fams: (opt.fams || []).filter(f => f.brand === b) }), foLoad: async () => {}, FO: { v: 1 },
@@ -33,7 +36,7 @@ function world(opt) {
     STUBS.forEach(n => { if (!(n in base)) base[n] = stub(); });
     const ctx = vm.createContext(base);
     try {
-      vm.runInContext(FILES.map(src).join('\n;\n') + '\n;this.__x = { RS, RS_M, rsParse, rsMerge, rsUpload, rsLoad, rsCompute, rsIsSpike, rsFor, rsData, rsSectionHtml, rsChipHtml, rsBarBtn, rsDetailHtml, rsWeek, returnsCheck, tkVerdict, AL, alBarHtml, alRender: typeof alRender === "function" ? alRender : null, rsWeeks: typeof rsWeeks === "function" ? rsWeeks : null, rsJob: typeof rsJob === "function" ? rsJob : null, rsPeek: typeof rsPeek === "function" ? rsPeek : null, rsSpikeOn, rsChartSvg, ensureSalert: typeof ensureSalert === "function" ? ensureSalert : null };', ctx);
+      vm.runInContext([KIT].concat(FILES.map(src)).join('\n;\n') + '\n;this.__x = { RS, RS_M, rsParse, rsMerge, rsUpload, rsLoad, rsCompute, rsIsSpike, rsFor, rsData, rsSectionHtml, rsChipHtml, rsBarBtn, rsDetailHtml, rsWeek, returnsCheck, tkVerdict, AL, alBarHtml, alRender: typeof alRender === "function" ? alRender : null, rsWeeks: typeof rsWeeks === "function" ? rsWeeks : null, rsJob: typeof rsJob === "function" ? rsJob : null, rsPeek: typeof rsPeek === "function" ? rsPeek : null, rsSpikeOn, rsChartSvg, ensureSalert: typeof ensureSalert === "function" ? ensureSalert : null };', ctx);
       return Object.assign(ctx.__x, { ctx, store, writes });
     } catch (e) {
       const m = /^(\w+) is not defined/.exec(e.message);
@@ -74,6 +77,10 @@ function fileSP(extra) {
   return L.join('\n');
 }
 
+// the saved upload of a brand: its documents carry the moment they were written; chunk 0 of the only (or the newest) one
+const savedIds = (W, b) => Object.keys(W.store).filter(p => p.startsWith('history/returns_' + b + '_')).sort();
+const saved = (W, b) => savedIds(W, b).map(p => W.store[p]).filter(d => d.n === 0).sort((a, z) => z.uploadedAt - a.uploadedAt)[0];
+
 (async () => {
   console.log('== 1. reading the Customer Returns report ==');
   {
@@ -91,16 +98,94 @@ function fileSP(extra) {
     const W = world({ fams: FAMS });
     await W.rsLoad();
     const m1 = await W.rsUpload('SP', fileSP(), 'returns-nov.txt');
-    ok('the first upload: 27 returns read, saved in the shared history (history/returns_SP_0, kind returns)', /27 returns read/.test(m1) && W.store['history/returns_SP_0'] && W.store['history/returns_SP_0'].kind === 'returns' && W.store['history/returns_SP_0'].rows.length === 27, m1);
-    ok('…with who and when (the trail)', W.store['history/returns_SP_0'].trail[0].by === 'asha@ridhihome.com' && W.store['history/returns_SP_0'].trail[0].rows === 27);
+    ok('the first upload: 27 returns read, saved in the shared history (history/returns_SP_<when>_0, kind returns)', /27 returns read/.test(m1) && saved(W, 'SP') && saved(W, 'SP').kind === 'returns' && saved(W, 'SP').rows.length === 27, m1);
+    ok('…with who and when (the trail)', saved(W, 'SP').trail[0].by === 'asha@ridhihome.com' && saved(W, 'SP').trail[0].rows === 27);
     lpn = 0;                                               // the same file again: the same order / SKU / licence plate / date → the same keys
     const again = fileSP([line('2026-11-21', 'TC-6090', 'B0AAAAAAA1', 1, 'DEFECTIVE', 'One more')]);
     const m2 = await W.rsUpload('SP', again, 'returns-nov-2.txt');
-    ok('the same report again + 1 new row: 1 new, 27 replaced — 28 kept, not 55', /1 new, 27 already there/.test(m2) && W.RS.uploads.SP.rows.length === 28 && W.store['history/returns_SP_0'].rows.length === 28, m2);
+    ok('the same report again + 1 new row: 1 new, 27 replaced — 28 kept, not 55', /1 new, 27 already there/.test(m2) && W.RS.uploads.SP.rows.length === 28 && saved(W, 'SP').rows.length === 28, m2);
     const W2 = world({ fams: FAMS });
     Object.assign(W2.store, JSON.parse(JSON.stringify(W.store)));
     await W2.rsLoad();
     ok('read back by someone else: the same 28 rows, its dates', W2.RS.uploads.SP.rows.length === 28 && W2.RS.uploads.SP.meta.from === '2026-09-08' && W2.RS.uploads.SP.meta.to === '2026-11-21', JSON.stringify(W2.RS.uploads.SP.meta));
+  }
+
+  console.log('== 2b. an upload that breaks off half way, two at once, kept rows that cannot be read: nothing kept is ever lost ==');
+  {
+    // 1,600 returns = two documents
+    const many = n => { lpn = 5000; return [HEAD].concat(Array.from({ length: n }, (x, i) => line(add('2026-09-07', i % 60), 'TC-6090', 'B0AAAAAAA1', 1, 'DEFECTIVE'))).join('\n'); };
+    const o = { fams: FAMS };
+    const W = world(o);
+    await W.rsLoad();
+    await W.rsUpload('SP', fileSP(), 'first.txt');
+    const before = JSON.stringify(W.store), ids1 = savedIds(W, 'SP');
+    let n = 0;
+    o.down = what => what === 'save' && ++n > 1;             // the line goes after the first of the two documents
+    const m = await W.rsUpload('SP', many(1600), 'second.txt');
+    ok('the second upload breaks off: it says so, and what was kept is untouched', /^Not saved: Sellora could not reach the database/.test(m) && JSON.stringify(Object.fromEntries(ids1.map(k => [k, W.store[k]]))) === before && W.RS.uploads.SP.rows.length === 27, m);
+    o.down = null;
+    const W2 = world({ fams: FAMS }); Object.assign(W2.store, JSON.parse(JSON.stringify(W.store)));
+    await W2.rsLoad();
+    ok('…somebody else still reads the 27 of before, not half of the new file', W2.RS.uploads.SP.rows.length === 27 && W2.RS.uploads.SP.meta.to === '2026-11-21', W2.RS.uploads.SP && W2.RS.uploads.SP.rows.length);
+    const m2 = await W.rsUpload('SP', many(1600), 'second.txt');
+    ok('the same file again: 1,627 kept in two documents, the old ones cleared away', /1600 new/.test(m2) && W.RS.uploads.SP.rows.length === 1627 && saved(W, 'SP').of === 2 && ids1.every(k => !(k in W.store)), m2 + ' ' + savedIds(W, 'SP'));
+    // what the broken-off one left behind goes with an upload a day later
+    const half = savedIds(W, 'SP').filter(k => W.store[k].uploadedAt !== saved(W, 'SP').uploadedAt);
+    ok('…the half one is left alone that day (it could be somebody else\'s, still being written)', half.length === 1, half);
+    half.forEach(k => { W.store[k].uploadedAt -= 2 * 864e5; });
+    await W.rsUpload('SP', fileSP(), 'third.txt');
+    ok('…and is cleared by an upload a day or more later', savedIds(W, 'SP').length === 2 && savedIds(W, 'SP').every(k => W.store[k].uploadedAt === saved(W, 'SP').uploadedAt) && W.RS.uploads.SP.rows.length === 1627, savedIds(W, 'SP'));
+  }
+  {
+    // two people, the same moment: each saves its own file on top of what was there
+    const A = world({ fams: FAMS }), B = world({ fams: FAMS });
+    await A.rsLoad();
+    await A.rsUpload('SP', fileSP(), 'base.txt');
+    Object.assign(B.store, JSON.parse(JSON.stringify(A.store)));
+    await B.rsLoad();
+    lpn = 7000; await A.rsUpload('SP', [HEAD, line('2026-11-20', 'NP-RED', 'B0BBBBBBB1', 1, 'DEFECTIVE', 'from A')].join('\n'), 'a.txt');
+    lpn = 8000; await new Promise(r => setTimeout(r, 3)); await B.rsUpload('SP', [HEAD, line('2026-11-20', 'AP-1', 'B0CCCCCCC1', 1, 'DEFECTIVE', 'from B')].join('\n'), 'b.txt');
+    const C = world({ fams: FAMS });
+    Object.assign(C.store, JSON.parse(JSON.stringify(A.store)), JSON.parse(JSON.stringify(B.store)));
+    await C.rsLoad();
+    const rows = C.RS.uploads.SP.rows;
+    ok('two uploads at the same moment: both files\' rows are there, none twice', rows.length === 29 && rows.some(x => x.c === 'from A') && rows.some(x => x.c === 'from B'), rows.length);
+    ok('…and both are named in the trail', C.RS.uploads.SP.trail.map(t => t.file).join() === 'base.txt,a.txt,b.txt', C.RS.uploads.SP.trail.map(t => t.file));
+    await C.rsUpload('SP', fileSP(), 'again.txt');
+    ok('the next upload makes them one again', savedIds(C, 'SP').length === 1 && saved(C, 'SP').rows.length === 29, savedIds(C, 'SP'));
+  }
+  {
+    // the returns kept cannot be read: the upload is saved beside them, and never puts its own rows in their place
+    const o = { fams: FAMS };
+    const W = world(o);
+    await W.rsLoad();
+    await W.rsUpload('SP', fileSP(), 'first.txt');
+    const W2 = world(o); Object.assign(W2.store, JSON.parse(JSON.stringify(W.store)));
+    o.down = what => what === 'read';
+    await W2.rsLoad();
+    W2.AL.brand = 'SP';
+    const card = W2.rsSectionHtml('SP').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    ok('the page says they could not be read, and why, with "Try again" — not "No returns uploaded yet"', /The uploaded returns could not be read \(Sellora could not reach the database[^)]*\)\. Try again/.test(card) && !/uploaded yet/.test(card) && /data-pkretry="rs"/.test(W2.rsSectionHtml('SP')), card);
+    lpn = 9000;
+    const m = await W2.rsUpload('SP', [HEAD, line('2026-11-20', 'NP-RED', 'B0BBBBBBB1', 1, 'DEFECTIVE')].join('\n'), 'x.txt');
+    ok('the kept returns cannot be read: the upload says so, and removes nothing', /1 new, 0 already there .* the returns kept for everybody could not be read just now: they are still there, and show again once this page is reloaded\.$/.test(m) && savedIds(W2, 'SP').length === 2, m);
+    o.down = null;
+    const W3 = world(o); Object.assign(W3.store, JSON.parse(JSON.stringify(W2.store)));
+    await W3.rsLoad();
+    ok('…the next read has all 28', W3.RS.uploads.SP.rows.length === 28, W3.RS.uploads.SP.rows.length);
+    await W3.rsUpload('SP', fileSP(), 'y.txt');
+    ok('…and the next upload makes them one again', savedIds(W3, 'SP').length === 1 && saved(W3, 'SP').rows.length === 28, savedIds(W3, 'SP'));
+  }
+  {
+    // the documents written before today (returns_SP_0, _1): read as they are, replaced by the next upload
+    const W = world({ fams: FAMS });
+    const at = Date.now() - 9 * 864e5, p = W.rsParse(fileSP(), 'SP');
+    [0, 1].forEach(i => { W.store['history/returns_SP_' + i] = { kind: 'returns', brand: 'SP', n: i, of: 2, uploadedAt: at, rows: p.rows.slice(i * 20, (i + 1) * 20), ...(i ? {} : { trail: [{ at, by: 'old@x', name: 'Old', rows: 27 }], meta: { from: '2026-09-08', to: '2026-11-21' } }) }; });
+    W.store['history/returns_SP_2'] = { kind: 'returns', brand: 'SP', n: 2, of: 3, uploadedAt: at - 9e8, rows: [{ d: '2026-01-01', s: 'LEFT-OVER', q: 1 }] };
+    await W.rsLoad();
+    ok('an upload of before this change is read as it was (a left-over of an older one is not)', W.RS.uploads.SP.rows.length === 27 && W.RS.uploads.SP.trail[0].name === 'Old');
+    await W.rsUpload('SP', fileSP(), 'new.txt');
+    ok('…and the next upload replaces all three documents', savedIds(W, 'SP').length === 1 && saved(W, 'SP').rows.length === 27 && saved(W, 'SP').trail.length === 2, savedIds(W, 'SP'));
   }
 
   console.log('== 3. the rate, spike vs normal, low volume, reasons, comments ==');
@@ -141,7 +226,7 @@ function fileSP(extra) {
   {
     const cpcFile = [HEAD].concat(WEEKS.slice(1).map(wk => line(add(wk, 1), 'WCI-1818', 'B0WWWWWWW1', wk < '2026-11-15' ? 2 : 12, 'NOT_AS_DESCRIBED')), [line('2026-11-21', 'ZZ-CPC', 'B0ZZZZZZZ2', 1, 'DEFECTIVE')]).join('\n');
     await W.rsUpload('CPC', cpcFile, 'cpc.txt');
-    ok('a CPC upload is CPC\'s own: Ridhi\'s spikes unchanged, CPC\'s family judged', W.rsFor('SP').items.length === 1 && W.rsFor('CPC').items.map(x => x.key).join() === 'CPC|PW' && W.store['history/returns_CPC_0'].brand === 'CPC');
+    ok('a CPC upload is CPC\'s own: Ridhi\'s spikes unchanged, CPC\'s family judged', W.rsFor('SP').items.length === 1 && W.rsFor('CPC').items.map(x => x.key).join() === 'CPC|PW' && saved(W, 'CPC').brand === 'CPC');
     ok('All: both brands', W.rsFor('ALL').items.length === 2);
     const C2 = world({ fams: FAMS, cache: { at: '2026-11-25 06:10', from: '2026-08-27', to: '2026-11-21', d: { SP: [['2026-11-17', 'NP-RED', 'B0BBBBBBB1', 1, 'DEFECTIVE', '', '', 'o', 'l']] } } });
     await C2.rsLoad();

@@ -106,6 +106,8 @@ function brfColour(models, two) {
 const brfB = t => `<b>${brfE(t)}</b>`;
 // "—" with its reason on hover (and for a screen reader).
 const brfNa = why => `<span class="dash-na" title="${brfE(why)}" aria-label="not available: ${brfE(why)}">—</span>`;
+// The "—" with its reason in words beside it (say: the words, when they are shorter than the tip): a phone has no mouse to read the tip with.
+const brfNaSay = (why, say) => `<span class="dash-na" title="${brfE(why)}" aria-hidden="true">—</span> <span class="dash-na-why">${brfE(say || why)}</span>`;
 /** The five points, in order. x = { inv, ads, sa, lc } — each { state: 'ok' | 'loading' | 'none', v, why, old } as dashboard.js
  *  hands them over — plus brands (on view) and now (ms). → [{ n, mod, tag, src, state, sev, html, watch, why, old }]. */
 function brfPoints(x) {
@@ -117,7 +119,7 @@ function brfPoints(x) {
     if (d.state === 'ok') {
       try { Object.assign(p, fill(d.v)); } catch (e) { p.state = 'none'; p.why = 'could not be worked out'; }
     }
-    if (p.state === 'none' && !p.html) p.html = brfNa(p.why || 'not available');
+    if (p.state === 'none' && !p.html) p.html = brfNaSay(p.why || 'not available', d.say);
     out.push(p);
   };
   // 1 · the top seller with the fewest days of stock

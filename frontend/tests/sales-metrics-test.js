@@ -12,7 +12,7 @@
  *   3. Dashboard = Sales Dashboard (MTD, YTD, both brands, Both = All = Ridhi + CPC)
  *   4. PPC & Organic: latest-week card (Ad spend, TACoS, ACoS, Organic share, Sessions, CVR), the grid metrics, Dashboard = the card
  *   5. Overview: TACOS, ACOS, Organic, Organic %, ROAS, CPC, CTR, CVR (T_ROWS)
- *   6. Profit & Margin: Fees (est.), COGS, Profit, Margin, ROI, per unit, TACoS; the partly-costed parent (as it is today)
+ *   6. Profit & Margin: Fees (est.), COGS, Profit, Margin, ROI, per unit, TACoS; the partly-costed parent (its costed children only)
  *   7. Inventory Age: Aged 181+ units, Storage $ — the screen's way = the Dashboard tile
  *   8. Numbers Check: every check's verdict on the fixtures; it reads only caches / Firestore, never writes, never asks Amazon
  *   9. the rule book: every metric named in docs/sales-metrics.md */
@@ -95,9 +95,11 @@ console.log('== 1. which orders count, and on which day (backend rules, Pricing-
 }
 
 /* =============================== the app files, in a sandbox =============================== */
-const FILES = ['inventory/inventory-age.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'sales/profit-margin.js',
+const FILES = ['core/save-errors.js', 'inventory/inventory-age.js', 'sales/sales-dashboard.js', 'ads/account-trends.js', 'ads/ppc-organic.js', 'sales/profit-margin.js',
   'sales/sales-check.js', 'core/dashboard.js'];
-const SRC = FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f))).join('\n;\n');
+// core/page-kit.js's own "Try again" and the words for what could not be read (the whole file would change how other pages here draw)
+const KIT = (s => "const pkEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n" + s.slice(s.indexOf('const PK_RETRY = new Map()'), s.indexOf('/* ---------- the product ----------')))(read(path.join(APP, 'core', 'page-kit.js')).replace(/\r\n/g, '\n'));
+const SRC = [KIT].concat(FILES.map(f => `/* ${f} */\n` + read(path.join(APP, f)))).join('\n;\n');
 function makeEl(id, vals) {
   const cls = new Set();
   const el = {
@@ -175,10 +177,10 @@ console.log('== 2. Sales Dashboard: the cards, tables and range on the fixture (
   eq('Expected — month on the 1st: 420.55 ÷ 7 × 30 = $1,802', T(C, 'sdProj'), '$1,802');
   ok('…vs the whole of October ($420.55): ▲328.6% vs Oct', /▲328\.6% vs Oct/.test(T(C, 'sdProjp')), T(C, 'sdProjp'));
   const period = T(C, 'sdPeriodBody');
-  ok('period table, Sales: 50 · 201 · 421 · LY 250 ▲68.2% · MTD 50 · LY $0 — · YTD 1,071 · LY 750', /^Sales \$50 \$201 \$421 \$250 ▲68\.2% \$50 \$0 — \$1,071 \$750 ▲42\.7%/.test(period), period);
-  ok('…its YTD %Δ is ▲42.7% (YTD INCLUDING today vs LY to yesterday) while the card says ▲36.1% — documented, not fixed', /\$1,071 \$750 ▲42\.7%/.test(period));
-  ok('period table, Quantity: 1 · 4 · 9 · LY 5 · MTD 1 · YTD 22 · LY 15', /Quantity 1 4 9 5 ▲80\.0% 1 0 — 22 15 ▲46\.7%/.test(period), period);
-  ok('period table, Order items: 1 · 3 · 8 · LY 5 · YTD 20 · LY 14', /Order items 1 3 8 5 ▲60\.0% 1 0 — 20 14 ▲42\.9%/.test(period), period);
+  ok('period table, Sales: 50 · 201 · 421 · LY 250 ▲68.2% · MTD 50 · LY $0 — · YTD 1,071 · LY 750 ▲36.1%', /^Sales \$50 \$201 \$421 \$250 ▲68\.2% \$50 \$0 — \$1,071 \$750 ▲36\.1%/.test(period), period);
+  ok('…its YTD %Δ is the card\'s own: finished days on both sides (1,020.55 vs 750), not 42.7% with today counted on one side only', /▲36\.1%/.test(T(C, 'sdYtdp')) && !/42\.7%/.test(period), period);
+  ok('period table, Quantity: 1 · 4 · 9 · LY 5 · MTD 1 · YTD 22 · LY 15', /Quantity 1 4 9 5 ▲80\.0% 1 0 — 22 15 ▲40\.0%/.test(period), period);
+  ok('period table, Order items: 1 · 3 · 8 · LY 5 · YTD 20 · LY 14', /Order items 1 3 8 5 ▲60\.0% 1 0 — 20 14 ▲35\.7%/.test(period), period);
   const monthly = T(C, 'sdMonthlyBody');
   ok('monthly: Jan $600 vs $500 ▲20.0%', /Jan \$600 \$500 ▲20\.0%/.test(monthly), monthly);
   ok('monthly: Oct $421 vs $250 ▲68.2%', /Oct \$421 \$250 ▲68\.2%/.test(monthly), monthly);
@@ -349,8 +351,8 @@ console.log('== 6. Profit & Margin (fee model ref 15 · FBA 11 · returns 10 % o
   near('Per unit = 3.30', m.perUnit, 3.3);
   near('TACoS = 10 %', m.tacos, 10);
   eq('no unit cost → no money at all (null)', C.run('pfMoney({ rev: 1000, u: 50, spend: 100 }, 0)'), null);
-  // the partly-costed parent, as pfRows builds it today
-  C.run(`HEALTH = { SP: { rows: [{ asin: 'K1', parent: 'PX' }, { asin: 'K2', parent: 'PX' }] }, CPC: { rows: [] } };
+  // the partly-costed parent: its costed children only (since 2 Jan 2027)
+  C.run(`HEALTH = { SP: { rows: [{ asin: 'K1', parent: 'PX' }, { asin: 'K2', parent: 'PX' }, { asin: 'K3', parent: 'PX' }] }, CPC: { rows: [] } };
     WEEKLY.weeks = ['2026-10-25']; WEEKLY.rows = { K1: { brand: 'SP', weeks: { '2026-10-25': { u: 10, rev: 200, spend: 0 } } }, K2: { brand: 'SP', weeks: { '2026-10-25': { u: 10, rev: 200, spend: 0 } } } };
     COST = { K1: { c: 5 } };`);
   C.$('pfWeeks').value = '1'; C.$('pfView').value = 'parent';
@@ -358,8 +360,35 @@ console.log('== 6. Profit & Margin (fee model ref 15 · FBA 11 · returns 10 % o
   C.$('pfView').value = 'asin';
   const kid = C.run('pfRows()').find(r => r.asin === 'K1');
   eq('child K1 alone ($200, 10 units, cost $5): profit $53', Math.round(kid.m.profit), 53);
-  eq('parent PX (K1 costed + K2 not): profit $161 — all $400 of sales against the costed units only (documented, not fixed)', Math.round(par.m.profit), 161);
-  eq('…marked "partial"', par.partial, true);
+  eq('parent PX (K1 costed + K2 not): K1\'s own profit, $53 — not $161, all $400 of sales against one child\'s costs', [Math.round(par.m.profit), par.m.sales, par.m.units], [53, 200, 10]);
+  eq('…marked "partial": 50% of its sales', [par.partial, C.run('pfShare')(par)], [true, '50% of its sales']);
+  // ads of both, a third child that only spent, and the whole parent once every child has a cost
+  C.run(`WEEKLY.rows.K1.weeks['2026-10-25'].spend = 20; WEEKLY.rows.K2.weeks['2026-10-25'].spend = 7; WEEKLY.rows.K3 = { brand: 'SP', weeks: { '2026-10-25': { u: 0, rev: 0, spend: 3 } } };`);
+  C.$('pfView').value = 'parent';
+  C.run('renderProfit()');
+  const tbl = T(C, 'pfTable');
+  ok('the row: 10 units, 50% of its sales, $200 of sales, $20 of ads, profit $33', /PX — Ridhi 10 50% of its sales \$200 \$20 10\.0% \$5\.00 \$50 .* \$33 /.test(tbl), tbl);
+  ok('…the tip says what is left out: 2 children, $200 of sales, $10 of ad spend', /title="2 child ASIN\(s\)[^"]*Left out: \$200 of sales and \$10 of ad spend\."/.test(C.$('pfTable').innerHTML));
+  ok('…and the boxes cover 50% of the sales', /\$200 Sales \(costed rows\)/.test(T(C, 'pfKpis')) && /50% Sales covered/.test(T(C, 'pfKpis')) && /\$200 of sales is not in them/.test(T(C, 'pfKpis')), T(C, 'pfKpis'));
+  C.run(`COST.K2 = { c: 5 }`);
+  eq('only the child that sold nothing has no cost: all of its sales, still "part"', C.run('(() => { const r = pfRows()[0]; return [r.partial, pfShare(r), r.m.sales, r.m.ads]; })()'), [true, 'part', 400, 27]);
+  C.run(`COST.K3 = { c: 5 }`);
+  const whole = C.run('pfRows()')[0];
+  C.$('pfView').value = 'asin';
+  const kids = C.run('pfRows()').filter(r => r.m);
+  eq('every child costed: the whole parent, no mark; its profit = its children\'s less the $3 of ads that sold nothing', [whole.partial, whole.m.sales, whole.m.ads, Math.round((kids.reduce((s, r) => s + r.m.profit, 0) - whole.m.profit) * 100) / 100], [false, 400, 30, 3]);
+  // the weeks: finished ones only (1 Nov is a Sunday: the week of 1–7 Nov has just begun)
+  C.run(`WEEKLY.weeks = ['2026-10-11', '2026-10-18', '2026-10-25', '2026-11-01']; WEEKLY.rows.K1.weeks['2026-11-01'] = { u: 9, rev: 99, spend: 0 };`);
+  C.$('pfWeeks').value = '1';
+  eq('"Last week" is the last finished one, Sunday 25 to Saturday 31 October, not the one just begun', [C.run('pfWeeks()'), C.run('pfRows()').find(r => r.asin === 'K1').rev], [['2026-10-25'], 200]);
+  C.run('renderProfit()');
+  ok('…and the boxes name its first and last day', /^Profit — 1 week\(s\) 2026-10-25 → 2026-10-31 /.test(T(C, 'pfKpis')), T(C, 'pfKpis'));
+  C.$('pfWeeks').value = '4';
+  eq('"Last 4 weeks": the finished ones the store holds', C.run('pfWeeks()'), ['2026-10-11', '2026-10-18', '2026-10-25']);
+  C.run(`WEEKLY.weeks = wWeeksList(26)`);
+  C.$('pfWeeks').value = '25';
+  eq('the store\'s 26 weeks: 25 finished ones, the longest choice', [C.run('pfWeeks()').length, C.run('pfWeeks()').pop()], [25, '2026-10-25']);
+  ok('…and the page offers no more than that', /<option value="25">Last 25 weeks<\/option>\s*<\/select>\s*<select id="pfView"/.test(read(path.join(ROOT, 'src', 'index.html'))));
 }
 
 console.log('== 7. Inventory Age: Aged 181+ and Storage — the screen = the Dashboard tile ==');
@@ -465,7 +494,7 @@ console.log('== 8d. why they differ: unassigned rows, the per-ASIN report, finis
   D.run("WEEKLY.weeks.push('2026-11-01'); WEEKLY.rows.A1.weeks['2026-11-01'] = { u: 1, rev: 50, spend: 1, adSales: 0 }; WEEKLY.rows.C1.weeks['2026-11-01'] = { u: 1, rev: 10, spend: 1, adSales: 0 }; $('pfWeeks').value = '4';");
   const r = D.run('ncRun()').find(x => x.id === 'pm-sales' && x.view === 'Ridhi');
   eq('Profit & Margin vs Sales Dashboard uses its FINISHED weeks only: 420.55 = 420.55 (the running week\'s $50 and today left out)', [r.status, r.a.v, r.b.v], ['ok', 420.55, 420.55]);
-  eq('…and names them', r.sub, 'Oct 11-17 → Oct 25-31 · 3 finished wk (running week Nov 1-7 and today left out)');
+  eq('…and names them', r.sub, 'Oct 11-17 → Oct 25-31 · 3 finished wk');
 }
 
 console.log('== 8c. a brand not loaded (the real-data case: Overview CPC) — "— not loaded", never $0, never "differs" ==');

@@ -83,7 +83,8 @@ const copy = (v, ago) => ({ t: Date.now() - (ago || 0), text: JSON.stringify({ o
     ok('…and this browser\'s copy still has them', b.data.get('u1|rs-uploads').u.SP.rows.length === 6);
     const file = 'return-date\torder-id\tsku\tasin\tquantity\treason\tlicense-plate-number\n2026-11-09T10:00:00+00:00\to9\tS-9\tA\t1\tDEFECTIVE\tL9';
     const said = await C.R.rsUpload('SP', file, 'returns.txt');
-    ok('…so an upload adds to them: seven, never only the file\'s one', docs['history/returns_SP_0'] && docs['history/returns_SP_0'].rows.length === 7, [said, docs]);
+    const put = Object.entries(docs).filter(([k]) => /^history\/returns_SP_\d+_0$/.test(k)).map(([, v]) => v);
+    ok('…so an upload adds to them: seven, never only the file\'s one', put.length === 1 && put[0].rows.length === 7, [said, docs]);
   }
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

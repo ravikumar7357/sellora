@@ -154,7 +154,7 @@ Last year = the same calendar dates a year earlier; %Δ = (now − LY) ÷ LY.
 - **Included / excluded:** As Sales.
 - **Brands:** As Sales.
 - **Rounding:** 1 decimal; "—" when last year is 0 (never "+100%").
-- **How fresh:** As Sales. NOTE the period table compares MTD / YTD INCLUDING today with last year up to yesterday; the cards use complete days on both sides.
+- **How fresh:** As Sales. MTD and YTD show today too; their %Δ is worked out on complete days on both sides, on the cards and in the period table alike (since 2 Jan 2027).
 
 ### Expected — month
 
@@ -357,7 +357,7 @@ Unit cost × units sold.
 
 - **Screens:** Profit & Margin
 - **Data source:** Unit costs typed per ASIN (audit/costs) × WEEKLY units.
-- **Formula:** unit cost × units; a parent adds child by child (only children with a cost).
+- **Formula:** unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).
 - **Day cut-off:** Profit & Margin's weeks.
 - **Included / excluded:** Rows with a cost only.
 - **Brands:** As Profit & Margin.
@@ -371,7 +371,7 @@ Sales less estimated fees, ads, COGS, returns, overhead and salary.
 - **Screens:** Profit & Margin
 - **Data source:** pfMoney(cell, unit cost).
 - **Formula:** sales − referral − FBA − ad spend − COGS − returns (10 % of COGS) − overhead (10 % of sales) − salary (10 % of sales).
-- **Day cut-off:** Profit & Margin's weeks (the newest is the running week).
+- **Day cut-off:** Profit & Margin's weeks: finished ones only, Sunday to Saturday (since 2 Jan 2027).
 - **Included / excluded:** Costed rows; gross ordered sales; returns only as the modelled %.
 - **Brands:** As Profit & Margin.
 - **Rounding:** Whole $; per unit 2 decimals.
@@ -694,9 +694,8 @@ tNightly, an Amazon refresh, AI or any write. `window.salesCheck()` runs the sam
 
 Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can be), so a fix will show up as a changed golden value.
 
-1. **Sales Dashboard period table %Δ ≠ the card %Δ.** The table compares MTD / YTD *including today* with last year *up to
-   yesterday*; the cards compare complete days on both sides. Fixture (1 Nov, 10:00 PT): YTD card ▲36.1 % (1,020.55 vs 750),
-   table ▲42.7 % (1,070.55 vs 750) — same screen, same number, two answers. (`renderSales`, the `row()` helper.)
+1. *(Mended 2 Jan 2027: the Sales Dashboard's period table works its MTD and YTD %Δ out on complete days on both sides, as the cards do.
+   Fixture, 1 Nov, 10:00 PT: both say ▲36.1 % for the year, 1,020.55 vs 750. The table said ▲42.7 %, today counted on one side only.)*
 2. **"Order items" mixes two counts.** Days Seller Central has published carry *Total Order Items*; the newest 1–2 days (and
    carry the workbook's count of *distinct orders*. A 2-line order is 2 on an old day and 1 on a new day.
    Same on the Overview, whose KPI card calls the row "Orders".
@@ -719,11 +718,11 @@ Each one is locked as it is today by `tests/sales-metrics-test.js` (where it can
     26 Dec 2026 these hold on the Advertising pages only for a brand with no target TACoS typed in; with one, all three go by it.
 11. **CVR is two different numbers under one name** — units ÷ sessions (PPC & Organic) vs ad orders ÷ clicks (Overview,
     Placement, Search terms). Fixture: 10 units / 200 sessions = 5 %; 30 ad orders / 400 clicks = 7.5 %.
-12. **Profit & Margin overstates a partly-costed parent's profit.** The parent keeps ALL its children's sales and ad spend but
-    only the costed children's units. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → parent profit $161;
-    the costed half alone is $53. (`pfRows`, the `cell` line.)
-13. **Profit & Margin's "Last week" is the running week, and "Last 52 weeks" covers 26** — the week list is `WEEKLY.weeks`
-    (26 Sunday keys including the running week).
+12. *(Mended 2 Jan 2027: a partly-costed parent in Profit & Margin is its costed children only: their units, sales and ad spend, with the share of
+    its sales that is. Fixture: K1 (cost $5, 10 units, $200) + K2 (no cost, 10 units, $200) → profit $53, "50% of its sales". It was $161, all $400
+    of sales against the costs of one child.)*
+13. *(Mended 2 Jan 2027: Profit & Margin adds up finished weeks only, so "Last week" is the last full Sunday to Saturday. The weekly store keeps
+    26 weeks, the running one among them: the longest choice is "Last 25 weeks", and "Last 52 weeks", which also added up 26, is gone.)*
 14. **Week lists use the browser's date, not PT.** `wWeeksList` (PPC & Organic, Profit & Margin) uses the local (Indian) date, so
     on Sunday morning in India the newest column is a week that has not started in the US.
 15. **Sales Dashboard Custom Range is empty on the 1st, mornings in India.** `sdDefaults` takes the month start from the local date

@@ -8,7 +8,7 @@
  * network; a live top-up then overwrites the last few days (today first, then the month so far). Every date
  * boundary is the marketplace's day (PT).
  * Main functions: ensureSales, sdTopUp, sdSum, sdSeries, renderSales, sdRange (the charts: sales/sales-charts.js sdcRender);
- * helpers sdMsg, sdLoadLocal, sdSaveLocal, sdDefaults, sdPT, sdToday, sdShift, soStamp, sdLastYear, sdMoney,
+ * helpers sdMsg, sdUnread (what could not be read; "Try again": sdAgain), sdLoadLocal, sdSaveLocal, sdDefaults, sdPT, sdToday, sdShift, soStamp, sdLastYear, sdMoney,
  * sdNum, sdShort, sdDelta; ensureTiktok, ensureCarousel. */
 
 /* ================= SALES DASHBOARD =================
@@ -38,11 +38,47 @@ let SD_LIVE_MS = 0;      // the same moment as a timestamp, for the ten-minute f
 // three round trips is the slow one costs a deploy per guess; the screen can just say.
 let SD_MS = {};
 
-// The message line above the cards: grey normally, red when bad is true; blank text clears it.
-function sdMsg(text, bad) {
-  const msg = $('sdMsg');
-  msg.textContent = text || '';
+/* WHAT COULD NOT BE READ (2 Jan 2027). Two sentences used to stand for every failure: "the nightly run has not produced any sales data yet", also when
+ * the line was down, and "could not refresh today". The second reading wiped the first one's words. And a brand whose order book the backend
+ * could not open (it leaves that brand out of its answer, and says nothing) was not named: the page said "today refreshed" for both.
+ *   hist  why the nightly history is not here, or only an old one is ('none yet': the nightly run has made none), '' when it is fine
+ *   top   why the newest days could not be read from the order sheets, '' when they were
+ *   late  { brand: the last day its order sheet gave, '' for none at all }, only for a brand whose sheet does not reach yesterday */
+let SD_BAD = { hist: '', top: '', late: {} };
+let SD_NOTE = '';        // what is being read at this moment, in words
+// The message line above the cards: what is being read (blank: nothing), else what could not be, with "Try again".
+function sdMsg(text) {
+  SD_NOTE = text || '';
+  sdSay();
+}
+function sdSay() {
+  const msg = $('sdMsg'), bad = SD_NOTE ? '' : sdUnread();
   msg.className = bad ? 'err' : 'muted';
+  if (bad) msg.innerHTML = `<span${pkAloud('sd', bad)}>${pkEsc(bad)}</span> ${pkRetryBtn('sd', sdAgain).replace('sta-btn sm', 'sdx-btn')}`;
+  else msg.textContent = SD_NOTE;
+}
+const SD_NAME = { SP: 'Ridhi', CPC: 'CPC' };
+// Are a brand's newest days and today here from Amazon itself (tLiveSales)? Then nothing on this screen waits for its order sheet.
+const sdAmazon = b => !!tLiveAt() && typeof ADS_LIVE !== 'undefined' && ADS_LIVE.pd.day === sdToday() && tLiveSales(b).ok;
+// What could not be read and matters to the figures on view, in whole sentences; '' when nothing.
+function sdUnread() {
+  const { hist, top, late } = SD_BAD, out = [], had = !!SD.at;
+  if (hist === 'none yet') out.push('There are no sales figures yet: the nightly run makes them overnight.');
+  else if (hist && had) out.push(`The sales history here is from ${sdShort(SD.at)}, and a newer one could not be read: ${hist}.`);
+  else if (hist) out.push(`The sales history could not be read: ${hist}.${top ? '' : ' Older days can be missing here.'}`);
+  const short = (SD_CH === 'ALL' ? SD_CHANS : [SD_CH]).filter(b => !sdAmazon(b));
+  if (top && short.length && (had || top !== hist)) out.push(`The newest orders could not be read: ${top}.`
+    + (had ? ` ${short.map(b => SD_NAME[b]).join(' and ')} ${short.length > 1 ? 'show' : 'shows'} last night's figures.` : ''));
+  if (!top) short.filter(b => b in late).forEach(b => out.push(late[b]
+    ? `${SD_NAME[b]}'s order sheet ends on ${sdShort(late[b])}, so its newest days can be missing here.`
+    : `${SD_NAME[b]}'s order sheet could not be read${had ? `, so ${SD_NAME[b]} shows last night's figures` : ''}.`));
+  return out.join(' ');
+}
+// "Try again": the history when it is not here or is old, then the newest days, without the ten minutes between two readings.
+async function sdAgain() {
+  SD_LIVE_MS = 0;
+  await ensureSales();
+  if (SD_BUSY) await SD_BUSY;
 }
 
 /* Re-opening the tab must not re-read a month of orders. The top-up is a server read of the tail of
@@ -113,11 +149,12 @@ async function ensureSales() {
       sdSheetKeep(reply.data);
       SD = { at: (reply.data && reply.data.at) || '', d: (reply.data && reply.data.d) || {} };
       SD_MS.history = Date.now() - t0;
-      sdMsg('');
+      SD_BAD.hist = '';
       sdSaveLocal();
     } catch (e) {
-      sdMsg('The nightly run has not produced any sales data yet — it builds this overnight. ' + (e.message || e), true);
+      SD_BAD.hist = /nothing cached/i.test(String((e && e.message) || e)) ? 'none yet' : readErrWhy(e);
     }
+    SD_NOTE = '';
     sdDefaults();
     renderSales();
   }
@@ -132,9 +169,10 @@ async function ensureSales() {
       // Did the nightly run move on since the copy on disk? Asked behind the painted screen, and it
       // REPLACES the history — which throws away the topped-up days, so a top-up must follow.
       let replaced = false;
-      if (fromDisk) {
+      if (fromDisk || (SD.at && SD_BAD.hist)) {
         try {
           const reply = await baCall({ cache: 'daily' });
+          SD_BAD.hist = '';
           sdSheetKeep(reply.data);
           const at = (reply.data && reply.data.at) || '';
           if (at && at !== SD.at) {
@@ -142,18 +180,22 @@ async function ensureSales() {
             replaced = true;
             renderSales();
           }
-        } catch (e) { /* the saved copy is still good; the top-up below is what matters */ }
+        } catch (e) {
+          // the saved copy is still good, unless it has missed a night (its stamp is the nightly run's, Indian time)
+          SD_BAD.hist = Date.now() - Date.parse(SD.at.slice(0, 16).replace(' ', 'T') + ':00+05:30') > 36 * 3600000 ? readErrWhy(e) : '';
+        }
       }
       if (!replaced && SD_LIVE_MS && Date.now() - SD_LIVE_MS < SD_FRESH_MS) {
         sdSaveLocal();
+        sdMsg('');
         return;
       }
 
       // Today first: it is the figure being watched, and three days is a cheap read. Then the rest
       // of the month, which is the part that keeps MTD honest but costs the most.
-      await sdTopUp(3, 'Showing last night’s figures — reading today…');
+      await sdTopUp(3, SD.at ? 'Showing last night’s figures — reading today…' : 'Reading the newest days…');
       const full = Math.min(40, Math.max(8, Number(sdToday().slice(8, 10)) + 7));
-      if (full > 3) await sdTopUp(full, 'Today is live — correcting the month so far…');
+      if (full > 3) await sdTopUp(full, SD_BAD.top ? 'Reading the month so far…' : 'Today is live — correcting the month so far…');
       sdSaveLocal();
     } finally {
       SD_BUSY = null;
@@ -195,12 +237,17 @@ async function sdTopUp(days, note) {
     SD_LIVE = reply.at || '';
     SD_LIVE_MS = Date.now();
     SD_MS[want <= 3 ? 'today' : 'month'] = Date.now() - t0;
-    sdMsg('');
+    SD_BAD.top = '';
+    SD_BAD.late = {};
+    SD_CHANS.forEach(b => {
+      const last = Object.keys((reply.d || {})[b] || {}).sort().pop() || '';
+      if (last < sdShift(sdToday(), -1)) SD_BAD.late[b] = last;
+    });
   } catch (e) {
-    // The cached figures are still on screen and still true for everything but today, so this is a
-    // note rather than a failure.
-    sdMsg('Could not refresh today — showing last night\'s figures. ' + (e.message || e), true);
+    // The cached figures are still on screen and still true for everything but today: the line above the cards says so, and for which brand.
+    SD_BAD.top = readErrWhy(e);
   }
+  SD_NOTE = '';
   renderSales();
 }
 
@@ -398,12 +445,13 @@ function renderSales() {
   const LABEL = { SP: 'Ridhi', CPC: 'CPC', ALL: 'All (Ridhi + CPC)' };
   $('sdBrandLabel').textContent = LABEL[SD_CH] || LABEL.SP;
 
-  /* Period comparison — the same three windows, each against its own last-year equivalent. */
+  /* Period comparison — the same three windows, each against its own last-year equivalent. The %Δ of MTD and YTD is the cards' own (2 Jan 2027): finished
+   * days on both sides. It used to count today here and not there, so one screen gave the same figure two answers. */
   const row = (name, i, fmt) => `<tr><td class="ui-strong">${name}</td>`
     + `<td class="num">${fmt(T[i])}</td><td class="num">${fmt(Y[i])}</td>`
     + `<td class="num">${fmt(W[i])}</td><td class="sd-ly num">${fmt(Wl[i])}</td><td class="num">${sdDelta(W[i], Wl[i])}</td>`
-    + `<td class="num">${fmt(M[i])}</td><td class="sd-ly num">${fmt(Ml[i])}</td><td class="num">${sdDelta(M[i], Ml[i])}</td>`
-    + `<td class="num">${fmt(Yr[i])}</td><td class="sd-ly num">${fmt(Yrl[i])}</td><td class="num">${sdDelta(Yr[i], Yrl[i])}</td></tr>`;
+    + `<td class="num">${fmt(M[i])}</td><td class="sd-ly num">${fmt(Ml[i])}</td><td class="num">${sdDelta(Mc[i], Ml[i])}</td>`
+    + `<td class="num">${fmt(Yr[i])}</td><td class="sd-ly num">${fmt(Yrl[i])}</td><td class="num">${sdDelta(Yrc[i], Yrl[i])}</td></tr>`;
   $('sdPeriodBody').innerHTML = row('Sales', 0, sdMoney) + row('Quantity', 1, sdNum) + row('Order items', 2, sdNum);
 
   /* Monthly comparison — this year's months against the same months last year. */
@@ -428,11 +476,13 @@ function renderSales() {
   sdRange();
   // Two timestamps, because they mean different things: the nightly run owns the history, the
   // top-up owns today. One combined "last synced" would hide which half is stale.
+  const late = Object.entries(SD_BAD.late).map(([b, day]) => `${SD_NAME[b]}'s order sheet ${day ? 'ends on ' + sdShort(day) : 'could not be read'}`).join(', ');
   const legs = Object.entries(SD_MS).map(([leg, took]) => `${leg} ${(took / 1000).toFixed(1)}s`).join(', ');
-  $('sdSynced').textContent = (SD.at || '—') + (SD_LIVE ? ` · today refreshed ${SD_LIVE}` : '')
+  $('sdSynced').textContent = (SD.at || '—') + (SD_LIVE ? ` · today refreshed ${SD_LIVE}${late ? ` (${late})` : ''}` : '')
     + (T_MATCH.biz ? ` · Amazon accounts: Seller Central's own totals as at ${T_MATCH.biz.at || '?'}` : '')
     + (tLiveAt() ? ' · newest days: Amazon\'s own sales, read every 10 minutes' : '')
     + (legs ? ` · read: ${legs}` : ' · read from this browser');
+  sdSay();                                                        // (the channel on view decides whose failed reading is said)
   // "This week in plain English" (sales/sales-insight.js): the box above the cards, for the channel on view — it reads, never writes
   if (typeof viDraw === 'function') viDraw();
 }
