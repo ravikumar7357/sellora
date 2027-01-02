@@ -37,6 +37,7 @@ let PF_MODEL = { ...PF_DEFAULT_MODEL };   // the percentages in use, from audit/
 let COST = {};            // ASIN → { c: landed unit cost USD, note, at, by }
 let COST_AT = '';         // when the costs were last saved, "YYYY-MM-DD HH:MM" (UTC)
 let PF_LOADED = false;    // audit/costs has been read once
+let PF_UNREAD = '';       // why it could not be read, in words; '' when it was
 let PF_EDIT = null;
 
 // The message line under the controls: grey normally, red when bad is true; blank text clears it.
@@ -62,8 +63,9 @@ async function loadCosts() {
       if (data.model) PF_MODEL = { ...PF_DEFAULT_MODEL, ...data.model };
     }
     listRead('audit/costs');
-  } catch (e) { /* no access, or nothing stored yet — the tab says so when it draws */ }
-  PF_LOADED = true;
+    PF_UNREAD = '';
+    PF_LOADED = true;
+  } catch (e) { PF_UNREAD = readErrWhy(e); }   // said when the tab draws; the next opening reads again
 }
 // Write the whole of COST and the model to audit/costs, stamped with now and who saved it.
 async function saveCosts() {
@@ -85,6 +87,15 @@ async function ensureProfit() {
   if (!WEEKLY.at && !Object.keys(WEEKLY.rows).length) await loadWeekly();
   pfMsg('');
   renderProfit();
+}
+/* WHAT COULD NOT BE READ (2 Jan 2027). A cost list that did not load looked like a list nobody had typed anything in: "— set —" on every row and $0 in
+ * the boxes above. Now the page names what is missing and why, with "Try again", and says "no unit cost" only when the list was read and has none.
+ * The names come from Listing Health: without them the rows are there, by their ASIN. */
+const pfUnread = () => pkUnread([{ what: 'the unit costs', why: PF_UNREAD }, { what: 'the weekly sales', why: W_UNREAD ? W_UNREAD_WHY || 'something went wrong' : '' }].concat(pkListsBad(true)));
+async function pfAgain() {
+  pkReadAgain();
+  if (W_UNREAD) { W_NIGHT_RUN = 0; await loadWeekly(); }     // (last night's run is folded in again after the store: ads/ppc-organic.js)
+  await ensureProfit();
 }
 
 /** The landed unit cost recorded for an ASIN, or null. Never 0 — 0 is a cost somebody typed. */
@@ -122,10 +133,11 @@ function pfMoney(cell, unitCost) {
   };
 }
 
-/** The weeks being added up — the tail of the weekly cache, however many the picker asks for. */
+/** The weeks being added up: the last FINISHED ones of the weekly cache (Sunday to Saturday, US Pacific), however many the picker asks for.
+ *  The week still running is left out (2 Jan 2027): "Last week" used to be that one, a few days of sales with hardly any ad spend yet. */
 function pfWeeks() {
   const nWeeks = Number($('pfWeeks').value) || 4;
-  return (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).slice(-nWeeks);
+  return (WEEKLY.weeks.length ? WEEKLY.weeks : wWeeksList(26)).filter(wWeekDone).slice(-nWeeks);
 }
 
 // The rows: one per ASIN (or per parent) with units, sales and ad spend over the weeks picked, its unit
@@ -150,7 +162,7 @@ function pfRows() {
       entry = {
         key, brand: row.brand || '', title: '', kids: 0,
         rev: 0, u: 0, spend: 0,
-        costUnits: 0, costed: 0, kidsNoCost: 0,
+        costUnits: 0, costed: 0, costRev: 0, costSpend: 0, kidsNoCost: 0,
       };
       acc.set(key, entry);
     }
@@ -173,14 +185,16 @@ function pfRows() {
     entry.u += u;
     entry.spend += spend;
     /* A PARENT IS COSTED CHILD BY CHILD. Two sizes of the same tablecloth do not cost the same, so
-     * the parent's COGS is the sum of each child's own cost × that child's own units — and the
-     * units belonging to children with no cost are counted separately, because a parent that is
-     * half costed must not be drawn as if it were fully costed. */
+     * the parent's COGS is the sum of each child's own cost × that child's own units. Its sales and its ad
+     * spend are those SAME children's (2 Jan 2027): with every child's sales against the costs of only some, a
+     * half-costed parent looked far more profitable than any of its children. What is left out is counted, and said. */
     const cost = pfCostOf(asin);
     if (cost) {
       entry.costUnits += u;
       entry.costed += cost * u;
-    } else if (u) {
+      entry.costRev += rev;
+      entry.costSpend += spend;
+    } else if (u || spend) {
       entry.kidsNoCost++;
     }
   });
@@ -192,9 +206,8 @@ function pfRows() {
     const unitCost = byParent
       ? (entry.costUnits > 0 ? entry.costed / entry.costUnits : null)
       : pfCostOf(entry.key);
-    // A parent with some children uncosted is costed on the units it CAN account for, and says so.
-    const cell = { rev: entry.rev, u: byParent ? (entry.costUnits || entry.u) : entry.u, spend: entry.spend };
-    const m = pfMoney(byParent ? { ...cell, rev: entry.rev } : cell, unitCost);
+    // A parent with some children uncosted is its costed children only, and says what share of its sales they are.
+    const m = pfMoney(byParent ? { rev: entry.costRev, u: entry.costUnits, spend: entry.costSpend } : entry, unitCost);
     return { ...entry, asin: entry.key, unitCost, m, partial: byParent && entry.kidsNoCost > 0 && entry.costUnits > 0 };
   });
 
@@ -220,26 +233,34 @@ function renderProfitKpis(rows) {
   const cogs = costed.reduce((acc, row) => acc + row.m.cogs, 0);
   const ads = costed.reduce((acc, row) => acc + row.m.ads, 0);
   const cover = salesAll > 0 ? salesCosted / salesAll * 100 : 0;
+  // no row with a cost: there is no money to add up, which is not $0
+  const none = !costed.length, usd = value => (none ? '—' : money(value));
+  const why = PF_UNREAD ? 'The unit costs could not be read, so there is no profit to show.'
+    : !Object.keys(COST).some(pfCostOf) ? 'No unit costs typed yet, so there is no profit to show. Click a <b>Unit cost</b> in the table to type one, or press <b>Import costs</b> for many.'
+      : 'None of these rows has a unit cost yet, so there is no profit to show for them.';
   const tile = (label, val, colour) => `<div class="metric"><div class="v${colour ? ` ${colour}` : ''}">${val}</div>`
     + `<div class="l">${label}</div></div>`;
   const weeks = pfWeeks();
   $('pfKpis').innerHTML = `<div class="kpi sa-basis-full">
     <div class="kpihead"><span class="kpiname">Profit — ${weeks.length} week(s)</span>
-      <span class="kpiwhen">${weeks.length ? weeks[0] + ' → ' + weeks[weeks.length - 1] : 'no weekly data yet'}</span></div>
+      <span class="kpiwhen">${weeks.length ? weeks[0] + ' → ' + sdShift(weeks[weeks.length - 1], 6) : 'no finished week yet'}</span></div>
     <div class="metrics">
-      ${tile('Sales (costed rows)', money(salesCosted))}
-      ${tile('COGS', money(cogs))}
-      ${tile('Ad spend', money(ads))}
-      ${tile('Profit', money(profit), profit >= 0 ? 'ui-pos' : 'ui-neg')}
+      ${tile('Sales (costed rows)', usd(salesCosted))}
+      ${tile('COGS', usd(cogs))}
+      ${tile('Ad spend', usd(ads))}
+      ${tile('Profit', usd(profit), none ? '' : profit >= 0 ? 'ui-pos' : 'ui-neg')}
       ${tile('Margin', salesCosted > 0 ? (profit / salesCosted * 100).toFixed(1) + '%' : '—')}
       ${tile('ROI on goods', cogs > 0 ? Math.round(profit / cogs * 100) + '%' : '—')}
-      ${tile('Sales covered', Math.round(cover) + '%', cover >= 80 ? 'ui-pos' : 'ui-neg')}
-      ${tile('ASINs with no cost', (rows.length - costed.length).toLocaleString('en-US'))}
+      ${tile('Sales covered', PF_UNREAD ? '—' : Math.round(cover) + '%', PF_UNREAD ? '' : cover >= 80 ? 'ui-pos' : 'ui-neg')}
+      ${tile('ASINs with no cost', PF_UNREAD ? '—' : (rows.length - costed.length).toLocaleString('en-US'))}
     </div></div>
-    ${cover < 99.5 ? `<div class="ui-note sa-basis-full sa-tuck">
+    ${none && rows.length ? `<div class="ui-note sa-basis-full sa-tuck">${why}</div>` : !none && cover < 99.5 ? `<div class="ui-note sa-basis-full sa-tuck">
       Every figure above covers ONLY the rows that have a unit cost — ${money(salesAll - salesCosted)} of sales is
       not in them. Filter to <b>Missing a cost</b> to see what is left out; nothing is estimated on your behalf.</div>` : ''}`;
 }
+
+// How much of a partly-costed parent its row holds: "50% of its sales" (never 100 while something is left out), "part" when only ad spend is.
+const pfShare = row => (row.rev - row.costRev > 0.005 ? Math.min(99, Math.round(row.costRev / row.rev * 100)) + '% of its sales' : 'part');
 
 // Draw the screen: the KPI strip, the table (top 400 rows by sales) and the message line.
 function renderProfit() {
@@ -249,11 +270,18 @@ function renderProfit() {
   const money = value => (value < 0 ? '-$' : '$') + Math.round(Math.abs(value)).toLocaleString('en-US');
   const money2 = value => (value < 0 ? '-$' : '$') + Math.abs(value).toFixed(2);
   // --- nothing to cost yet ---
+  const unread = pfUnread();
+  // the message line: what could not be read, with "Try again", then what the table holds
+  const say = text => {
+    pfMsg(text);
+    if (unread) $('pfMsg').innerHTML = `<span class="err"${pkAloud('profit', unread)}>${esc(unread)}</span> ${pkRetryBtn('profit', pfAgain)} ${esc(text)}`;
+  };
   if (!WEEKLY.at && !Object.keys(WEEKLY.rows).length) {
     $('pfKpis').innerHTML = '';
-    $('pfTable').innerHTML = '<tbody><tr><td class="ui-empty">'
-      + 'No weekly sales data is cached yet. Open <b>Product Performance</b> once and let it load — '
-      + 'this tab costs the same figures.'
+    say('');
+    $('pfTable').innerHTML = '<tbody><tr><td class="ui-empty">' + (W_UNREAD ? 'Nothing to cost until the weekly sales are read.'
+      : 'No weekly sales data is cached yet. Open <b>Product Performance</b> once and let it load — '
+      + 'this tab costs the same figures.')
       + '</td></tr></tbody>';
     return;
   }
@@ -273,9 +301,9 @@ function renderProfit() {
     const cell = html => `<td class="num">${html}</td>`;
     const costCell = `<td class="num"><span data-pf="${esc(row.asin)}" `
       + `class="pfcost sa-pf-edit"`
-      + ` title="${row.unitCost ? 'Landed cost of one unit. Click to change.'
+      + ` title="${PF_UNREAD ? 'The unit costs could not be read.' : row.unitCost ? 'Landed cost of one unit. Click to change.'
         : 'No unit cost recorded — click to type one. Until then this row has no profit figure.'}">`
-      + `${row.unitCost ? money2(row.unitCost) : '<span class="muted">— set —</span>'}</span></td>`;
+      + `${row.unitCost ? money2(row.unitCost) : `<span class="muted">${PF_UNREAD ? 'not read' : '— set —'}</span>`}</span></td>`;
     // an uncosted row: the real figures, the cost cell, and one wide note instead of the money columns
     if (!m) {
       return `<tr><td class="ui-mono">${esc(row.asin)}</td>`
@@ -285,7 +313,7 @@ function renderProfit() {
         + cell(row.rev > 0 ? (row.spend / row.rev * 100).toFixed(1) + '%' : '<span class="ui-dim">—</span>')
         + costCell
         + `<td class="ui-note" colspan="7">`
-        + (row.u ? 'no unit cost — nothing here is guessed' : 'nothing sold in this window')
+        + (!row.u ? 'nothing sold in this window' : PF_UNREAD ? 'its unit cost could not be read' : 'no unit cost — nothing here is guessed')
         + `</td></tr>`;
     }
     const good = m.profit >= 0;
@@ -294,8 +322,8 @@ function renderProfit() {
       + `<td>${row.brand ? esc(BRAND_NAME[row.brand] || row.brand) : '<span class="ui-dim">—</span>'}</td>`
       + cell(Math.round(m.units).toLocaleString('en-US')
           + (row.partial ? ` <span class="ui-note" title="${row.kidsNoCost} child ASIN(s) under this parent `
-            + `have no unit cost. Only the units that could be costed are counted here — the rest are left out rather than `
-            + `costed at a guess.">part</span>` : ''))
+            + `have no unit cost. This row is the others only: their units, sales, ad spend and profit. Left out: ${money(row.rev - row.costRev)} of sales `
+            + `and ${money(row.spend - row.costSpend)} of ad spend.">${pfShare(row)}</span>` : ''))
       + cell(money(m.sales)) + cell(money(m.ads))
       + cell(m.tacos == null ? '<span class="ui-dim">—</span>' : m.tacos.toFixed(1) + '%')
       + costCell
@@ -314,8 +342,8 @@ function renderProfit() {
     + '</tbody>';
   // --- the message line ---
   const nCost = Object.keys(COST).filter(asin => pfCostOf(asin)).length;
-  pfMsg(`${rows.length} row(s)${rows.length > 400 ? ' · showing the top 400 by sales' : ''}`
-    + ` · ${nCost.toLocaleString('en-US')} ASIN(s) have a unit cost`
+  say(`${rows.length} row(s)${rows.length > 400 ? ' · showing the top 400 by sales' : ''}`
+    + (PF_UNREAD ? '' : ` · ${nCost.toLocaleString('en-US')} ASIN(s) have a unit cost`)
     + (COST_AT ? ` · costs last saved ${COST_AT}` : '')
     + ` · fees are the ${PF_MODEL.ref}% / ${PF_MODEL.fba}% model, not Amazon's settled figures.`);
 }
@@ -327,6 +355,7 @@ $('pfTable').addEventListener('click', e => {
   const el = e.target.closest('[data-pf]');
   if (!el) return;
   const asin = el.dataset.pf;
+  if (PF_UNREAD) return;                        // (the line above says so, with "Try again": a cost typed now could not be saved)
   if ($('pfView').value === 'parent') {
     pfMsg('A cost belongs to ONE child ASIN — two sizes of the same product do not cost the same. '
       + 'Switch to “By child ASIN” to type it.', true);
@@ -596,11 +625,12 @@ $('pfExport').onclick = () => {
   pfRows().forEach(row => {
     const m = row.m;
     lines.push([row.asin, row.title, row.brand ? (BRAND_NAME[row.brand] || row.brand) : '',
-      Math.round(row.u), round2(row.rev), round2(row.spend), row.rev > 0 ? round2(row.spend / row.rev * 100) : '',
+      ...(m ? [Math.round(m.units), round2(m.sales), round2(m.ads), round2(m.tacos)]
+        : [Math.round(row.u), round2(row.rev), round2(row.spend), row.rev > 0 ? round2(row.spend / row.rev * 100) : '']),
       round2(row.unitCost), m ? round2(m.cogs) : '', m ? round2(m.referral) : '', m ? round2(m.fba) : '',
       m ? round2(m.ret) : '', m ? round2(m.oh) : '', m ? round2(m.sal) : '',
       m ? round2(m.profit) : '', m ? round2(m.margin) : '', m ? Math.round(m.roi) : '', m ? round2(m.perUnit) : '',
-      m ? 'yes' : 'no unit cost'].map(cell).join(','));
+      m ? (row.partial ? pfShare(row) : 'yes') : 'no unit cost'].map(cell).join(','));
   });
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
   const anchor = document.createElement('a');

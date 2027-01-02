@@ -128,11 +128,11 @@ const NC_RULES = [
     formula: 'sales × ref % + sales × fba %.', day: 'Profit & Margin\'s weeks.', incl: 'Gross ordered sales; no refunds.', brand: 'Ridhi / CPC / All (no ads-brand limit).',
     round: 'Whole $ (the sum rounded).', fresh: 'As PPC weekly sales.' },
   { name: 'COGS', line: 'Unit cost × units sold.', screens: 'Profit & Margin', source: 'Unit costs typed per ASIN × PPC & Organic\'s weekly units.',
-    formula: 'unit cost × units; a parent adds child by child (only children with a cost).', day: 'Profit & Margin\'s weeks.', incl: 'Rows with a cost only.',
+    formula: 'unit cost × units; a parent adds child by child (only children with a cost, and then their sales and ad spend only).', day: 'Profit & Margin\'s weeks.', incl: 'Rows with a cost only.',
     brand: 'As Profit & Margin.', round: 'Whole $.', fresh: 'Costs: when typed; units nightly.' },
   { name: 'Profit', line: 'Sales less estimated fees, ads, COGS, returns, overhead and salary.', screens: 'Profit & Margin',
     source: 'pfMoney(cell, unit cost).', formula: 'sales − referral − FBA − ad spend − COGS − returns (10 % of COGS) − overhead (10 % of sales) − salary (10 % of sales).',
-    day: 'Profit & Margin\'s weeks (the newest is the running week).', incl: 'Costed rows; gross ordered sales; returns only as the modelled %.',
+    day: 'Profit & Margin\'s weeks: finished ones only, Sunday to Saturday (since 2 Jan 2027).', incl: 'Costed rows; gross ordered sales; returns only as the modelled %.',
     brand: 'As Profit & Margin.', round: 'Whole $; per unit 2 decimals.', fresh: 'As PPC weekly sales.' },
   { name: 'Margin', line: 'Profit ÷ sales.', screens: 'Profit & Margin', source: 'pfMoney.', formula: 'profit ÷ sales × 100; the card: Σ profit ÷ Σ sales of costed rows.',
     day: 'As Profit.', incl: 'As Profit.', brand: 'As Profit.', round: '1 decimal.', fresh: 'As Profit.' },
@@ -559,10 +559,9 @@ function ncRun() {
     if (!ncMay('profit') || !ncMay('sales')) return out.push(ncSkip(id, name, vName, 'Profit & Margin is not in your access.'));
     if (!W || !Object.keys(W.rows).length || !salesOk) return out.push(ncSkip(id, name, vName, 'PPC weekly store or Sales not loaded yet.'));
     // Profit & Margin's own weeks (pfWeeks reads its picker; 4 weeks when the screen has not drawn), over the same rows it adds —
-    // then only the finished ones.
-    const picked = (W === WEEKLY && $('pfWeeks') ? pfWeeks() : ncWeeks(W).slice(-(Number($('pfWeeks') && $('pfWeeks').value) || 4)));
-    const weeks = picked.filter(wWeekDone);
-    if (!weeks.length) return out.push(ncSkip(id, name, vName, `No finished week in Profit & Margin's pick (${picked.length} week${picked.length === 1 ? '' : 's'}, all still running).`));
+    // the finished ones (its own rule).
+    const weeks = (W === WEEKLY && $('pfWeeks') ? pfWeeks() : ncWeeks(W).filter(wWeekDone).slice(-(Number($('pfWeeks') && $('pfWeeks').value) || 4)));
+    if (!weeks.length) return out.push(ncSkip(id, name, vName, 'The PPC weekly store holds no finished week yet.'));
     const miss = [...ncWMissing(W, ncChans(view), weeks, 'rev').map(x => x + ' (weekly store)'), ...ncSdMissing(ncChans(view)).map(x => x + ' (Sales Dashboard)')];
     if (miss.length) return out.push(ncSkip(id, name, vName, `${miss.join(', ')}: sales not loaded for these weeks — not $0.`));
     const from = weeks[0], to = ncWeekEnd(weeks[weeks.length - 1]);
@@ -570,8 +569,7 @@ function ncRun() {
     const b = { label: 'Sales Dashboard · ' + (view === 'ALL' ? 'Ridhi + CPC' : vName) + ` · ${sdShort(from)}–${sdShort(to)}`, v: ncSd(ncChans(view), from, to), at: ncSdAt() };
     const r = ncRow(id, name, vName, a, b, 'week', {
       off: 'Profit & Margin adds the Orders workbook per ASIN; the Sales Dashboard uses Seller Central\'s totals where published — see "Why they differ" below, week by week.' });
-    const left = picked.filter(w => !wWeekDone(w));
-    r.sub = `${wLabel(weeks[0])} → ${wLabel(weeks[weeks.length - 1])} · ${weeks.length} finished wk` + (left.length ? ` (running week ${left.map(wLabel).join(', ')} and today left out)` : '');
+    r.sub = `${wLabel(weeks[0])} → ${wLabel(weeks[weeks.length - 1])} · ${weeks.length} finished wk`;
     out.push(r);
     pmSpan = pmSpan && pmSpan.weeks.length >= weeks.length ? pmSpan : { weeks };
     // week by week: Profit & Margin · the Sales Dashboard's own workbook days · the Sales Dashboard as shown (Seller Central where published)
