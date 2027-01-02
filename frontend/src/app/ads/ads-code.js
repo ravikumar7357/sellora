@@ -83,6 +83,13 @@ const ADC_FAIL = {
   old: ['A new version of Sellora is ready.', 'This tab still has the older one. Update to open the Advertising pages.', 'Update now', 'reload'],
   run: ['Could not open this page.', 'The Advertising pages did not start. Reload Sellora to try again.', 'Reload Sellora', 'reload'],
 };
+// Whose code did not come, in words. A page that stands in another menu (data-ads on the menu's heading: Inventory Guard, in Inventory) is called by its
+// own name: nobody there has an Advertising page open.
+function adsCodeWords(tab, text) {
+  let own = '';
+  try { own = [...document.querySelectorAll('.navgrp[data-ads]')].some(h => h.dataset.ads.split(',').includes(tab)) ? TAB_TITLE[tab] || '' : ''; } catch (e) { own = ''; }
+  return own ? text.replace(/the Advertising pages/i, own) : text;
+}
 // A page with no loading words of its own (ads/ads-loading.js ADL_TXT): these.
 const ADC_WORDS = ['Opening this page', 'One moment, the Advertising pages are on their way', 'table'];
 function adsCodePane(tab) { return tab ? $('pane' + capId(tab)) : null; }
@@ -126,7 +133,7 @@ function adsCodeFailed(tab) {
   const T = ADC_FAIL[S.why] || ADC_FAIL.net;
   const el = document.createElement('section');
   el.className = 'adl adc-fail';
-  el.innerHTML = pkError({ title: T[0], why: T[1], acts: [[T[2], `data-adc="${T[3]}"`]] });
+  el.innerHTML = pkError({ title: T[0], why: adsCodeWords(tab, T[1]), acts: [[T[2], `data-adc="${T[3]}"`]] });
   adsCodePut(tab, el, true);
 }
 
