@@ -286,7 +286,7 @@ test('age:poll DONE: an empty report (headers only, or nothing); an error page f
   await s.app.close();
 });
 
-test('age:poll DONE: at most 3,000 rows (total counts them all); no catalog, or a catalog that fails → parents stay blank', async () => {
+test('age:poll DONE: every row, also past the 3,000 Apps Script sends (total counts them too); no catalog, or a catalog that fails → parents stay blank', async () => {
   const lines = ['sku\tinv-age-0-to-90-days'];
   for (let i = 0; i < 3005; i++) lines.push('S' + i + '\t' + i);
   const tsv = lines.join('\n');
@@ -297,10 +297,11 @@ test('age:poll DONE: at most 3,000 rows (total counts them all); no catalog, or 
       if (r.path === DOCS + '/DOC8') return { json: { url: 'https://tortuga.example/age8' } };
     }, { catalog, files: { 'https://tortuga.example/age8': { text: tsv } } });
     const r = await s.get('age=poll&brand=CPC&id=R8');
-    assert.equal(r.rows.length, 3000);
+    assert.equal(r.rows.length, 3005);
     assert.equal(r.total, 3005);
     assert.equal(r.rows[0].sku, 'S3004');
     assert.equal(r.rows[2999].sku, 'S5');
+    assert.equal(r.rows[3004].sku, 'S0');
     assert.ok(r.rows.every((x: { parent: string }) => x.parent === ''));
     // a failing catalog is noted in the request's log (Logger.log in Apps Script) and the answer still comes back
     await s.app.close();

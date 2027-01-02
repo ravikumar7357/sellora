@@ -16,7 +16,7 @@ const GROUPS = [
   ['sales', 'Sales', 'सेल्स', ['sales', 'profit', 'sa', 'plaudit']],
   ['listing', 'Listing', 'लिस्टिंग', ['opt', 'basket', 'health', 'lrules', 'audit', 'bsr']],
   ['ads', 'Advertising', 'एडवर्टाइजिंग', ['trends', 'weekly', 'st', 'plc', 'deals']],
-  ['inv', 'Inventory', 'इन्वेंटरी', ['age']],
+  ['inv', 'Inventory', 'इन्वेंटरी', ['age', 'invguard']],
   ['social', 'Social', 'सोशल', ['tiktok', 'carousel']],
 ];
 

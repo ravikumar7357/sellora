@@ -48,8 +48,8 @@ on the read-only list (`core/amazon/writes.ts` `SP_REPORT_TYPES_READ`), tested i
 7. **`asin` is not trimmed** (only `sku` and `fnsku` are); `product` is cut to 90 characters.
 8. **`inb`** is on a row only when the report has at least one of `inbound-working`, `inbound-shipped`,
    `inbound-received`/`inbound-receiving`; a missing one of the three reads 0. `inbCols` holds `''` for a missing one.
-9. **Rows** are sorted by `total` (the age columns added up), biggest first, ties in the report's order; only the first
-   3,000 are sent, while `total` counts all of them.
+9. **Rows** are sorted by `total` (the age columns added up), biggest first, ties in the report's order. Apps Script sends only the
+   first 3,000, while `total` counts all of them; **since 2 Jan 2027 new Sellora sends every row** (`tools/parity.ts` compares the first 3,000).
 10. **The catalog failing** (or no database) is not an error: every `parent` is `''`, and a note goes to the log.
 11. **Error texts** are cut: `age:create` at 400 characters, the report at 300, the document at 200 (after `'document: '`).
 
@@ -69,6 +69,12 @@ copy (which the Replenish app reads). Code: `stock.ts`; tests: `test/vishesh-sto
   column. The Replenish snapshot (`STOCK_SOURCE=repl`) has no `reserved`, so FC transfer stays unknown until the stock comes
   from Amazon's FBA inventory (`STOCK_SOURCE=amazon`, Vansh) or the ERP's set. Nothing new is stored: both come from the
   same one row per brand.
+
+### 2 Jan 2027: `stock:get` with `&more=1`
+The same answer with `more`: what the stored set knows of each SKU besides its stock, so Inventory Age can name a product and say what is unsellable, in
+AWD and on its way, month by month. `{ on, months, v: { sku: { p, c, z, s, u, w, r } } }`, as the header of `stock.ts` spells it out. Only what is there is
+listed, and `on` says which columns the set has: no column (or AWD refused by Amazon) is unknown, never 0. Without `&more=1` the answer is what it was.
+Product photos are not in it: who sees them is Image Manager's right. Tests: `test/inventory-stock-more.test.ts`.
 
 ### 24 Dec 2026: one report for everyone who asks within 30 minutes (`share.ts`)
 Five screens ask for the same report. The first `age:create` of a brand goes to Amazon; whoever asks for that brand in the next 30

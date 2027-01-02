@@ -16,7 +16,7 @@ const ok = (name, cond, extra) => { if (cond) { pass++; console.log('  PASS ' + 
 const same = (name, ours, theirs) => ok(name, JSON.stringify(ours) === JSON.stringify(theirs), `Inventory Guard ${JSON.stringify(ours)} ≠ source ${JSON.stringify(theirs)}`);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const ROOT = path.join(__dirname, '..'), APP = path.join(ROOT, 'src', 'app');
-const FILES = ['core/page-kit.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
+const FILES = ['core/page-kit.js', 'core/product.js', 'sales/sales-dashboard.js', 'ads/ads-numbers.js', 'ads/ads-dates.js', 'ads/first-screens.js', 'ads/ads-marks.js', 'ads/deal-calendar.js', 'ads/planner.js', 'ads/completed-deals.js', 'ads/account-trends.js', 'ads/search-terms.js',
   'ads/ppc-history.js', 'ads/ppc-organic.js', 'ads/ppc-new.js', 'sales/sales-insight.js', 'inventory/inventory-age.js', 'ads/inv-guard.js'];
 const SRC = FILES.map(f => `/* ${f} */\n` + fs.readFileSync(path.join(APP, f), 'utf8')).join('\n;\n');
 
@@ -201,6 +201,14 @@ if (require.main === module) (async () => {
   same('campaign states on the rows = the entities cache', M.cards.oos.flatMap(c => c.rows).map(r => r.cpSt), M.cards.oos.flatMap(c => c.rows).map(r => E.cp[r.cid][1]));
   same('product-ad states = the adGroup cache rows', prod(M, 'B0A3').ads.map(r => r.st), C.run(`ST.ag.SP.rows.filter(r => r.a === 'B0A3').map(r => r.st)`));
 
+  console.log('== the settings: seven, each read by a rule (2 Jan 2027) ==');
+  {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'ads', 'inv-guard.js'), 'utf8').replace(/\r\n/g, '\n'), a = src.indexOf('/* ---------- settings ---------- */'), rules = src.slice(src.indexOf('/* ---------- the sources', a));
+    const W = app(), keys = W.run('Object.keys(IG_DEF)'), html = W.run('igSetFieldsHtml({ ig: {} })');
+    ok('every setting is read by a rule of the page, outside its own form', a > 0 && keys.length === 7 && keys.every(k => new RegExp('\\bset\\.' + k + '\\b').test(rules)), keys.filter(k => !new RegExp('\\bset\\.' + k + '\\b').test(rules)).join());
+    ok('…and the form asks for those seven', (html.match(/ id="igSet/g) || []).length === 7 && !/Zero-impression|Inbound counted/.test(html));
+    ok('…what an older save still holds stays as it is', W.run(`JSON.stringify(igSetRead({ ig: { low: 6, zeroImp: 9 } }))`) === JSON.stringify({ win: 30, low: 6, watch: 10, ready: 20, over: 90, budget: 10, bid: 0.5, zeroImp: 9 }), W.run(`JSON.stringify(igSetRead({ ig: { low: 6, zeroImp: 9 } }))`));
+  }
   console.log('== 4. actions ==');
   const A = app({ cfg: { on: true, dryRun: false, editor: true, route: true }, answer: b => ({ ok: true, results: b.calls.map(c => ({ ids: c.ids, ok: true, would: 'ok' })) }) });
   fixture(A);
@@ -358,6 +366,16 @@ if (require.main === module) (async () => {
   ok('…and a campaign pause is flagged, not pre-ticked, when one of its products has a deal in 7 days (CP10)', model(R).cards.camp.some(c => c.cid === 'CP10' && !c.rows[0].tick && /Deal starts 5 Dec/.test(c.rows[0].note)));
   ok('campaign safety never takes a campaign whose product is back in stock (S7\'s CP7: card 5 enables it instead)', !model(R).cards.camp.some(c => c.cid === 'CP7'));
   ok('"data as of": the stock time, the units / ads dates, the Overview\'s brand 7 days', /Stock/.test(R.els.igAsOf.innerHTML) && /Units &amp; ad figures/.test(R.els.igAsOf.innerHTML) && /\(Overview\)/.test(R.els.igAsOf.innerHTML));
+  // (2 Jan 2027: the levels in one line, and Inventory Age's report among the dates)
+  const LV = R.els.igMain.innerHTML;
+  ok('the levels stand over the lists in one line, in the page\'s own numbers', /<p class="atg-line ig-lvl"><b>Levels:<\/b> act under 5 days of stock, watch under 10, too much over 90; ready to advertise from 20 units\./.test(LV), (LV.match(/<p class="atg-line ig-lvl">.*?<\/p>/) || [''])[0]);
+  const igs = fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8'), part = (x, y) => igs.slice(igs.indexOf(x), igs.indexOf(y, igs.indexOf(x)));
+  const lvl = (list, sets, may = true, lost = false) => new Function('IG', 'staFbLost', 'staInt', 'igSet', 'staEsc', 'staBrandName', 'adsCanSt', part('function igLevelsHtml(', '// "Data as of": each') + '\nreturn igLevelsHtml;')(
+    {}, () => lost, String, b => Object.assign({ low: 5, watch: 10, over: 90, ready: 20 }, sets[b]), String, b => b, () => may)(list);
+  ok('…both brands with the same levels share the line; with their own, one each', /Levels, both brands:/.test(lvl(['SP', 'CPC'], {})) && (lvl(['SP', 'CPC'], { CPC: { low: 1, ready: 1 } }).match(/<p /g) || []).length === 2 && /act under 1 day of stock.*from 1 unit\./.test(lvl(['SP', 'CPC'], { CPC: { low: 1, ready: 1 } })));
+  ok('…"Change" is there for who may change them; no line when the settings could not be read', /data-iglvl="CPC"/.test(lvl(['CPC'], {})) && !/Change/.test(lvl(['CPC'], {}, false)) && lvl(['CPC'], {}, true, true) === '');
+  const ag = (me, A) => new Function('ME', 'igWhen', part('function igAgeAsOf(', '/* ---------- stale stock') + '\nreturn igAgeAsOf;')(me, t => t.slice(0, 10))({ age: { SP: A } }, 'SP', (l, v) => l + ': ' + (v || 'not read'));
+  ok('"data as of" has Inventory Age\'s report, for who may open that page', ag({ tabs: ['age'] }, { rows: [], at: new Date('2026-12-20T09:00:00Z') }) === 'Inventory Age: 2026-12-20' && ag({ admin: true }, null) === 'Inventory Age: not read' && ag({ tabs: ['st'] }, null) === '');
   R.run(`igDrawerOpen('B0A2')`);
   // (3 Dec: the page kit's drawer: pkDrBody)
   ok('the drawer: the why, the stock breakdown, 60 days of units, the product ads, the history', /Covers 3\.0 days/.test(R.els.pkDrBody.innerHTML) && /FC transfer/.test(R.els.pkDrBody.innerHTML)
@@ -570,7 +588,43 @@ if (require.main === module) (async () => {
     ok('…Download Excel holds both brands: "Ridhi + Cotton Print Club", every product row of each', X && X.brand === 'Ridhi + Cotton Print Club'
       && X.sheets.find(s => s.name === 'Products').rows.length === (() => { G.run(`IG.brand = 'SP'; renderInvGuard();`); const a = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'CPC'; renderInvGuard();`); const c = G.run(`igXlSpec()`).sheets.find(s => s.name === 'Products').rows.length; G.run(`IG.brand = 'ALL'; renderInvGuard();`); return a + c; })(),
       X && X.sheets.map(s => s.name + ':' + s.rows.length).join());
-  }  {
+  }
+  console.log('== an account of one brand (Settings → Access) sees that brand only ==');
+  {
+    const ACC = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'core', 'access.js'), 'utf8').replace(/\r\n/g, '\n'), fn = n => new RegExp('function ' + n + '\\([\\s\\S]*?\\n\\}').exec(ACC)[0];
+    const as = (brands, admin) => {
+      const G = app();
+      fixture(G);
+      G.URLSearchParams = URLSearchParams; G.decodeURIComponent = decodeURIComponent;
+      G.run(`globalThis.adBrandPick = new Function('ME', ${JSON.stringify(fn('adBrands') + '\n' + fn('adBrandPick') + '\nreturn adBrandPick;')})(${JSON.stringify({ admin: !!admin, brands })});
+        VI.data.stock.CPC = JSON.parse(JSON.stringify(VI.data.stock.SP)); ST.ag.CPC = JSON.parse(JSON.stringify(ST.ag.SP)); ST.ent.d.CPC = JSON.parse(JSON.stringify(ST.ent.d.SP)); STS.CPC = Object.assign({}, STS.SP);
+        globalThis.TAB_NOW = 'invguard'; location.pathname = '/'; globalThis.history = { state: null, replaceState(s, t, u) { location.hash = u.slice(u.indexOf('#')); } };
+        $('paneInvguard').classList.remove('hide'); IG.loaded = true;`);
+      return G;
+    };
+    const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), [got, want]);
+    const parts = G => (G.els.igMain.innerHTML.match(/data-igb="\w+"/g) || []).length, file = G => G.run('igXlSpec()').brand;
+    for (const [b, name, other] of [['SP', 'Ridhi', 'CPC'], ['CPC', 'Cotton Print Club', 'SP']]) {
+      const G = as([b]), got = [];
+      for (const how of [`IG.brand = 'ALL'; renderInvGuard();`, `location.hash = '#invguard?brand=${other}'; IG_F.read(); renderInvGuard();`, `location.hash = '#invguard?brand=ALL'; IG_F.read(); renderInvGuard();`, `IG.brand = '${other}'; pkViewSave('invguard', 'Other'); IG.brand = '${b}'; pkViewPick('invguard', 'v:Other'); renderInvGuard();`]) {
+        G.run(how);
+        got.push([G.run('IG.brand'), G.run('IG_M.b'), G.els.igBrand.value, parts(G), file(G)].join());
+      }
+      eq(`${name} only: opened plain, by a link for the other brand, for both, and by a saved view of the other one: its own, in the lists and in the file`, [...new Set(got)], [[b, b, b, 0, name].join()]);
+      G.run('igDemoSet(true)');
+      ok('…and the demo data stands under it', G.run('IG.brand') === b && G.run('IG_M.b') === b && G.run('IG_M.products.length') === 8 && /data-igitem=/.test(G.els.igMain.innerHTML), [G.run('IG.brand'), G.run('IG_M && IG_M.products.length')]);
+      G.run('igDemoSet(false)');
+      ok('…back to the real figures: still its own brand', G.run('IG.brand') === b && parts(G) === 0);
+    }
+    for (const [who, G] of [['both brands ticked', as(['SP', 'CPC'])], ['none ticked', as([])], ['an admin with one ticked', as(['SP'], true)]]) {
+      G.run(`IG.brand = 'ALL'; renderInvGuard();`);
+      const both = parts(G), all = G.run('IG.brand');
+      G.run(`location.hash = '#invguard?brand=CPC'; IG_F.read(); renderInvGuard();`);
+      eq(`${who}: both brands, or the one asked for, as before`, [all, both > 2, G.run('IG.brand')], ['ALL', true, 'CPC']);
+    }
+    ok('the page\'s brand box is among those cut to what the account may see', /\[[^\]]*'campsBrand'[^\]]*'igBrand'[^\]]*\]\s*\.forEach\(id => \{ try \{ applyBrandPicker\(id\)/.test(ACC));
+  }
+  {
     // Stage 5: Inventory Guard's filters in the address and as a saved view.
     const G = app();
     fixture(G);

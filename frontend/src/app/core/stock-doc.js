@@ -54,6 +54,13 @@ async function stockSnap(brand) {
   if (d && r.rsv && typeof r.rsv === 'object') d.rsv = Object.assign({}, r.rsv);
   return { exists: () => !!d, data: () => d, fromSellora: true };
 }
+// What the same copy knows of each SKU besides its stock (2 Jan 2027; backend modules/inventory/stock.ts, asked with more=1): its parent, colour, size and
+// sub-category, its unsellable units, AWD and the months on the way. null on Apps Script, and from a backend that does not know the question yet.
+async function stockMore(brand) {
+  if (!stockFromSellora()) return null;
+  const r = await baCallNet({ route: 'stock:get', brand, more: 1 });
+  return r && r.ok !== false && r.more && r.more.v && typeof r.more.v === 'object' ? r.more : null;
+}
 async function saveStockDoc(brand, map, inMap, askedAt) {
   const n = Object.keys(map || {}).length;
   if (!n) {

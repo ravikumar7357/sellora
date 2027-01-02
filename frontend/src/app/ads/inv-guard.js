@@ -37,7 +37,7 @@
 
 const IG_NAME = 'Inventory Guard';
 // The thresholds' defaults (Lists & settings → Inventory Guard, per brand).
-const IG_DEF = { win: 30, low: 5, watch: 10, ready: 20, zeroImp: 7, over: 90, inbound: 7, budget: 10, bid: 0.5 };
+const IG_DEF = { win: 30, low: 5, watch: 10, ready: 20, over: 90, budget: 10, bid: 0.5 };
 const IG_WINS = [7, 14, 30, 60];
 const IG_STALE_H = 24;          // stock older than this: no pause offered
 const IG_LOWER = 0.3;           // Low cover: bids −30%
@@ -56,7 +56,8 @@ let IG_M = null;   // the model of the last draw
 
 /* ---------- settings ---------- */
 const igSet = b => Object.assign({}, IG_DEF, ((typeof staSet === 'function' ? staSet(b) : null) || {}).ig || {});
-// Lists & settings' Inventory Guard fields (search-terms.js staSetDraw draws them, staSetOk reads them back with igSetRead).
+// Lists & settings' Inventory Guard fields (search-terms.js staSetDraw draws them, staSetOk reads them back with igSetRead). Seven, and each one changes
+// something on the page: "Zero-impression days" and "Inbound counted within (days)" were asked for and read by no rule, so they are gone (2 Jan 2027).
 function igSetFieldsHtml(S) {
   const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
   const f = (id, label, v, min, max, step, tip) => `<div class="sta-f"><label for="${id}">${label}</label><input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}"><small>${tip}</small></div>`;
@@ -65,17 +66,15 @@ function igSetFieldsHtml(S) {
     + f('igSetLow', 'Low-cover days', s.low, 1, 60, 1, 'Below this: pause or lower bids.')
     + f('igSetWatch', 'Watch-cover days', s.watch, 1, 90, 1, 'Below this: on the watch list.')
     + f('igSetReady', 'Ready to advertise (units)', s.ready, 1, 1000, 1, 'Fulfillable at least this with no impressions.')
-    + f('igSetZero', 'Zero-impression days', s.zeroImp, 1, 30, 1, 'Wanted window (Amazon\'s report Sellora holds is 30 days).')
     + f('igSetOver', 'Overstock cover (days)', s.over, 10, 720, 1, 'Above this: push.')
-    + f('igSetIn', 'Inbound counted within (days)', s.inbound, 1, 60, 1, 'Needs an arrival date.')
     + f('igSetBudget', 'New campaign budget ($/day)', s.budget, 1, 1000, 1, 'Create campaign\'s default.')
     + f('igSetBid', 'New campaign default bid ($)', s.bid, 0.02, 20, 0.01, 'Create campaign\'s default.') + '</div>';
 }
 function igSetRead(S) {
   const s = Object.assign({}, IG_DEF, (S && S.ig) || {});
   const n = (id, k, min, max) => { const el = typeof $ === 'function' ? $(id) : null; const v = el ? Number(el.value) : NaN; if (v >= min && v <= max) s[k] = v; };
-  n('igSetWin', 'win', 7, 60); n('igSetLow', 'low', 1, 60); n('igSetWatch', 'watch', 1, 90); n('igSetReady', 'ready', 1, 1000); n('igSetZero', 'zeroImp', 1, 30);
-  n('igSetOver', 'over', 10, 720); n('igSetIn', 'inbound', 1, 60); n('igSetBudget', 'budget', 1, 1000); n('igSetBid', 'bid', 0.02, 20);
+  n('igSetWin', 'win', 7, 60); n('igSetLow', 'low', 1, 60); n('igSetWatch', 'watch', 1, 90); n('igSetReady', 'ready', 1, 1000);
+  n('igSetOver', 'over', 10, 720); n('igSetBudget', 'budget', 1, 1000); n('igSetBid', 'bid', 0.02, 20);
   if (!IG_WINS.includes(s.win)) s.win = IG_DEF.win;
   if (s.watch < s.low) s.watch = s.low;
   return s;
@@ -596,6 +595,7 @@ async function igAgain() {
 }
 function renderInvGuard() {
   if (!$('paneInvguard') || $('paneInvguard').classList.contains('hide')) return;
+  if (typeof adBrandPick === 'function') IG.brand = adBrandPick(IG.brand);   // an account of one brand (Settings → Access): its own, whatever the address or a saved view says
   const S = igSources(), b = IG.brand;
   PX_MEMO = new Map();   // Product Performance's sums are read fresh (its own pxRender does the same)
   PX_ADEND = null;
@@ -615,7 +615,7 @@ function renderInvGuard() {
   if (!S.stock[b]) { $('igFilters').innerHTML = ''; $('igMain').innerHTML = igNoStockHtml() || igUnreadHtml() + igEmptyHtml(S); igActBar(); return; }
   $('igFilters').innerHTML = igFiltersHtml(M);
   const now = igNow(M), alone = igTableFirst();
-  $('igMain').innerHTML = igUnreadHtml() + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
+  $('igMain').innerHTML = igUnreadHtml() + igLevelsHtml([b]) + igFirstHtml(M, now, igCardsHtml(M, now) + (alone ? igTableHtml(M, S) : ''))
     + igMoreHtml(M, now) + igForecastFold(igForecastHtml(M)) + (alone ? '' : igProductsFold(M, igTableHtml(M, S))) + igLostHtml(M);
   if (igTableSeen()) igTableKit([['igTable', 'igCols']]);
   igActBar();
@@ -656,7 +656,7 @@ function igRenderBoth(S) {
   $('igFilters').innerHTML = IG_M ? igFiltersHtml(IG_M) : '';
   const both = o => IG_BRANDS.map(x => sec(x, o[x])).join('');
   const lost = all ? '' : igNoStockHtml();
-  $('igMain').innerHTML = lost || igUnreadHtml() + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
+  $('igMain').innerHTML = lost || igUnreadHtml() + igLevelsHtml(IG_BRANDS) + '<div class="sta-msg ig-both" role="note"><b>Both brands</b>, one after the other, each judged on its own settings. '
     + 'Each brand\'s ads change in its own account: a button, a tick or a product\'s details opens that brand.</div>'
     + (all ? igFirstHtml(all, now, IG_BRANDS.map(x => sec(x, by[x].empty || cards[x])).join('')) + igMoreHtml(all, now) + igForecastFold(both(fc)) + (alone ? '' : igProductsFold(all, both(tb)))
       + Ms.map(M => igLostHtml(M)).join('') : IG_BRANDS.map(x => sec(x, by[x].empty)).join(''));
@@ -704,6 +704,16 @@ function igXlBoth() {
   return Object.assign({}, S0, { brand: specs.map(s => s.brand).join(' + '), sheets, totals,
     sources: specs.flatMap(s => s.sources.map(([k, v]) => [`${s.brand} · ${k}`, v])), note: specs.map(s => s.note).filter(Boolean).join(' · ') });
 }
+/* THE LEVELS IN ONE LINE (2 Jan 2027), over the lists they make: the days of stock each brand is judged by, and "Change" (for who may change them), which
+ * opens Lists & settings on that brand, at these fields. Two brands with the same levels share one line. None in the demo, which has levels of its own, nor
+ * while the settings could not be read: the page says that itself. */
+function igLevelsHtml(brands) {
+  if (IG.demo || staFbLost()) return '';
+  const words = s => `act under ${staInt(s.low)} day${s.low === 1 ? '' : 's'} of stock, watch under ${staInt(s.watch)}, too much over ${staInt(s.over)}; ready to advertise from ${staInt(s.ready)} unit${s.ready === 1 ? '' : 's'}`;
+  const L = brands.map(b => [b, words(igSet(b))]), same = L.length > 1 && L.every(x => x[1] === L[0][1]);
+  const line = (b, name, t) => `<p class="atg-line ig-lvl"><b>Levels${name ? `, ${staEsc(name)}` : ''}:</b> ${t}.${adsCanSt() ? ` <button type="button" class="atg-set" data-iglvl="${b}" aria-haspopup="dialog" title="Lists &amp; settings, one set of levels for each brand">Change</button>` : ''}</p>`;
+  return same ? line(brands[0], 'both brands', L[0][1]) : L.map(([b, t]) => line(b, L.length > 1 ? staBrandName(b) : '', t)).join('');
+}
 // "Data as of": each store's own time; stock over 24 h red.
 function igAsOfHtml(S, M) {
   const st = S.stock[IG.brand];
@@ -717,9 +727,16 @@ function igAsOfHtml(S, M) {
     + item('Units & ad figures', S.wAt ? `${when(S.wAt)} · from ${staShortDay(S.wFrom || S.today)}` : '', !S.wAt)
     + item('Product ads', (S.ag[b] || {}).stAt ? when(S.ag[b].stAt) + ' · 30 days' : '', !(S.ag[b] || {}).rows)
     + item('Campaigns', S.entAt ? when(S.entAt) : '', !S.entAt)
+    + igAgeAsOf(S, b, item)
     + (x7 ? `<span class="ads-asof-i"><b>${staEsc(staBrandName(b))} 7 days</b> ad spend <em>${staMoney0(x7.spend)}</em> · ad sales <em>${staMoney0(x7.sales)}</em> (Overview)</span>` : '')
     + (late ? `<span class="ads-asof-w">${!st ? 'No stock data readable' : h == null ? 'The stock\'s time is unknown' : `Stock data is ${Math.round(h)} hours old (read ${staEsc(igWhen(st.at))})`}: no pause is offered until it is under ${IG_STALE_H} h old</span>`
       + `<span class="ads-asof-f ig-rs">${igRsHtml()}</span>` : '') + '</div>';
+}
+// …and Inventory Age's report, which the old stock on this page is counted from: for who may read it, and never in the demo.
+function igAgeAsOf(S, b, item) {
+  if (S.demo || !(ME.admin || (ME.tabs || []).includes('age'))) return '';
+  const A = (S.age || {})[b];
+  return item('Inventory Age', A && A.at ? igWhen(A.at instanceof Date ? A.at.toISOString() : A.at) : A && A.rows ? 'read · its time unknown' : '');
 }
 /* ---------- stale stock: the app's own refresh, right here (3 Dec 2026) ----------
  * A pause rests on stock under IG_STALE_H hours old. "Refresh stock now" is the Forecast's Refresh stock (foRsGo): Amazon's FBA
@@ -1253,7 +1270,8 @@ function igDrawerOpen(asin, was) {
 
 /* ---------- demo data (Dayparting's pattern: made-up stores, nothing saved, sent or applied) ---------- */
 function igDemoRefuse(what) { IG.demoMsg = `${what} is off while the demo is on.`; return IG.demoMsg; }
-function igDemoSources(today) {
+// b: the brand the made-up products stand under.
+function igDemoSources(today, b = 'SP') {
   const rnd = (s => () => ((s = (s * 16807) % 2147483647) / 2147483647))(23);
   const P = [['B0DEMO01', 'DEMO-TC-01', 0, 0, 9, 'E'], ['B0DEMO02', 'DEMO-TC-02', 14, 0, 6, 'E'], ['B0DEMO03', 'DEMO-RN-03', 2, 40, 5, 'a'], ['B0DEMO04', 'DEMO-NP-04', 120, 0, 0.4, 'a'],
     ['B0DEMO05', 'DEMO-PC-05', 60, 0, 4, 'E'], ['B0DEMO06', 'DEMO-PC-06', 900, 0, 3, 'E'], ['B0DEMO07', 'DEMO-TC-07', 45, 0, 2, 'none'], ['B0DEMO08', 'DEMO-RN-08', 80, 0, 6, 'a']];
@@ -1273,24 +1291,25 @@ function igDemoSources(today) {
   });
   const ent = { kw: new Map(kw.map(k => [k[1] + '|' + k[3] + '|exact', { id: k[0], ag: k[1], cid: k[2], bid: k[5], st: k[6], kind: 'kw' }])), tg: new Map(), cp, ag, at: today + ' 07:00' };
   const at = new Date(Date.now() - 3 * 3600000).toISOString();
-  return { today, demo: true, stock: { SP: { m, in: inn, rsv, at, skuOf } },
+  return { today, demo: true, stock: { [b]: { m, in: inn, rsv, at, skuOf } },
     days: (a, lo, hi) => { const d = (rows[a] || {}).days || {}; let u = 0, rev = 0, spend = 0, adSales = 0, clicks = 0, adOrders = 0, has = false; Object.entries(d).forEach(([k, x]) => { if (k >= lo && k <= hi) { has = true; u += x.u; rev += x.rev; spend += x.spend; adSales += x.adSales; clicks += x.clicks; adOrders += x.adOrders; } }); return { u, rev, spend, adSales, clicks, adOrders, has }; },
     day: (a, d) => ((rows[a] || {}).days || {})[d] || null, wFrom: sdShift(today, -45), wAt: today + ' 05:12',
-    ag: { SP: { rows: adRows, stAt: today + ' 05:00', from: sdShift(today, -30), to: sdShift(today, -1) } }, entAt: ent.at, ent: b => (b === 'SP' ? ent : null), trend: null, age: {},
+    ag: { [b]: { rows: adRows, stAt: today + ' 05:00', from: sdShift(today, -30), to: sdShift(today, -1) } }, entAt: ent.at, ent: x => (x === b ? ent : null), trend: null, age: {},
     // one planned deal (on the low-cover product), so the demo shows a flagged change beside the ticked ones
     ev: { events: {}, plan: { [`B0DEMO02|${sdShift(today, -new Date(today + 'T00:00:00Z').getUTCDay())}`]: { t: 'LD', v: 20, s: sdShift(today, 3), d: 2 } }, brandOf: () => '' },
-    rl: [{ id: 'demo-1', kind: 'stock', brand: 'SP', status: 'applied', at: Date.now() - 864e5 * 5, stock: { act: 'pause-ad', asin: 'B0DEMO08' }, what: 'Pause product ad · DEMO-RN-08', by: 'Demo' }],
+    rl: [{ id: 'demo-1', kind: 'stock', brand: b, status: 'applied', at: Date.now() - 864e5 * 5, stock: { act: 'pause-ad', asin: 'B0DEMO08' }, what: 'Pause product ad · DEMO-RN-08', by: 'Demo' }],
     set: () => Object.assign({}, IG_DEF) };
 }
 function igDemoSet(on) {
+  const own = typeof adBrandPick === 'function' ? adBrandPick('SP') : 'SP';      // Ridhi; for an account of Cotton Print Club alone, that one
   IG.demo = !!on;
-  IG.demoS = on ? igDemoSources(sdToday()) : null;
+  IG.demoS = on ? igDemoSources(sdToday(), own) : null;
   IG.demoMsg = '';
   IG.ticks = {};
   IG.box = '';
   IG.list = '';
   IG.fday = -1;
-  if (on) IG.brand = 'SP';
+  if (on) IG.brand = own;
   renderInvGuard();
 }
 
@@ -1312,6 +1331,8 @@ function igWire() {
     if (e.target.closest('a.pk-asin,[data-pkcopy]')) return;   // the ASIN opens Amazon, the copy button copies: no drawer
     const mk = e.target.closest('[data-igmark]');
     if (mk) { igMark(mk.dataset.id, mk.dataset.igmark, mk); return; }   // Postpone / Remove / Undo: with both brands on screen too
+    const lv = e.target.closest('[data-iglvl]');
+    if (lv) { staSetOpen(lv.dataset.iglvl); const f = document.getElementById('igSetLow'); if (f) { f.scrollIntoView({ block: 'center' }); if (!f.disabled) f.focus({ preventScroll: true }); } return; }
     if (igBothRoute(e)) return;
     // the product table's pages (past 25 products)
     const pg = e.target.closest('[data-igpgt] [data-pkpg]');
