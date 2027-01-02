@@ -30,9 +30,10 @@ const shipped = page(null);
 const MOVED = ['asin', 'research', 'dd',   // G1, parity batch-3, 12 Dec 2026 (children waits for the ERP orders copy)
   'limg:get', 'lfix:get', 'lfix:schema', 'lfix:content', 'lfix:cat', 'lfix:comp',   // G6a, parity batch-7a, 12 Dec 2026
   'lh:content', 'lh:aplusasin', 'lh:aplusdoc', 'lh:bsr',   // G6b, parity batch-7b, 12 Dec 2026
-  'ads:profiles', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'traffic:create', 'traffic:status', 'traffic:fetch'];   // G5, batch-6
+  'ads:profiles', 'ads:ppcRange', 'ads:ppcStatus', 'ads:ppcFetch', 'traffic:create', 'traffic:status', 'traffic:fetch',   // G5, batch-6
+  'live:page'];   // Live vs Last Year: made for new Sellora, never on Apps Script (2 Jan 2027)
 ok('config/backend.js ships with default "new" (manual testing on the test server, 14 Dec 2026)', shipped.window.SELLORA_BACKEND.default === 'new');
-ok('…only the routes that passed parity are listed: ' + MOVED.join(', '),
+ok('…only the routes that passed parity, and live:page, are listed: ' + MOVED.join(', '),
   JSON.stringify(Object.keys(shipped.window.SELLORA_BACKEND.routes).sort()) === JSON.stringify([...MOVED].sort())
   && MOVED.every(r => shipped.window.SELLORA_BACKEND.routes[r] === 'new'));
 ok('…the new backend address is the droplet\'s, over https', shipped.window.SELLORA_BACKEND.newBackendUrl === NEW);
@@ -68,6 +69,26 @@ ok('…a listed route (asin) still goes to the new backend', String(asDef.calls[
 asDef.window.fetch(uc);
 ok('…and children goes to Apps Script', asDef.calls[3].args[0] === uc);
 ok('…the real fetch is called on window (no "Illegal invocation")', asDef.calls.every(c => c.self === asDef.window));
+
+/* 1c. Live vs Last Year asks the new backend by name, whatever the default is: the page's own onNewBackend (core/stock-doc.js)
+ *     and the line that hands public/live-data.js its way in (sales/brand-analytics.js), run on the file as shipped. */
+const cut = (file, from, to) => {
+  const t = fs.readFileSync(path.join(FRONT, 'src', 'app', file), 'utf8'), a = t.indexOf(from), b = t.indexOf(to, a);
+  if (a < 0 || b < 0) throw new Error(file + ': "' + from + '" is not there any more');
+  return t.slice(a, b + to.length);
+};
+for (const def of ['new', 'apps-script']) {
+  const p = page(Object.assign({}, shipped.window.SELLORA_BACKEND, { default: def }));
+  const asked = [];
+  vm.runInContext(cut('core/stock-doc.js', 'function onNewBackend(route) {', '\n}') + '\n'
+    + cut('sales/brand-analytics.js', 'window.LIVE_DATA_VIA = ', ': null);'),
+  vm.createContext({ window: p.window, baCallNet: q => { asked.push(q); return Promise.resolve({ ok: true }); } }));
+  const via = p.window.LIVE_DATA_VIA('2027-01-02', 10);
+  ok(`default "${def}": Live vs Last Year asks Sellora's own backend (live:page)`, !!via && asked.length === 1
+    && asked[0].route === 'live:page' && asked[0].day === '2027-01-02' && asked[0].days === 10, JSON.stringify(asked));
+  p.window.fetch(AS + '?key=k&route=live:page&days=10');
+  ok('…and the call goes to the new backend\'s address', String(p.calls[0].args[0]).startsWith(NEW + '?') && /route=live%3Apage/.test(String(p.calls[0].args[0])), String(p.calls[0].args[0]));
+}
 
 /* 2. A route set to "new" without an address still goes to Apps Script. */
 const noAddr = page({ newBackendUrl: '', default: 'apps-script', routes: { 'lh:poll': 'new' } });

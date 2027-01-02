@@ -59,5 +59,8 @@ window.SELLORA_BACKEND = {
     'traffic:create': 'new',
     'traffic:status': 'new',
     'traffic:fetch': 'new',
+    /* Live vs Last Year's figures (2 Jan 2027). Made for new Sellora, so Apps Script has no such route: named here, the page
+     * asks this backend for them whatever the default above says. */
+    'live:page': 'new',
   },
 };
