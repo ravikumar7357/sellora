@@ -4,8 +4,8 @@
  * view pills (ageViewParent, ageViewChild), the brand picker (ageBrandView: Ridhi, CPC or both), the search box
  * (ageFilter), Export (ageCsv) and Refresh both brands (ageGo); ageMsg is its message line. Below it: five number boxes
  * that also set the table's focus (ageKpis), the age mix bars (ageMix), and the table card — its title (ageTitle,
- * ageSub), the focus pills (ageFocusSeg: all / aged 181+ / over a year / healthy) and the table (ageTable), whose parent
- * rows open to their SKUs.
+ * ageSub), the focus pills (ageFocusSeg: all / aged 181+ / over a year / healthy) and the table (ageTable, 25 rows a page:
+ * ageTablePg), whose parent rows open to their SKUs.
  * Does: keeps the last ageing snapshot per brand in Firestore (age/SP, age/CPC) so the tab opens already populated
  * (loadAgeCache, saveAgeCache). Refresh asks the backend (baCall, in sales/brand-analytics.js) to create Amazon's
  * FBA inventory age report for each brand, polls until it is ready, caches it and redraws. The report's overlapping
@@ -20,7 +20,7 @@
 /* ---------- FBA inventory age ---------- */
 // Snapshots are CACHED in Firestore (age/SP, age/CPC) so the tab opens already populated; the
 // Refresh button is the only thing that goes back to Amazon, and it does BOTH brands in one go.
-// The snapshot per brand: { cols, rows, at } — null until loaded.
+// The snapshot per brand: { cols, rows, at, left } — null until loaded.
 const AGE = { SP: null, CPC: null };
 // Brand key → the name shown on screen.
 const BRAND_NAME = { SP: 'Ridhi', CPC: 'CPC' };
@@ -70,18 +70,22 @@ function totalCols(cols) {
 const agedColsOf = (cols, from = AGED_FROM) => totalCols(cols).filter(c => ageRange(c)[0] >= from);
 
 /* ----- Firestore cache ----- */
-// Read both brands' cached snapshots (age/SP, age/CPC) into AGE, expanding the compact keys saveAgeCache wrote.
-async function loadAgeCache() {
-  for (const b of ['SP', 'CPC']) {
+// A kept snapshot that could not be read: brand → the error. Without it a failed read looked like "No snapshot yet".
+const AGE_UNREAD = {};
+// Read both brands' cached snapshots (age/SP, age/CPC) into AGE, expanding the compact keys saveAgeCache wrote. only: these brands.
+async function loadAgeCache(only) {
+  for (const b of only || ['SP', 'CPC']) {
     try {
       // --- load data ---
       const snap = await getDoc(doc(db, 'age', b));
-      if (!snap.exists()) continue;
+      delete AGE_UNREAD[b];
+      if (!snap.exists()) continue;                                 // none saved yet: the page says so
       const d = snap.data(), cols = d.cols || [];
       // --- expand the compact row keys (see saveAgeCache) ---
       AGE[b] = {
         cols,
         at: d.at && d.at.toDate ? d.at.toDate() : null,
+        left: Math.max(0, (d.all || 0) - (d.rows || []).length),     // SKUs of Amazon's report that are not in these rows
         rows: (d.rows || []).map(r => ({
           sku: r.s,
           asin: r.i,
@@ -92,38 +96,74 @@ async function loadAgeCache() {
           age: Object.fromEntries(cols.map((c, k) => [c, (r.a || [])[k] || 0])),
         })),
       };
-    } catch (e) { /* no cache yet — the tab just starts empty */ }
+    } catch (e) { if (!AGE[b]) AGE_UNREAD[b] = e; }                 // (figures already on the page stay)
   }
   AGE_LOADED = true;
 }
-// Write one brand's snapshot to Firestore age/{brand} with compact keys and at most 1500 rows. at: when Amazon was asked for
-// the report, as the backend says it; left out = now.
-async function saveAgeCache(brand, cols, rows, at) {
-  await setDoc(doc(db, 'age', brand), {
-    cols,
-    rows: rows.slice(0, 1500).map(r => ({                 // compact keys + capped, to stay under 1 MB
-      s: r.sku,
-      i: r.asin || '',
-      p: r.parent || '',
-      n: (r.product || '').slice(0, 40),
-      v: r.available || 0,
-      g: r.storage || 0,
-      a: cols.map(c => (r.age && r.age[c]) || 0),
-    })),
-    at: at || serverTimestamp(),
-  });
+// The brands on screen whose snapshot could not be read, and why: [{ what, why }], for the page kit's words (core/page-kit.js pkUnread).
+const ageLost = pick => Object.keys(AGE_UNREAD).filter(b => pick === 'ALL' || b === pick)
+  .map(b => ({ what: `${BRAND_NAME[b]}'s last stock report`, why: pkUnreadWhy(AGE_UNREAD[b]) || 'your account is not allowed to read it' }));
+// "Try again", and the next opening: only what could not be read is asked for again.
+async function ageAgain() {
+  pkAloud('age', '');                                               // said again if it fails again
+  await loadAgeCache(Object.keys(AGE_UNREAD));
+  renderAge();
+}
+/* NOTHING LEFT OUT WITHOUT A WORD (2 Jan 2027). One document holds at most 1 MB. The page kept the first 1,500 SKUs and told nobody, so after a reload the
+ * totals could be lower than just after a Refresh. Now every SKU is kept while there is room (about 4,000 of them). Past that the product names go first,
+ * from the SKUs with the fewest units (the report comes sorted by units); only then whole SKUs, and the page says how many (left). */
+const AGE_DOC_MAX = 1000000;
+const ageUtf8 = s => { let n = 1; for (const c of String(s)) { const p = c.codePointAt(0); n += p < 128 ? 1 : p < 2048 ? 2 : p < 65536 ? 3 : 4; } return n; };
+// What one row weighs in the document, counted as Firestore does: the keys, the words, 8 for a number, 32 for the row itself.
+const ageRowSize = r => 32 + 14 + ageUtf8(r.s) + ageUtf8(r.i) + ageUtf8(r.p) + ageUtf8(r.n) + 8 * (2 + r.a.length);
+function ageFit(list, max = AGE_DOC_MAX) {
+  const rows = list.slice();
+  let size = rows.reduce((t, r) => t + ageRowSize(r), 0);
+  for (let i = rows.length - 1; i >= 0 && size > max; i--) if (rows[i].n) { size -= ageUtf8(rows[i].n) - 1; rows[i] = { ...rows[i], n: '' }; }
+  while (rows.length && size > max) size -= ageRowSize(rows.pop());
+  return rows;
+}
+// Write one brand's snapshot to Firestore age/{brand} with compact keys. at: when Amazon was asked for the report, as the backend says it;
+// left out = now. all: how many SKUs Amazon's report had; kept in the document only when some are left out.
+async function saveAgeCache(brand, cols, rows, at, all) {
+  const keep = ageFit(rows.map(r => ({
+    s: r.sku,
+    i: r.asin || '',
+    p: r.parent || '',
+    n: (r.product || '').slice(0, 40),
+    v: r.available || 0,
+    g: r.storage || 0,
+    a: cols.map(c => (r.age && r.age[c]) || 0),
+  }))), of = Math.max(all || 0, rows.length);
+  await setDoc(doc(db, 'age', brand), Object.assign({ cols, rows: keep, at: at || serverTimestamp() }, of > keep.length ? { all: of } : {}));
 }
 // Called when the tab opens: load the parent names, then the cached snapshots (first time only), and draw.
+// The first time, the loading card of the Advertising pages (ads/ads-loading.js) stands in the page's place, with this page's words;
+// a Refresh never shows it, because the last snapshot stays on screen meanwhile.
 async function ensureAge() {
-  // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
-  // load them so this tab shows the same names, not the raw Amazon product string.
-  await loadParentNames();
-  await loadManualParents();
-  if (AGE_LOADED) return renderAge();
-  ageMsg('Loading the last snapshot…');
-  await loadAgeCache();
-  ageMsg('');
+  if (AGE_F) AGE_F.read();                                          // a link, a refresh, the Back button: the view it names
+  const first = !AGE_LOADED;
+  ageLoading(first ? 0 : -1);
+  try {
+    // Parent names corrected by hand live in Listing audit (parentnames + manually-added parents);
+    // load them so this tab shows the same names, not the raw Amazon product string.
+    await loadParentNames();
+    await loadManualParents();
+    if (!AGE_LOADED) {
+      ageLoading(1);
+      ageMsg('Loading the last snapshot…');
+      await loadAgeCache();
+      ageMsg('');
+    } else if (Object.keys(AGE_UNREAD).length) await loadAgeCache(Object.keys(AGE_UNREAD));
+  } finally { ageLoading(-1); }                                     // gone before the page draws, or says what failed
   renderAge();
+}
+// done: how many of the two reads are in; -1: the card goes. Only a look: without it the page says its words as before.
+function ageLoading(done) {
+  try {
+    if (done < 0) adsLoadOff('age');
+    else adsLoadOn('age', { words: ['Opening your inventory age', 'How long each product has been at Amazon', 'table'], after: '.ag-toolbar', steps: adsLoadSteps(['Product names', 'The last stock reports'], done) });
+  } catch (e) { /* the page's own words say it */ }
 }
 
 /* ----- Refresh (both brands) ----- */
@@ -164,10 +204,13 @@ $('ageGo').onclick = async () => {
       const cols = done.ageCols || [], rows = done.rows || [];
       if (!rows.length) throw new Error(ageEmptyWhy(brand));          // the last good figures and their time stay, here and as saved
       const asked = c.at && !isNaN(Date.parse(c.at)) ? new Date(c.at) : null;
-      AGE[brand] = { cols, rows, at: asked || new Date() };
+      AGE[brand] = { cols, rows, at: asked || new Date(), left: Math.max(0, (Number(done.total) || 0) - rows.length) };
+      delete AGE_UNREAD[brand];
       if (asked && c.shared) shared.push(`${asked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${BRAND_NAME[brand]})`);
-      await saveAgeCache(brand, cols, rows, asked);
-      renderAge();
+      renderAge();                                                  // drawn first: a save that fails does not hide new figures
+      try { await saveAgeCache(brand, cols, rows, asked, Number(done.total) || 0); } catch (e) {
+        failed.push(`${BRAND_NAME[brand]}: the new figures are on this screen but were not saved, so the next visit shows the ones before (${saveErrWhy(e)})`);
+      }
     } catch (e) { failed.push(`${BRAND_NAME[brand]}: ${e.message || e}`); }
   }
   AGE_LOADED = true;
@@ -185,7 +228,8 @@ $('ageGo').onclick = async () => {
 };
 
 // Toolbar events: typing in the filter or changing the brand redraws; the two view buttons switch the view.
-$('ageFilter').addEventListener('input', renderAge);
+// (the search waits until the typing stops: the whole page was drawn again at every key)
+{ let t = 0; $('ageFilter').addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderAge, 200); }); }
 $('ageBrandView').addEventListener('change', renderAge);
 $('ageViewParent').onclick = () => { AGE_VIEW = 'parent'; renderAge(); };
 $('ageViewChild').onclick = () => { AGE_VIEW = 'child'; renderAge(); };
@@ -202,6 +246,27 @@ $('ageFocusSeg').addEventListener('click', e => {
   if (b) { AGE_FOCUS = b.dataset.f; renderAge(); }
 });
 
+/* THE FILTERS IN THE ADDRESS, and as saved views (2 Jan 2027, as on the Advertising pages: core/page-kit.js pkFilters): "#age?brand=CPC&view=child&show=year".
+ * A link opens the same view; only what is not the default stands in it. Something the page does not know falls back to the default. */
+const AGE_F_DEF = { brand: 'ALL', view: 'parent', show: 'all', by: '_t', dir: 'down' };
+const AGE_F = typeof pkFilters === 'function' ? pkFilters('age', {
+  get: () => ({ brand: $('ageBrandView').value, q: $('ageFilter').value.trim(), view: AGE_VIEW, show: AGE_FOCUS, by: AGE_SORT.k, dir: AGE_SORT.dir > 0 ? 'up' : 'down' }),
+  set: (o, reset) => {
+    if ('brand' in o || reset) $('ageBrandView').value = ['SP', 'CPC'].includes(o.brand) ? o.brand : 'ALL';
+    if ('q' in o || reset) $('ageFilter').value = String(o.q || '');
+    if ('view' in o || reset) AGE_VIEW = o.view === 'child' ? 'child' : 'parent';
+    if ('show' in o || reset) AGE_FOCUS = ['aged', 'year', 'healthy'].includes(o.show) ? o.show : 'all';
+    if ('by' in o || 'dir' in o || reset) AGE_SORT = { k: String(o.by || '_t'), dir: o.dir === 'up' ? 1 : -1 };
+  },
+  def: AGE_F_DEF, views: 'ageViews', redraw: () => renderAge(),
+}) : null;
+// Another view's link, followed while this page is open (as on Budgets, ads/budgets.js): the whole view it names, and nothing of the one before.
+window.addEventListener('hashchange', () => {
+  if (!AGE_F || !AGE_LOADED || TAB_NOW !== 'age' || $('paneAge').classList.contains('hide') || tabFromHash() !== 'age') return;
+  AGE_F.set(Object.assign({}, AGE_F_DEF, pkHashGet('age')), true);
+  renderAge();
+});
+
 // The colour an age bucket wears, by its first day, green → red: ag-b0 0-90 … ag-b5 456+ (styles.css, INVENTORY AGE).
 function ageBucketCls(c) {
   const r = ageRange(c), d = r ? r[0] : 0;
@@ -214,13 +279,25 @@ const ageEsc = s => String(s == null ? '' : s)
   .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const agePct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
+// A snapshot older than this many days wears amber, here and in the dot beside the title (runtime/ppc-layout.js stockState).
+const AGE_OLD_DAYS = 7;
+// What the dot says of this page: each brand on screen, its report's day and time in words, whether it is old, and whether it could not be read (lost).
+// null until the kept ones are read.
+function ageReports() {
+  if (!AGE_LOADED) return null;
+  const pick = $('ageBrandView').value;
+  return (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).map(b => {
+    const at = AGE[b] && AGE[b].at;
+    return { name: BRAND_NAME[b], lost: !at && b in AGE_UNREAD, day: at ? at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '', at: at ? ageStamp(at) : '', old: !!at && Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5 };
+  });
+}
 // The meta line's right side: when each brand on screen was last pulled; amber once older than a week.
 function renderAgeWhen(pick) {
   const list = pick === 'ALL' ? ['SP', 'CPC'] : [pick];
   $('ageWhen').innerHTML = list.map(b => {
     const at = AGE[b] && AGE[b].at;
-    if (!at) return `<span>${BRAND_NAME[b]}: no snapshot yet</span>`;
-    const old = Date.now() - at.getTime() > 7 * 864e5;
+    if (!at) return `<span>${BRAND_NAME[b]}: ${b in AGE_UNREAD ? 'could not be read' : 'no snapshot yet'}</span>`;
+    const old = Date.now() - at.getTime() > AGE_OLD_DAYS * 864e5;
     const t = ageStamp(at);
     return `<span class="${old ? 'is-old' : ''}" title="${ageEsc(at.toLocaleString())}">${BRAND_NAME[b]} updated <b>${t}</b></span>`;
   }).join('  ·  ');
@@ -234,19 +311,29 @@ function renderAge() {
   $('ageViewChild').classList.toggle('on', AGE_VIEW === 'child');
   $('ageFocusSeg').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === AGE_FOCUS));
 
+  if (AGE_F) AGE_F.write();
+
   // --- which brands; the first-run card when nothing is cached yet ---
   const pick = $('ageBrandView').value;
   renderAgeWhen(pick);
   const brands = (pick === 'ALL' ? ['SP', 'CPC'] : [pick]).filter(b => AGE[b]);
+  // --- what could not be read, with "Try again": in the page's place when nothing else is there, else over the figures ---
+  const lost = ageLost(pick), say = lost.length ? pkUnread(lost) : '', aloud = say ? pkAloud('age', say) : '';      // (read aloud once, not at every filter)
+  $('ageUnread').classList.toggle('hide', !lost.length);
+  $('ageUnread').innerHTML = !lost.length ? '' : !brands.length
+    ? pkError({ title: lost.length > 1 ? 'Could not load the stock reports' : `Could not load ${lost[0].what}`, why: [...new Set(lost.map(x => x.why))].map(w => w.charAt(0).toUpperCase() + w.slice(1) + '.').join(' '), retry: pkRetry('age', ageAgain) })
+    : `<p class="ag-lost"${aloud}><span class="err">${pkEsc(say)}</span> The figures below are without it. ${pkRetryBtn('age', ageAgain)}</p>`;
+  $('ageCard').classList.toggle('hide', !brands.length);            // (no table to show: no empty card with its pills)
   if (!brands.length) {
     $('ageResult').classList.remove('hide');
-    $('ageKpis').innerHTML = '<div class="ag-first"><b>No snapshot yet</b>Hit “Refresh both brands” to pull the FBA '
+    $('ageKpis').innerHTML = lost.length === (pick === 'ALL' ? 2 : 1) ? '' : '<div class="ag-first"><b>No snapshot yet</b>Hit “Refresh both brands” to pull the FBA '
       + 'inventory age report from Amazon. It takes a few minutes per brand; after that the tab opens straight away.</div>';
     $('ageMix').classList.add('hide');
     $('ageMix').innerHTML = '';
     $('ageTitle').textContent = '';
     $('ageSub').textContent = '';
     $('ageTable').innerHTML = '';
+    $('ageTablePg').innerHTML = '';
     return;
   }
 
@@ -351,7 +438,10 @@ function renderAge() {
   };
   shown.sort(cmp);
 
-  AGE_RENDER = { rows: shown, defs, val };                       // remembered for the CSV export
+  AGE_RENDER = { rows: shown, defs, val, brands, cols, stamp, q, by: sd.t };     // remembered for the CSV and the Excel file
+  // 25 rows a page, as on the Advertising pages (ads/ads-numbers.js); another view, brand, search, focus or sort starts at page 1. The boxes, the TOTAL row,
+  // the tints and the export count every row, on whatever page it is.
+  const page = adsPage('ageTable', shown.length, [AGE_VIEW, pick, q, AGE_FOCUS, sd.k, AGE_SORT.dir]);
 
   // --- boxes and age mix ---
   $('ageResult').classList.remove('hide');
@@ -365,10 +455,12 @@ function renderAge() {
     year: `${AGE_VIEW === 'parent' ? 'Parents' : 'SKUs'} holding stock over a year old`,
     healthy: `${AGE_VIEW === 'parent' ? 'Parents' : 'SKUs'} with nothing past 180 days`,
   };
+  const left = brands.reduce((t, b) => t + (AGE[b].left || 0), 0);
   $('ageTitle').textContent = TITLES[AGE_FOCUS] || TITLES.all;
   $('ageSub').textContent = `${ageNf(shown.length)} of ${ageNf(rows.length)} ${unit} · sorted by ${sd.t}`
     + `${(sd.k === AGE_SORT.k ? AGE_SORT.dir : -1) < 0 ? ', largest first' : ', smallest first'}`
-    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs' : '');
+    + (AGE_VIEW === 'parent' ? ' · click a parent to see its SKUs' : '')
+    + (left ? ` · ${ageNf(left)} SKU${left === 1 ? '' : 's'} with the fewest units did not fit and ${left === 1 ? 'is' : 'are'} not in these figures` : '');
 
   // --- build table: cell pieces ---
   const dash = '<span class="ag-dash">—</span>';
@@ -440,7 +532,7 @@ function renderAge() {
   }).join('') + '</tr></thead>';
 
   // --- build table: body (an opened parent is followed by its SKUs, largest aged first) ---
-  const body = shown.map(r => {
+  const body = shown.slice(page.from, page.to).map(r => {
     if (AGE_VIEW !== 'parent') return '<tr>' + defs.map(d => cell(r, d, false)).join('') + '</tr>';
     const open = AGE_OPEN.has(r.key);
     let h = `<tr class="ag-prow${open ? ' is-open' : ''}" data-key="${ageEsc(r.key)}" tabindex="0" aria-expanded="${open}">`
@@ -462,7 +554,7 @@ function renderAge() {
   });
   stamp(all);
   const foot = shown.length ? '<tfoot><tr>' + defs.map((d, i) => {
-    if (i === 0) return '<td class="frz">TOTAL</td>';
+    if (i === 0) return `<td class="frz">TOTAL${page.on ? `<small class="ag-allrows">all ${ageNf(shown.length)} ${unit}</small>` : ''}</td>`;
     if (d.mix) return `<td class="ag-mixc">${mini(all)}</td>`;
     if (d.k === '_t') return `<td class="num">${tot(all)}</td>`;
     if (!d.num) return '<td></td>';
@@ -475,6 +567,7 @@ function renderAge() {
       ? `No ${unit} match${q ? ` “${ageEsc(q)}”` : ''}${AGE_FOCUS !== 'all' ? ' in this focus — pick “All stock” above' : ''}.`
       : `No ${unit} in this snapshot.`) + '</td></tr>';
   $('ageTable').innerHTML = head + '<tbody>' + (body || empty) + '</tbody>' + foot;
+  adsPager('ageTable', shown.length, unit, renderAge);
 
   // --- events: click a header to sort by it (a second click flips it); click a parent row to open its SKUs ---
   $('ageTable').querySelectorAll('thead th[data-k]').forEach(th => {
@@ -628,3 +721,22 @@ $('ageCsv').onclick = () => {
   a.click();
   URL.revokeObjectURL(a.href);
 };
+
+/* Download Excel (2 Jan 2027): what the table shows, every page of it, as the Advertising pages make theirs (core/page-kit.js pkExport): a Summary, the
+ * parents, and the SKUs under them (the SKUs alone in the Child ASINs view). The CSV stays as it was. */
+function ageXlSpec() {
+  const R = AGE_RENDER;
+  if (!R.rows.length) return null;
+  const parent = AGE_VIEW === 'parent', skus = parent ? R.rows.flatMap(r => r.kids.map(k => R.stamp({ ...k }))) : R.rows;
+  const figs = [['Available', 'int', r => r.available || 0], [`Total aged ${AGED_FROM}+`, 'int', r => r._t], ['Over a year old', 'int', r => r._y], ['Est. storage $', 'money', r => r.storage || 0]]
+    .concat(R.cols.map(c => [prettyAge(c), 'int', r => r.age[c] || 0]));
+  const brand = ['Brand', 'text', r => BRAND_NAME[r.brand]], name = ['Product', 'text', r => r.product || null];
+  const sheets = [pkSheet('SKUs', [['SKU', 'text', r => r.sku], ['ASIN', 'text', r => r.asin || null], ['Parent ASIN', 'text', r => r.parent || null], brand, name, ...figs], skus)];
+  if (parent) sheets.unshift(pkSheet('Parents', [['Parent ASIN', 'text', r => r.parent], brand, ['SKUs', 'int', r => r.children], name, ...figs], R.rows));
+  const sum = f => skus.reduce((t, r) => t + (f(r) || 0), 0), left = R.brands.reduce((t, b) => t + (AGE[b].left || 0), 0);
+  return { page: 'Inventory Age', brand: R.brands.map(b => BRAND_NAME[b]).join(' + '), winNote: 'No date window: the stock on the day of each report',
+    sources: R.brands.map(b => [`${BRAND_NAME[b]}'s stock report`, AGE[b].at ? ageStamp(AGE[b].at) : '']),
+    filters: [['Search', R.q], ['Show', { aged: `Aged ${AGED_FROM}+`, year: 'Over a year', healthy: 'Healthy only' }[AGE_FOCUS] || ''], ['Sorted by', R.by]],
+    totals: figs.slice(0, 4).map(([h, t, f]) => [h, sum(f), t]), sheets, note: left ? `${ageNf(left)} SKUs with the fewest units did not fit when the report was saved and are not in this file` : '' };
+}
+if (typeof pkExportReg === 'function') pkExportReg('age', ageXlSpec);

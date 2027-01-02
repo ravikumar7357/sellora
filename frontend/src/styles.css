@@ -8106,6 +8106,9 @@
   #paneAge .ag-empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
   /* The first-run card, before any snapshot exists. */
   #paneAge .ag-boxes .ag-first{grid-column:1/-1;padding:22px 20px;border:1px dashed var(--line);border-radius:var(--r-card);background:var(--card);color:var(--muted)}
+  #paneAge .ag-wrap{scroll-margin-top:130px}                       /* another page of rows: back to the first one, clear of the bar */
+  #paneAge .ag-allrows{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+  #paneAge .ag-lost{margin:0 0 12px;color:var(--muted);font-size:13px;line-height:1.6}
   #paneAge .ag-first b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
   @media (max-width:1240px){#paneAge .ag-boxes{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:860px){

@@ -2734,8 +2734,8 @@ html.sx-on body.sx-ads .main #tdyMain>.atg-line{margin:-8px 2px 14px}
  * so the shared rules above do not reach them: these rules give the same parts the same look, and every one of them starts at #paneAge. No other page is touched,
  * and with the layout off the page is as it was. */
 html.sx-on body.sx-ads #paneAge{--ag-glow:0}
-html.sx-on body.sx-ads #paneAge .ag-meta{display:none}   /* the page's name is its title; the brands' times stand under the bar */
-/* ---- the bar, and the two lines under it ---- */
+html.sx-on body.sx-ads #paneAge .ag-meta{display:none}   /* the page's name is its title; the dot beside it says the brands' times */
+/* ---- the bar, and the line under it ---- */
 html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg{height:36px;box-sizing:border-box;padding:3px;border:0;border-radius:var(--r-ctl);background:var(--chip)}
 html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg .segbtn{min-height:30px;padding:0 12px;border-radius:var(--r-sm);font-size:13px;background:transparent}
 html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg .segbtn:is(.on,.on:hover){background:var(--raise);color:var(--brand-ink);box-shadow:var(--sh-1)}
@@ -2744,12 +2744,9 @@ html.sx-on body.sx-ads #paneAge .sx-bar #ageGo:not(:disabled){background:var(--l
 html.sx-on body.sx-ads #paneAge .sx-bar #ageGo:not(:disabled):hover{background:var(--lime-hi)}
 html.sx-on body.sx-ads #paneAge .sx-bar #ageGo:disabled{opacity:1;color:var(--muted)}
 html.sx-on body.sx-ads #paneAge .sx-bar #ageGo .spin{border-color:var(--line);border-top-color:var(--brand)}
-html.sx-on body.sx-ads #paneAge .sx-menu>#ageCsv{width:100%;height:36px;justify-content:flex-start;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:13.5px;font-weight:400}
-html.sx-on body.sx-ads #paneAge .sx-menu>#ageCsv:hover{background:var(--hover)}
+html.sx-on body.sx-ads #paneAge .sx-menu>:is(#ageCsv,#ageXl){width:100%;height:36px;justify-content:flex-start;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:13.5px;font-weight:400}
+html.sx-on body.sx-ads #paneAge .sx-menu>:is(#ageCsv,#ageXl):hover{background:var(--hover)}
 html.sx-on body.sx-ads #paneAge .sx-under>#ageMsg{margin:0;font-size:13px}
-html.sx-on body.sx-ads #paneAge #ageWhen{font-size:13px;color:var(--muted)}
-html.sx-on body.sx-ads #paneAge #ageWhen b{font-weight:600;color:var(--ink)}
-html.sx-on body.sx-ads #paneAge #ageWhen :is(.is-old,.is-old b){color:var(--warn-ink)}
 /* ---- the five boxes: a colour band on top, the icon in its own frame, 28 px figures ---- */
 html.sx-on body.sx-ads #paneAge .ag-boxes{gap:18px;margin-bottom:var(--sx-gap)}
 html.sx-on body.sx-ads #paneAge button.ag-box{padding:var(--sx-pad);border:var(--sx-edge) solid var(--card-line);border-radius:16px;
@@ -2800,7 +2797,7 @@ html.sx-on body.sx-ads #paneAge .ag-first{padding:24px var(--sx-pad);border:var(
   html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg{height:auto}
   html.sx-on body.sx-ads #paneAge .sx-bar .ag-seg .segbtn{min-height:36px}
   html.sx-on body.sx-ads #paneAge .sx-bar #ageGo{height:40px;padding:0 8px;justify-content:center;font-size:12.5px;line-height:15px;white-space:normal}
-  html.sx-on body.sx-ads #paneAge .sx-menu>#ageCsv{height:44px}
+  html.sx-on body.sx-ads #paneAge .sx-menu>:is(#ageCsv,#ageXl){height:44px}
   html.sx-on body.sx-ads #paneAge .ag-boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   html.sx-on body.sx-ads #paneAge button.ag-box{padding:14px}
   html.sx-on body.sx-ads #paneAge .ag-l{gap:8px}
