@@ -124,6 +124,17 @@ async function ensureAge() {
 }
 
 /* ----- Refresh (both brands) ----- */
+// A snapshot's time in words, as the meta line (renderAgeWhen) and the message below say it: "29 Dec, 14:05".
+const ageStamp = at => at.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// A REPORT WITH NO ROWS IS NOT A SNAPSHOT (2 Jan 2027). The backend answers "done" with no rows when Amazon's file is empty, and when
+// its download failed (modules/inventory/README.md, odd behaviour 2 and 3). It used to be drawn and saved over the last good
+// figures, for everybody. Now nothing is drawn or saved, and this says so: the same rule as saveStockDoc (core/stock-doc.js).
+function ageEmptyWhy(brand) {
+  const had = AGE[brand], good = !!(had && had.rows && had.rows.length);
+  return 'Amazon sent a report with no stock in it, so '
+    + (good ? `the figures${had.at ? ' of ' + ageStamp(had.at) : ' you had'} stay` : 'nothing was saved')
+    + '. Try again in a few minutes.';
+}
 // Refresh both brands: for each brand ask Amazon for a fresh ageing report, poll until it is ready, cache it
 // and redraw; failures are collected and shown at the end.
 $('ageGo').onclick = async () => {
@@ -148,6 +159,7 @@ $('ageGo').onclick = async () => {
       }
       if (!done) throw new Error('report took too long');
       const cols = done.ageCols || [], rows = done.rows || [];
+      if (!rows.length) throw new Error(ageEmptyWhy(brand));          // the last good figures and their time stay, here and as saved
       const asked = c.at && !isNaN(Date.parse(c.at)) ? new Date(c.at) : null;
       AGE[brand] = { cols, rows, at: asked || new Date() };
       if (asked && c.shared) shared.push(`${asked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${BRAND_NAME[brand]})`);
@@ -206,7 +218,7 @@ function renderAgeWhen(pick) {
     const at = AGE[b] && AGE[b].at;
     if (!at) return `<span>${BRAND_NAME[b]}: no snapshot yet</span>`;
     const old = Date.now() - at.getTime() > 7 * 864e5;
-    const t = at.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const t = ageStamp(at);
     return `<span class="${old ? 'is-old' : ''}" title="${ageEsc(at.toLocaleString())}">${BRAND_NAME[b]} updated <b>${t}</b></span>`;
   }).join('  ·  ');
 }
