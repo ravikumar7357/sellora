@@ -621,6 +621,64 @@ function pkKeys(e) {
   else if (!e.shiftKey && (at === last || !open.contains(at))) { e.preventDefault(); first.focus(); }
 }
 
+/* ---------- one window for a question (2 Jan 2027) ----------
+ * In place of the browser's own grey boxes (confirm, prompt): they cannot be styled, a phone cuts their words off, and a person who ticks "don't
+ * show again" never sees the next one. The caller waits for the answer:
+ *   if (!await pkAsk({ title: 'Delete this entry?', text: 'It is gone for everybody.', ok: 'Delete', danger: true })) return;
+ *   const typed = await pkAsk({ title: 'Unit cost', field: { label: 'US dollars', value: '5.20', mode: 'decimal', check: v => 'why it can not be that' } });
+ * → true (or the words typed, '' when left empty) once it is answered; null when it was left: Cancel, Esc, or another question in its place.
+ *   count    a very large send: the number has to be typed before the button works
+ *   danger   the button is red, and Cancel has the keyboard, so Enter alone deletes nothing
+ * Esc closes it and nothing behind it; Tab and Shift+Tab stay inside; the keyboard goes back to where it stood. */
+let PK_ASK = null;
+function pkAsk(o) {
+  if (PK_ASK) PK_ASK.end(null);
+  const F = o.field, N = o.count == null ? '' : String(o.count), opener = document.activeElement, box = document.createElement('div');
+  box.className = 'modal pk-ask';
+  box.innerHTML = `<form class="modalbox" novalidate role="${o.danger ? 'alertdialog' : 'dialog'}" aria-modal="true" aria-labelledby="pkAskT"${o.text ? ' aria-describedby="pkAskP"' : ''}>`
+    + `<h3 id="pkAskT">${pkEsc(o.title)}</h3>${o.text ? `<p id="pkAskP">${pkEsc(o.text)}</p>` : ''}`
+    + (F || N ? `<label for="pkAskI">${pkEsc(F ? F.label : `Type ${N} to go on`)}</label><input id="pkAskI" type="text" autocomplete="off" inputmode="${pkEsc(F ? F.mode || 'text' : 'numeric')}" value="${pkEsc(F && F.value != null ? F.value : '')}"`
+      + ` aria-describedby="pkAskW${F && F.hint ? ' pkAskH' : ''}">${F && F.hint ? `<small id="pkAskH" class="pk-note">${pkEsc(F.hint)}</small>` : ''}` : '')
+    + `<p id="pkAskW" class="pk-askwhy" role="alert"></p>`
+    + `<div class="pk-conf-btns"><button type="button" class="ghost" data-pkask="no">${pkEsc(o.cancel || 'Cancel')}</button><button type="submit"${o.danger ? ' class="pk-askdel"' : ''}>${pkEsc(o.ok || 'OK')}</button></div></form>`;
+  const form = box.querySelector('form'), inp = box.querySelector('input'), no = box.querySelector('[data-pkask]'), yes = box.querySelector('[type="submit"]'), why = box.querySelector('.pk-askwhy');
+  return new Promise(resolve => {
+    const keys = e => {
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
+      e.stopImmediatePropagation();                         // (a drawer or a panel behind it has an Esc of its own)
+      if (e.key === 'Escape') { e.preventDefault(); end(null); return; }
+      const f = [inp, no, yes].filter(x => x && !x.disabled), at = f.indexOf(document.activeElement), to = e.shiftKey ? at - 1 : at + 1;
+      if (at >= 0 && to >= 0 && to < f.length) return;      // the browser moves it
+      e.preventDefault();
+      f[e.shiftKey ? f.length - 1 : 0].focus();
+    };
+    const end = v => {
+      if (!PK_ASK || PK_ASK.box !== box) return;
+      PK_ASK = null;
+      window.removeEventListener('keydown', keys, true);
+      box.remove();
+      try { if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true }); } catch (e) { /* drawn again meanwhile */ }
+      resolve(v);
+    };
+    PK_ASK = { box, end };
+    if (N) { yes.disabled = true; inp.addEventListener('input', () => { yes.disabled = inp.value.replace(/[\s,.]/g, '') !== N; }); }
+    if (F) inp.addEventListener('input', () => { why.textContent = ''; });
+    no.addEventListener('click', () => end(null));
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (yes.disabled) return;
+      const v = F ? inp.value.trim() : true, bad = F && F.check ? F.check(v) : '';
+      if (bad) { why.textContent = bad; inp.focus(); return; }
+      end(v);
+    });
+    window.addEventListener('keydown', keys, true);
+    document.body.appendChild(box);
+    const first = inp || (o.danger ? no : yes);
+    first.focus();
+    if (F && inp.select) inp.select();
+  });
+}
+
 /* ---------- where it runs: one row per campaign × ad group, from the caches ---------- */
 // The ten figures, each for the window and the last 7 days. Derived ones only from figures that exist.
 const PK_FIGS = [['i', 'Impr.', 'int'], ['c', 'Clicks', 'int'], ['ctr', 'CTR', 'pct'], ['sp', 'Spend', 'money'], ['s', 'Ad sales', 'money'],
