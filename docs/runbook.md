@@ -12,8 +12,8 @@ empty there. If they differ, the page's saves are refused after the switch. The 
 (`lads:put`, "By product") sends the read key and no sign-in, so it only works where `WRITE_KEY` is empty (or equal to
 `API_KEY`) and `REQUIRE_SIGNIN` is not 1 — as on Apps Script today. Every other save checks the same two settings.
 
-**`AMAZON_WRITES` stays `0` on the test server** (and on every PC; on the shared droplet all three switches are forced
-to `0` in `infra/server/docker-compose.yml`, so `.env` cannot turn them on). Batch 10's listing writes (`limg:patch`,
+**`AMAZON_WRITES` stays `0` on the test server** (and on every PC; on the shared droplet `AMAZON_WRITES` and `MAIL_OUT` are forced
+to `0` in `infra/server/docker-compose.yml`, and `TIMERS` to `1`, so `.env` cannot change them). Batch 10's listing writes (`limg:patch`,
 `lfix:patch`, `lcreate:put`, `lfeed:send`) then run Amazon's check only and answer "Amazon writes are off on this server
 … was not sent." `AMAZON_WRITES=1` is set on live only, on the day those routes go live, by the rule in
 docs/ownership.md ("Batch 10 — the go-live rule"): ONE agreed test SKU through each route once, checked on Amazon,
@@ -165,6 +165,8 @@ limits and report quotas). The command enforces these rules; `--force` skips the
 | budgets (23 Dec 2026): each campaign's daily budget and spend, every night; new here, no Apps Script twin and no parity (`docs/fill-listing.md`) | `sellora adsjobs budgets` · `sellora adsjobs budgets --until-done` · `sellora adsjobs budgets --reset` |
 | today (24 Dec 2026): Today's list and the Campaign builder's ready words, every night; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs today` · `sellora adsjobs today --reset` (made now) |
 | weeksave (25 Dec 2026): last night's figures saved into the weekly store before anybody opens a page; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs weeksave --reset` (now; while it is not switched on: a look, nothing saved) |
+| nightlysales (2 Jan 2027): the products' sales from Sellora's own orders, in the morning and after the US day; no Amazon call (`docs/fill-listing.md`, switch 2) | `sellora adsjobs nightlysales --until-done` (a side run while it is not switched on) · `sellora adsjobs nightlysales --reset` (a fresh pass now) · `sellora parity --side batch-sales-2` |
+| figures (2 Jan 2027): Sellora's figures against Amazon's, once a day, and a look at the live feed every 10 minutes; new here, no Apps Script twin, no parity, no Amazon call (`docs/fill-listing.md`) | `sellora adsjobs figures` (the live feed now) · `sellora adsjobs figures --reset` (and the comparison, now) |
 | live, first (once): Apps Script's own `LIVE_ADS_*` / `LIVE_ADSB_*` into its side state (no Apps Script route shows them: editor → Project Settings → Script properties) | `sellora adsjobs state:copy LIVE_ADS_SP --side`, paste, Ctrl-D; the same for `LIVE_ADS_CPC`, `LIVE_ADSB_SP`, `LIVE_ADSB_CPC`. Without them a live side run is refused (unless `--force`) |
 | live: one run now (in a quiet gap) · a fresh months pass, then a run in each quiet gap until it is done | `sellora adsjobs live` · `sellora adsjobs live --reset --until-done` (`--until-done` waits for each gap, the first one too: a check a minute, at most 30 minutes) |
 | lm (batch 12a): one tick now · a fresh full pass now (`lmRunNow`), then a tick every 10 minutes until it, and (after 13:00) the day's A+ read, are done · A+ now (`lmAplusNow`) | `sellora adsjobs lm` · `sellora adsjobs lm --reset --until-done` · `sellora adsjobs lm --aplus-now` (after the gate above: run it once Apps Script's latest full pass has finished, best after 13:30 so its A+ read of the day is done too) |
@@ -468,7 +470,8 @@ Sellora asks Amazon for the orders report itself (read-only, with the brand's SP
    SP then CPC (about 24 reports per brand; roughly 1–2 minutes each). It keeps its place: if it stops, run it again and
    it carries on. The details say `history: done: N order lines, 2025-01-01 → <today>` for each brand when finished.
 3. **Then every hour** (`TIMERS=1`) or by hand `sellora erp-copy`: the last 20 Pacific days are pulled again every 6 hours
-   (`rolling: N order lines, …`); in between, `same: next pull after …`.
+   (`rolling: N order lines, …`); in between, `same: next pull after …`. Once `nightlysales` is switched on, also at the first hourly run after
+   US midnight.
 4. **Check:** compare one month of `sellora.orders` with old Sellora for both brands, e.g. in the SQL editor
    `select brand, day_pt, count(*), sum(units), sum(revenue) from sellora.orders where day_pt >= '2026-11-01' group by 1, 2 order by 1, 2;`
    against old Sellora's daily sales page for the same days.
@@ -589,6 +592,10 @@ on new Sellora, and a call with only the publishable key answers "permission den
 - Frontend container: `GET /healthz` → `ok`.
 - Jobs (once there are any): `select * from sellora.job_runs order by started_at desc limit 50;`
   `failed` = the job threw. `kept_old` = the source answered with nothing, so the last good copy was kept.
+- **A job with a fixed hour that the server missed** (a deploy or a restart at that very moment: `jobRunsTrim`, `ent`, the three
+  reimbursement jobs) runs later the same day, once, about 5 minutes after the server is back: its row says `via: late` under
+  `details`. Two such jobs run one after the other. Not started again: a job that had already begun at its hour, also when it
+  failed or a restart cut it off (run that one by hand). A job that never ran on the server waits for its hour.
 - **`job_runs` is trimmed** (job `jobRunsTrim`, every day at 03:00 India time, only with `TIMERS=1`): rows older than
   `JOB_RUNS_KEEP_DAYS` days go (not set = 30; a whole number from 7 to 3650 — anything else is ignored, 30 is used and
   the log says so). **Never deleted: a row still `running`, and the newest row of each job** (so a job that runs once
@@ -692,6 +699,15 @@ sudo ls -lh /opt/sellora/logs
 `df` must show at least 3 GB under "Avail". `diff` shows what will change: if it shows anything besides the known changes of the file, stop and ask. The
 deploy ends with `deployed …`, and the last line lists two files. To go back: put the two `.before` files in place and run the deploy line again.
 
+**The `sellora` command** is copied in the same way, on its own, and needs no deploy: `scp infra/server/sellora <user>@<droplet>:/tmp/`, then
+
+```
+sudo cp /opt/sellora/sellora /opt/sellora/sellora.before
+sudo install -m 755 -o root -g root /tmp/sellora /opt/sellora/sellora
+sudo sed -i 's/\r$//' /opt/sellora/sellora
+sudo /opt/sellora/sellora health
+```
+
 ## Secrets — names only (values never in git, chat or logs)
 
 **On the droplet only**, in `/opt/sellora/.env` (mode 600, root only), typed on the server (infra/server/README.md, step 8). No PC has these values. The names are
@@ -729,15 +745,15 @@ match the key in `~deploy-sellora/.ssh/authorized_keys` on the droplet. **How to
 **No new droplet and no Caddy** (the team's decision, 9 Dec 2026). Sellora runs on the shared Ridhi droplet
 (`143.244.134.189`, 4 GB) in `/opt/sellora`, added exactly the way Flowmerce and Creator Setu were: two containers
 (`sellora-backend`, `sellora-frontend`) with no published port, on the shared `edge` network, behind the shared front
-door (nginx in `/opt/edge`). Sellora has its **own subdomain** and its own front-door file (`conf.d/sellora.conf`):
-the page at `/`, the backend at `/backend/` (`/backend/health`, `/backend/exec?…`), request bodies up to **16 MB**
-(`limg:upload`: a 10 MB picture is ≈ 13.4 MB of base64; the backend's own limit is 16 MB), `/backend/events` never
-buffered, and no query values in the access log.
+door (nginx in `/opt/edge`). Sellora lives **under the ERP's own address**: the page at
+`https://erp.ridhiblockprint.info/sellora/`, the backend at `https://erp.ridhiblockprint.info/sellora/backend/` (`…/health`,
+`…/exec?…`). The front door needs request bodies up to **16 MB** (`limg:upload`: a 10 MB picture is ≈ 13.4 MB of base64; the
+backend's own limit is 16 MB), `…/events` never buffered, and no query values in the access log.
 
 Everything — the files, who does what and in which order, going back — is in **`infra/server/README.md`** (the setup
 guide). In short: `deploy-sellora.sh <test-|live-commit>` pulls both images from ghcr.io, starts them, waits until both
 are healthy and goes back to the last good tag if not; the `deploy-sellora` login's key can run only that script; the
-three switches are forced to 0 and the ERP's database keys forced empty in `infra/server/docker-compose.yml`.
+three switches are forced in `infra/server/docker-compose.yml` (`AMAZON_WRITES` and `MAIL_OUT` to 0, `TIMERS` to 1).
 Nothing of Sellora's ever installs software, touches the firewall or certificates, reboots, or touches another
 project's folder.
 

@@ -337,6 +337,7 @@ export const SIDE_BATCHES: Record<string, string[]> = {
   'batch-13b': ['v2_weekly', 'v2_dailyAsin', 'v2_adsAsin', 'v2_adsAsinDay'],
   'batch-13c': ['matchBiz', 'matchAds'],                    // matchTick (13c): cumulative — a side copy starts from the mirror's
   'batch-13c-biz': ['matchBiz'],                            // the sales part alone (timer matchbiz, 21 Dec): the first cache built from Amazon
+  'batch-sales-2': ['daily', 'weekly', 'dailyAsin', 'v2_weekly', 'v2_dailyAsin'],   // the sales halves of nightly + v2, from Sellora's own orders (timer nightlysales, 2 Jan 2027)
   'batch-13d': ['adEntities', 'stSettled', 'stRecent', 'tgtSettled', 'tgtRecent', 'plcSettled', 'plcRecent'],   // entTick, decTick (the Ads store)
   // PPC from Amazon (21 Dec 2026, docs/fill-listing.md): one group per timer, checked before that timer's switch
   'batch-13d-ent': ['adEntities'],                          // entTick alone (step 1), after `sellora adsjobs ent`

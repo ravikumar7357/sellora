@@ -1,5 +1,5 @@
 /* ================= ADVERTISING · INVENTORY GUARD: ad actions from stock (2 Dec 2026) =================
- * Screen: Advertising › 3 · Plan › Inventory Guard (tab 'invguard', pane paneInvguard; core/nav.js calls ensureInvGuard). It
+ * Screen: Inventory › Stock › Inventory Guard (tab 'invguard', pane paneInvguard; core/nav.js calls ensureInvGuard). It
  * comes with Search Term Analysis's right (TAB_INHERIT invguard: 'st'). Cards in Search Term Analysis's look, each ending in an
  * action — Apply (through the existing Apply path, only when its switches allow it), Send to review, the bulk file — a product
  * table, a 14-day forecast and a drawer per product.
@@ -274,15 +274,17 @@ const igDays = c => (c == null ? '—' : !isFinite(c) ? 'no sales in the window'
 const igVel = v => (v == null ? '—' : v < 10 ? v.toFixed(1) : String(Math.round(v)));
 const igParent = a => { try { return (WEEKLY.rows[a] && WEEKLY.rows[a].parent) || wParentOf(a) || a; } catch (e) { return a; } };
 const igTitle = a => { try { return wTitle(a) || ''; } catch (e) { return ''; } };
-// Old stock (Inventory Age): units 181+ days old for the product's SKUs, when the age snapshot is readable.
+// Old stock: units 181+ days old for the product's SKUs, when the age snapshot is readable. Counted by Inventory Age's own rule (agedColsOf) since
+// 2 Jan 2027: a list of day numbers stood here, and a bucket it did not know (366 to 455, 456 and more) was left out.
 function igAge(S, b, p) {
   const A = (S.age || {})[b];
   if (!A || !A.rows) return null;
+  const cols = agedColsOf(A.cols || []);
   let old = 0, any = false;
   A.rows.forEach(r => {
     if (!p.skus.includes(r.sku)) return;
     any = true;
-    Object.entries(r.age || {}).forEach(([col, u]) => { if (/181|271|365|^(?:[2-9]\d\d)|over/i.test(col)) old += Number(u) || 0; });
+    cols.forEach(c => { old += Number((r.age || {})[c]) || 0; });
   });
   return any ? { old } : null;
 }

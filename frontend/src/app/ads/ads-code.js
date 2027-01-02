@@ -1,5 +1,6 @@
 /* ================= ADS · CODE: the Advertising pages bring part of their code when the first one opens (24 Dec 2026) =================
- * Screens: every page of the Advertising menu, on its first opening after the app has loaded. No other page.
+ * Screens: every page of the Advertising menu, and the pages of another menu that its heading names in data-ads (Inventory Guard,
+ * under Inventory since 2 Jan 2027), on the first opening after the app has loaded. No other page.
  * WHY: all of Sellora is one page, and every screen's code came with it, so somebody who only works in Sales or Listing still
  * waited for Advertising's. Now the files named in src/app/LATER are not in the page: the build puts them in one file beside it
  * (public/sellora-later-<fingerprint>.js, scripts/later.js), and this file fetches and runs it the first time an Advertising
@@ -31,9 +32,11 @@
 function adsCodeState() {
   return adsCodeState.s || (adsCodeState.s = { st: 'out', p: null, want: '', why: '', shown: '', el: null, failed: false });
 }
-// Is it a page of the Advertising menu? The menu's own list (core/nav.js NAV_GROUPS, read off the markup): a new page is in it by being in the menu.
+// Is it an Advertising page? The menu's own list (core/nav.js NAV_GROUPS, read off the markup): a new page is in it by being in the menu.
+// A page that stands in another menu but runs on Advertising's code is named on that menu's heading (data-ads="invguard").
 function adsCodeTab(tab) {
-  try { const g = NAV_GROUPS.find(x => x.key === 'ads'); return !!g && g.tabs.includes(tab); } catch (e) { return false; }
+  const named = g => ((g.head && g.head.dataset && g.head.dataset.ads) || '').split(',').includes(tab);
+  try { return !!tab && NAV_GROUPS.some(g => (g.key === 'ads' ? g.tabs.includes(tab) : named(g))); } catch (e) { return false; }
 }
 // Is the code that comes later in the page? Also true when the build left nothing for later.
 function adsCodeIn() {
@@ -130,7 +133,7 @@ function adsCodeFailed(tab) {
 /**
  * showTab asks, for every page, just before its loader: must it wait for its code? True: the fetch is started (once), the
  * page is closed again with the loading card in its place, and showTab is called again for the page on screen when the code
- * is in. False (any page once the code is in, and every page outside Advertising): a card left by a page that waited goes.
+ * is in. False (any page once the code is in, and every page that is not Advertising's): a card left by a page that waited goes.
  */
 function adsCodeWait(tab) {
   if (!adsCodeWaits(tab)) { adsCodeClear(); return false; }

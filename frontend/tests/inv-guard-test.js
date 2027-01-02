@@ -251,6 +251,25 @@ if (require.main === module) (async () => {
   Dm.run('igDemoSet(false)');
   ok('…"Back to real data" drops the demo stores', Dm.run('IG.demoS') === null && Dm.run('IG.demo') === false);
 
+  console.log('== old stock: the same number as Inventory Age (2 Jan 2027) ==');
+  {
+    // three sets of buckets Amazon's report has had or may have; the last ships wide and narrow ones of the same days side by side
+    const SETS = [
+      ['0-90 … 365 and more', { 'inv-age-0-to-90-days': 9, 'inv-age-91-to-180-days': 8, 'inv-age-181-to-270-days': 7, 'inv-age-271-to-365-days': 6, 'inv-age-365-plus-days': 5 }, 18],
+      ['0-90 … 456 and more', { 'inv-age-0-to-90-days': 9, 'inv-age-91-to-180-days': 8, 'inv-age-181-to-330-days': 7, 'inv-age-331-to-365-days': 6, 'inv-age-366-to-455-days': 5, 'inv-age-456-plus-days': 4 }, 22],
+      ['wide and narrow at once', { 'inv-age-0-to-90-days': 9, 'inv-age-91-to-180-days': 8, 'inv-age-181-to-330-days': 7, 'inv-age-181-to-270-days': 4, 'inv-age-271-to-330-days': 3, 'inv-age-331-to-365-days': 6, 'inv-age-366-to-455-days': 5, 'inv-age-456-plus-days': 4 }, 22],
+    ];
+    const G0 = app();
+    SETS.forEach(([name, age, want]) => {
+      const cols = Object.keys(age), rows = [{ sku: 'S1', age }, { sku: 'S2', age }, { sku: 'OTHER', age }];
+      const guard = G0.run(`igAge({ age: { SP: ${JSON.stringify({ cols, rows })} } }, 'SP', { skus: ['S1', 'S2'] }).old`);
+      // Inventory Age's own figure: its buckets that do not overlap, those of the table's "Total aged 181+" column
+      const own = G0.run(`(cs => 2 * cs.filter(c => ageRange(c)[0] >= AGED_FROM).reduce((s, c) => s + (${JSON.stringify(age)})[c], 0))(totalCols(${JSON.stringify(cols)}))`);
+      ok(`${name}: ${2 * want} old units on both pages`, guard === 2 * want && own === 2 * want, [guard, own]);
+    });
+    ok('no report, or none of its SKUs in it: nothing is said', G0.run(`[igAge({ age: {} }, 'SP', { skus: ['S1'] }), igAge({ age: { SP: { cols: [], rows: [{ sku: 'X', age: {} }] } } }, 'SP', { skus: ['S1'] })].every(x => x === null)`));
+  }
+
   console.log('== 5. the page and its wiring ==');
   // The lists are closed until one is opened, one at a time (22 Dec 2026): every card's list in turn, its two smaller ones open too.
   const LISTS = ['oos', 'fc', 'low', 'back', 'ready', 'over', 'camp'];
@@ -350,7 +369,7 @@ if (require.main === module) (async () => {
   const html = fs.readFileSync(path.join(ROOT, 'src', 'index.html'), 'utf8'), nav = fs.readFileSync(path.join(APP, 'core', 'nav.js'), 'utf8');
   const inherit = new Function(nav.slice(nav.indexOf('const TAB_INHERIT'), nav.indexOf(';', nav.indexOf('const TAB_INHERIT')) + 1) + '\nreturn TAB_INHERIT;')();
   ok('invguard inherits Search Term Analysis\'s right; its title; its loader', inherit.invguard === 'st' && /invguard: 'Inventory Guard'/.test(nav) && /which === 'invguard'\) ensureInvGuard\(\)/.test(nav));
-  ok('the menu: 3 · Plan holds Inventory Guard, then Deal Calendar', /<div class="navcol-h num">Plan<\/div>\r\n\s*<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>\r\n\s*<a id="tabDeals" class="nav" href="#deals">Deal Calendar<\/a><\/div>/.test(html));
+  ok('the menu: Inventory holds Inventory Age, then Inventory Guard (moved from Advertising › Plan, 2 Jan 2027)', /<a id="tabAge" class="nav" href="#age">Inventory Age<\/a>\r\n\s*<a id="tabInvguard" class="nav" href="#invguard">Inventory Guard<\/a>\r\n/.test(html));
   const ORDER = fs.readFileSync(path.join(APP, 'ORDER'), 'utf8').split(/\r?\n/);
   ok('ORDER: ads/inv-guard.js after the Dayparting files; LF; the name in one constant', ORDER.indexOf('ads/inv-guard.js') === ORDER.indexOf('ads/daypart-demo.js') + 1
     && !/\r/.test(fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8')) && /const IG_NAME = 'Inventory Guard';/.test(fs.readFileSync(path.join(APP, 'ads', 'inv-guard.js'), 'utf8')));

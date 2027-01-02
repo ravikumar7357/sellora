@@ -56,15 +56,13 @@ test('compose: two services, no published port, on the external edge network, th
   assert.match(fe, /test: \["CMD", "wget", "-q", "-O", "\/dev\/null", "http:\/\/127\.0\.0\.1:8080\/healthz"\]/);
 });
 
-test('listing from Amazon (docs/fill-listing.md): TIMERS forced to 1 with the reason; health warns on writes / mail and on MIRROR_SKIP names outside the listing caches', () => {
+test('listing from Amazon (docs/fill-listing.md): TIMERS forced to 1 with the reason; health warns on writes / mail and on MIRROR_SKIP names the rules do not allow', () => {
   const be = service('sellora-backend');
   assert.match(be, /# TIMERS = 1 \(19 Dec 2026, reviewed: "listing from Amazon", docs\/fill-listing\.md\)/);
   const c = read('infra', 'server', 'sellora');
   assert.match(c, /for \(const k of \["AMAZON_WRITES", "MAIL_OUT"\]\) if \(s\[k\] !== "0"\)/);
-  const m = c.match(/const LISTING = (\[[^\]]*\]);/);
-  assert.ok(m, 'health names the listing caches');
-  assert.equal(JSON.parse(m[1]).length, 6, 'the six listing caches (backend/test/listing-fill.test.ts checks they match the code)');
-  assert.match(c, /WARNING {5}MIRROR_SKIP names caches outside the listing scope/);
+  assert.ok(c.includes('import("/app/dist/modules/ads/timers/agreed-names.js")'), 'health asks the running version for the allowed names (tools/health-names.test.js runs it)');
+  assert.match(c, /WARNING {5}MIRROR_SKIP names caches the rules do not allow/);
 });
 
 test('both images are Alpine (their busybox wget is what the health checks use)', () => {
