@@ -27,7 +27,7 @@ const hovEsc = s => pkEsc(s);
 if (typeof PK_PAGES !== 'undefined') {
   PK_PAGES.hov = { t: 'Overview', q: 'How did every parent do this month, and how are the new launches doing against the old products?',
     how: 'Sales, units and orders are Sellora\'s own orders for the month, by Amazon\'s day (Pacific time), from January 2025. Cancelled orders and orders sent for other channels are left out; refunds are not taken off. '
-      + 'Ad sales and ad spend are Sponsored Products per product, as Sellora reads them from Amazon every night; they are kept by day for 45 days, so only a month that lies wholly inside those days has them. An older month has them once its Advertised product report from the Ads console is uploaded. A month with neither shows a dash, never 0. '
+      + 'Ad sales and ad spend are Sponsored Products per product, as Sellora reads them from Amazon every night; they are kept by day for 45 days, and every finished month is added up and kept for good while it lies wholly inside those days. A month from before that has them once its Advertised product report from the Ads console is uploaded. A month with neither shows a dash, never 0. '
       + 'Ad sales count the orders of the 30 days after a click. Sponsored Brands and Display are not in a product\'s figures, so a parent\'s ad spend is a little under the account\'s. ACoS is ad spend divided by ad sales; TACoS is ad spend divided by all sales. '
       + 'A product\'s launch month is the month of its first sale; a parent\'s is the earliest of its children. New means launched in the 6 months that end with the month on view. Everything else is old. '
       + 'The orders start in January 2025, so a product first seen then counts as old. '
@@ -35,7 +35,7 @@ if (typeof PK_PAGES !== 'undefined') {
       + 'A parent\'s orders are its children\'s orders added up, so an order with two sizes of one parent counts twice there; the total of a whole brand counts each order once. '
       + 'My Whimsical Corner holds the parents of CPC\'s account whose listings carry that brand or name. '
       + 'Listings the catalog no longer has are together in one row, and stay in every total.',
-    soon: ['Every finished month\'s ad figures saved for good, so they stay after the 45 days: needs a new nightly job'] };
+    soon: [] };
 }
 
 /* ---------- reading ---------- */
@@ -170,6 +170,7 @@ function hovNotes(V, A) {
   const out = [];
   const types = (A.ads || {})[V.month] || [];
   if (!V.adNow) out.push(`<span class="hov-note is-miss"><b>No ad figures per product for ${hovEsc(hovYmName(V.month))} yet.</b> Ad sales, ad spend, ACoS and TACoS stay blank: the month is older than the 45 days Sellora keeps by day, and no Advertised product report was uploaded for it.</span>`);
+  else if (types.includes('kept')) out.push(`<span class="hov-note">Ad figures: Sponsored Products, as Sellora read them from Amazon and kept for the month. Sponsored Brands and Display are not in them.</span>`);
   else if (types.includes('auto')) out.push(`<span class="hov-note">Ad figures: Sponsored Products, as Sellora read them from Amazon${A.adTo ? ', to ' + hovEsc(A.adTo) : ''}. Sponsored Brands and Display are not in them.</span>`);
   else out.push(`<span class="hov-note">Ad figures: the ${hovEsc(types.map(t => ({ sp: 'Sponsored Products', sd: 'Sponsored Display', sb: 'Sponsored Brands' }[t] || t)).join(' and '))} report${types.length > 1 ? 's' : ''} uploaded for ${hovEsc(hovYmName(V.month))}.</span>`);
   if (V.check && V.check.pct != null) out.push(`<span class="hov-note">${hovEsc(HOV_BRAND[HOV.brand])}'s whole account: Sellora ${hovMoney(V.check.ours)}, Amazon's Business Reports ${hovMoney(V.check.amazon)} (${hovSigned(V.check.pct, n => n.toFixed(1) + '%') || '0.0%'}).</span>`);

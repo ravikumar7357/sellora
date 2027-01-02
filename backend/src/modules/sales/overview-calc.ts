@@ -10,6 +10,8 @@
  *                          ASIN and day for the last 45 days (30-day ad sales). A month with no uploaded report whose days
  *                          are ALL inside it (the month still running: its days so far) takes its ad figures from there,
  *                          type 'auto'. An uploaded report always wins. A month only partly inside it stays null
+ *                          — unless the job `admonths` kept it while it was whole: cache adsAsinMonth (ads/timers/ad-months.ts),
+ *                          type 'kept'. Order: the uploaded report, then the days themselves, then the kept month
  *   the parent             the catalog's ParentASIN (core/db/catalog.ts), looked up by SKU, then by ASIN
  *   Amazon's own totals    caches matchBiz (Business Reports) and matchAds (Campaign Manager), per day: added up per month
  *                          so the page can show how far our total is from Amazon's
@@ -62,6 +64,8 @@ export interface HovIn {
   adDays?: HovJ | null;
   adFrom?: string;
   cur?: string;
+  /** adsAsinMonth.d[brand]: { 'yyyy-MM': { rows: [[asin, spend, ad sales, …]] } } — the finished months kept for good. */
+  adKept?: HovJ | null;
 }
 
 /** The last day of a yyyy-MM. */
@@ -143,6 +147,14 @@ export function hovBuild(x: HovIn): HovJ {
         const r = D[asin][day], v = m.get(a) || [0, 0]; v[0] += Number(r[2]) || 0; v[1] += Number(r[4]) || 0; m.set(a, v);
       }
     }
+  }
+  // the months kept for good, where nothing fresher holds them
+  for (const ym of Object.keys(x.adKept || {})) {
+    const rows = (x.adKept![ym] || {}).rows;
+    if (adTypes[ym] || !hovYmOk(ym) || !Array.isArray(rows)) continue;
+    adTypes[ym] = ['kept'];
+    const m = (adOf[ym] = new Map());
+    for (const r of rows) { const a = up(r[0]); if (!a) continue; const v = m.get(a) || [0, 0]; v[0] += Number(r[1]) || 0; v[1] += Number(r[2]) || 0; m.set(a, v); }
   }
   // month → child key → [sales, units, orders of its SKUs]
   const months = Object.keys(M).filter(hovYmOk).sort();

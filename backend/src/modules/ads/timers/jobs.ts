@@ -48,6 +48,7 @@ import { NIGHTLY_JOB, NIGHTLY_STATE, nState_, nSaveState_, nightlyReset, nightly
 import { V2N_KEY, V2_JOB, v2Reset, v2Tick } from './v2.ts';
 import { NS_CACHES, NS_JOB, NS_KEY, nightlySalesTick, nsReset, nsSummary } from './nightly-sales.ts';
 import { FC_CACHE, FC_JOB, FC_KEY, figuresReset, figuresSummary, figuresTick } from './figures-check.ts';
+import { AM_CACHE, AM_JOB, AM_KEY, adMonthsReset, adMonthsSummary, adMonthsTick } from './ad-months.ts';
 import { BUD_CACHE, BUD_JOB, BUD_KEY, budReset, budSummary, budTick } from './budgets.ts';
 import { CH_CACHE, CH_JOB, CH_KEY, chReset, chSummary, chTick } from './changes.ts';
 import { AID_CACHE, AID_JOB, AID_KEY, aidReset, aidSummary, aidTick } from './ad-ids.ts';
@@ -506,7 +507,26 @@ export const FIGURES_TIMER: AdsTimer = {
   noAmazon: true,
 };
 
-export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, NIGHTLY_SALES_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, FIGURES_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
+/** Every finished month's ad figures per product, kept for good for Dashboard › Overview (ad-months.ts, 2 Jan 2027). As figures: its name in MIRROR_SKIP
+ *  is only the switch, there is no Amazon call and no Amazon login. */
+export const AD_MONTHS_TIMER: AdsTimer = {
+  name: AM_JOB,
+  replaces: 'nothing in Apps Script (new, 2 Jan 2027): the finished months of the nightly run\'s ad figures per product, added up once a day and kept',
+  schedule: { everyMinutes: 30 },
+  leaseMs: 7 * MIN,
+  stateKey: AM_KEY,
+  writes: [AM_CACHE],
+  waiting: () => [],                                  // it needs no other timer: it reads adsAsinDay, whoever wrote it
+  tick: adMonthsTick,
+  appsScriptDone: async () => ({ done: true, why: 'it reads only what Sellora keeps, so there is no Apps Script pass to wait for' }),
+  passDone: (st, today) => st.day === today && !st.reset,
+  reset: adMonthsReset,
+  needs: TODAY_TIMER.needs!,
+  summary: adMonthsSummary,
+  noAmazon: true,
+};
+
+export const ADS_TIMERS: AdsTimer[] = [NIGHTLY_TIMER, V2_TIMER, MATCH_TIMER, MATCH_BIZ_TIMER, NIGHTLY_SALES_TIMER, ENT_TIMER, DEC_TIMER, WINDOWS_TIMER, PERIODS_TIMER, BUDGETS_TIMER, CHANGES_TIMER, AD_IDS_TIMER, AD_PRODUCTS_TIMER, TODAY_TIMER, WEEK_SAVE_TIMER, FIGURES_TIMER, AD_MONTHS_TIMER, LIVE_TIMER, LM_TIMER, APM_TIMER, KWS_TIMER, STYLE_TIMER];
 
 /** The setting names an ads timer needs that are not set: both brands' SP-API and Ads logins, and the database. The live
  *  job needs the same (the Sales API, the Ads reports). */
