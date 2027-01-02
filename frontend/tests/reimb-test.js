@@ -403,7 +403,7 @@ console.log('== the sample ==');
         const el = () => ({ classList: { toggle() {}, add() {}, remove() {} }, textContent: '' });
         const $ = () => el(), capId = s => s, applyBrandPicker = () => {}, tabFromHash = () => '', LH_LISTING_TABS = [];
         const syncNavGroups = a => { out.allowed = a; }, showTab = t => { out.opened = t; };
-        let TAB_OK = null, TAB_HASH = '';
+        let TAB_OK = null, TAB_HASH = '', PERMS_READ = true;   // the rights were read (not read: tests/sellora-access-read-test.js)
         ${slice}
         applyPerms();
         return out;`);

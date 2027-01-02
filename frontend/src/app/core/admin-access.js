@@ -40,14 +40,16 @@ async function accessRemove(who) {
 // Fill the people table and the person dropdown from Firestore perms/*, and wire each row's Edit and Remove.
 async function loadAccessList() {
   if (!ME.admin && !ME.accessView) return;   // an access viewer reads the list too, and changes nothing
+  const run = ++ACX_RUN, still = () => run === ACX_RUN;
   const box = $('accessRows');
   box.innerHTML = '<tr><td colspan="4" class="muted">Loading…</td></tr>';
   try {
     // --- load from the server ---
     /* FROM THE SERVER ONLY (2026-09-25). getDocs falls back to the local cache when Firestore cannot be reached, and
-     * an empty cache read as "Nobody has been granted access yet" while 50 people had it. A failed read now lands in
-     * the catch below and says so. */
-    const snap = await getDocsFromServer(collection(db, 'perms'));
+     * an empty cache read as "Nobody has been granted access yet" while 50 people had it. A failed read is asked again
+     * a few times (permsAsk, core/access.js), then lands in the catch below and says so on the page (acxUnread). */
+    const snap = await permsAsk(() => getDocsFromServer(collection(db, 'perms')), still, e => acxUnread(permsWhy(e).head, 'Nobody’s access has changed. Trying again…', true));
+    if (!still()) return;
     const rows = [];
     snap.forEach(d => rows.push({ email: d.id, ...d.data() }));
     rows.sort((a, b) => a.email.localeCompare(b.email));
@@ -71,8 +73,11 @@ async function loadAccessList() {
     box.querySelectorAll('[data-edit-perm]').forEach(btn => btn.onclick = () => fillAccessForm(rows.find(r => r.email === btn.dataset.editPerm)));
     box.querySelectorAll('[data-del-perm]').forEach(btn => btn.onclick = () => accessRemove(btn.dataset.delPerm));
     /* the page by department and role (access-design.js, Ravi's design) is drawn from the same list */
-    if (typeof acxMount === 'function') acxMount(rows);
+    if (typeof acxMount === 'function') await acxMount(rows);
   } catch (e) {
+    if (!still()) return;
+    const why = permsWhy(e);
+    acxUnread(why.head, why.text);
     box.innerHTML = `<tr><td colspan="4" class="err">Could not reach the access list, so it is not shown — nobody's access has changed. `
       + `This usually means Sellora's database cannot be reached from this network right now; try again in a moment, or from another connection. `
       + `<span class="muted">(${readErrWhy(e).replace(/[<>&]/g, '')})</span></td></tr>`;

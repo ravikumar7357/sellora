@@ -221,6 +221,9 @@
   /* ACCESS VIEWER: every control that changes access is gone (the writes refuse too, and so do the rules) */
   .acx.ro #acx-addBtn,.acx.ro [data-add-role],.acx.ro [data-add-in],.acx.ro [data-edit],.acx.ro [data-save],.acx.ro [data-remove],.acx.ro [data-move],
   .acx.ro #acx-pMove,.acx.ro .add-member,.acx.ro .move-box,.acx.ro [data-delete-role]{display:none!important}
+  /* the list could not be read: the words, and Try again at the end of them */
+  .acx #acx-unread{align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .acx #acx-unread[hidden],.acx #acx-unreadAgain[hidden]{display:none}
   .acx .err{background:none;padding:0;border-radius:0;font-size:12.5px;margin:6px 0 0}
   .acx .sec{font-size:inherit;font-weight:inherit;text-transform:none;letter-spacing:normal;color:inherit;margin:0;grid-column:auto}
   .acx .st{display:flex;padding:0;border-radius:0;font-size:13px;white-space:normal}

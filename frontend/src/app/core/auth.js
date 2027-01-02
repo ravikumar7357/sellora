@@ -1,12 +1,12 @@
 /* ================= CORE · AUTH: sign-in, sign-out, email confirmation, and the start of a session =================
  * Screens: the login view (loginView), the "confirm your email address" box at the top of the app view
- * (verifyBox), and the start of every session — the onAuthStateChanged handler at the end is where the
+ * (verifyBox), and the start of every session — startSession (onAuthStateChanged) at the end is where the
  * app comes to life after sign-in.
  * Does: wires the login view (Sign in, Show, Keep me signed in, Forgot password?) and Sign out; decides
  * whether a signed-in account must confirm its email address (vfNeeded) and wires that box (vfWire); on
  * every sign-in loads the account's permissions, builds the menu, reads the backend address and key
  * (Firestore config/api) and then the settings.
- * Main functions: loginSay, loginShow, loginKeep, vfInvented, vfNeeded, vfWire, and the onAuthStateChanged handler. */
+ * Main functions: loginSay, loginShow, loginKeep, vfInvented, vfNeeded, vfWire, and startSession. */
 
 /* ---------- auth ---------- */
 // The login view's one message, over the button: red, or blue when it is good news. No text takes it away.
@@ -141,17 +141,18 @@ vfWire();
 // Runs at page load with the remembered account, and after every sign-in and sign-out: shows the login
 // view or the app view, and on sign-in starts the session — permissions, menu, email check, backend
 // address and key, settings.
-onAuthStateChanged(auth, async user => {
+async function startSession(user) {
   $('bootView').classList.add('hide');            // the first answer has come: no more "Loading Sellora…"
   if (!user) TAB_HASH = 'off';                    // signed out: the address keeps its #tab for after the sign-in (core/nav.js)
   $('loginView').classList.toggle('hide', !!user);
   $('appView').classList.toggle('hide', !user);
-  if (!user) return;
+  if (!user) { PERMS_RUN++; return; }               // a read still asking for the account that left stops
 
   // --- permissions and menu ---
   // Permissions FIRST — the menu is built from them, and everything below needs to know whether
   // this account is allowed to read it at all.
-  await loadMyPerms(user);
+  // Not read (the database did not answer): the notice says so, with Try again; nothing below may run on a guess.
+  if ((await loadMyPerms(user)) === false) return;
   applyPerms();
 
   // --- email confirmation ---
@@ -204,5 +205,7 @@ onAuthStateChanged(auth, async user => {
     // the app opened on an Advertising page: its figures first, the sync (dozens of reads for the Listing screens) right after them
     (typeof adsSettled === 'function' ? adsSettled() : Promise.resolve()).then(lyStart);
   }
-});
-
+}
+onAuthStateChanged(auth, startSession);
+// Try again, on the notice that the database could not be reached (core/access.js permsNotRead): the session starts from the top.
+$('permsAgain').onclick = () => { $('permsAgain').classList.add('hide'); $('permsText').textContent = 'Trying again…'; startSession(auth.currentUser); };

@@ -192,6 +192,30 @@ const DOCS = { 'perms/asha@example.com': { admin: true }, 'perms/new@example.com
     ok('a long message fits the smallest phone', await ev('document.documentElement.scrollWidth <= innerWidth'));
     await S.size(1366, 900);
 
+    console.log('== the database does not answer when somebody signs in (2 Jan 2027; every case: tests/sellora-access-read-test.js) ==');
+    await open('/#settings/profile');
+    await onLogin();
+    await ev(`window.__FB.down = ['perms']`);
+    await type('#email', 'asha@example.com'); await type('#pass', 'right-one'); await enter();
+    await onApp();
+    const said = () => ev(`(e => e.closest('.hide') ? '' : e.innerText.replace(/\\s+/g, ' ').trim())(document.getElementById('noAccess'))`);
+    await until(`!document.getElementById('noAccess').classList.contains('hide')`, 5000, 'the notice');
+    ok('it says that the database cannot be reached and tries again by itself; never "No access yet"', /^Sellora can’t reach its database right now .*Trying again…$/.test(await said()), await said());
+    await until(`!document.getElementById('permsAgain').classList.contains('hide')`, 20000, 'Try again');
+    ok('after a few tries: nobody\'s access has changed, Try again', /Nobody’s access has changed.*Try again$/.test(await said()) && !/No access yet/.test(await said()), await said());
+    await shot('database-down');
+    await S.size(390, 844); await sleep(200);
+    ok('…and on a phone', (await shown('permsAgain')) && (await ev('document.documentElement.scrollWidth')) <= 391);
+    await shot('database-down-phone');
+    await S.size(1440, 900); await sleep(200);
+    await ev(`window.__FB.down = []`);
+    await click('#permsAgain');
+    await until(`!document.getElementById('settingsCard').classList.contains('hide')`, 10000, 'the page');
+    ok('it is back: Try again opens the page the address names, signed in as before', (await said()) === '' && (await ev('location.hash')) === '#settings/profile');
+    await ev(`document.getElementById('logoutBtn').click()`);
+    await onLogin();
+    await calls();
+
     console.log('== what comes after the sign-in, as before ==');
     await type('#email', 'new@example.com'); await type('#pass', 'right-one'); await enter();
     await onApp();
