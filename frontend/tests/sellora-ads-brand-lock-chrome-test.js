@@ -157,6 +157,39 @@ let H = null;
     }
   });
 
+  await part('N-Gram Analysis, PPC History and Dayparting follow the brand too', async () => {
+    const CHANGES = `['SP', 'CPC'].forEach((b, i) => PPCH.items.push({ id: 'seed-' + b, brand: b, kind: 'neg', term: 'seed word ' + b, cn: b + ' - Runner - Broad', cid: 'c1', status: 'applied', at: Date.now() - 36e5 * (i + 1), up: Date.now() - 36e5 * (i + 1), trail: [{ act: 'added', t: Date.now() - 36e5, email: 'x@example.com', name: 'Asha' }] })); renderPpch(); 1`;
+    // the pane's words, its brand picker, and whether the other brand is named outside the picker
+    const see = (pane, sel, words) => ev(`((p, s) => { const c = p.cloneNode(true); c.querySelectorAll('select, .hide, [hidden]').forEach(x => x.remove()); return { picks: [...s.options].map(o => o.value).join(), on: s.value, shut: s.disabled, found: ${words}.test(c.textContent) }; })(document.getElementById('${pane}'), document.getElementById('${sel}'))`);
+    for (const [who, more, one] of [['one brand', RIDHI, true], ['both brands', { 'perms/tester@example.com': { admin: false, tabs: ['trends', 'st', 'ppcn'], brands: [] } }, false]]) {
+      await go(more);
+      const want = v => (one ? v.picks === 'SP' && v.on === 'SP' && v.shut && !v.found : v.picks === 'ALL,SP,CPC' && !v.shut && v.found);
+      await ev(`location.hash = 'ngram?brand=${one ? 'CPC' : 'ALL'}'`);
+      await until(`document.querySelectorAll('#ngTable tbody tr').length > 1`, 20000, 'the patterns');
+      let v = await see('paneNgram', 'ngBrand', '/Cotton Print Club|pillow/');
+      ok(`N-Gram Analysis, ${who}${one ? ', by a link for the other one' : ''}: ${one ? 'its own patterns only' : 'the patterns of both, as before'}`, want(v), v);
+      if (one) await shot('ngram-one-brand');
+      await ev(`location.hash = 'ppch'`);
+      await until(`!document.getElementById('panePpch').classList.contains('hide') && !!document.querySelector('#ppchTable tbody tr')`, 20000, 'PPC History');
+      await sleep(800);
+      await Hm(CHANGES);
+      if (one) await ev(`(s => { s.value = 'CPC'; s.dispatchEvent(new Event('change', { bubbles: true })); })(document.getElementById('ppchBrand'))`);
+      v = await see('panePpch', 'ppchBrand', '/Cotton Print Club|seed word CPC/');
+      ok(`PPC History, ${who}: ${one ? 'its own changes only' : 'the changes of both, as before'}`, want(v) && /seed word SP/.test(await text('#ppchTable')), v);
+      if (one) await shot('history-one-brand');
+      await ev(`location.hash = 'daypart?brand=${one ? 'CPC' : 'ALL'}'`);
+      await until(`!document.getElementById('paneDaypart').classList.contains('hide') && !!document.querySelector('#dpCal [data-dscb]') && !!document.getElementById('dpDataLine').textContent`, 20000, 'Dayparting');
+      await sleep(500);
+      v = await see('paneDaypart', 'dpBrand', '/Cotton Print Club|\\bCPC\\b/');
+      const cal = await ev(`[...document.querySelectorAll('#dpCal [data-dscb]')].map(x => x.dataset.dscb).join()`);
+      ok(`Dayparting, ${who}: ${one ? 'its own hours and sales calendar only' : 'both, as before'}`, want(v) && cal === (one ? 'SP' : 'SP,CPC,ALL'), [v, cal]);
+      if (one) await shot('dayparting-one-brand');
+      await Hm('dpUpOpen(); 1');
+      const up = await ev(`[...document.querySelectorAll('#dpUpBrand [data-b]')].filter(x => x.getClientRects().length).map(x => x.dataset.b + (x.classList.contains('on') ? '*' : '')).join()`);
+      ok(`…and its upload takes ${one ? 'its own brand\'s report only' : 'either brand\'s report'}`, up === (one ? 'SP*' : 'SP,CPC'), up);
+    }
+  });
+
   const bad = errs.filter(e => !/Failed to load resource|BlockedByClient|net::ERR/.test(e));
   ok('no error in the page', !bad.length, bad.slice(0, 3).join(' | '));
   console.log(`\n${pass} passed, ${fail} failed`);

@@ -26,7 +26,7 @@ const DSC_SPIKE = 2;        // a day above this many times its weekday's average
 const DSC_WEAK = 0.7;       // the weakest weekday under this share of the best: say so, with a link to its hours above
 const DSC_DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DSC_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const dscBrands = b => (b === 'ALL' ? ['SP', 'CPC'] : [b]);
+const dscBrands = b => (b === 'ALL' ? staMyBrands() : [b]);
 const dscBrandTxt = b => (b === 'ALL' ? 'Ridhi + CPC' : b === 'SP' ? 'Ridhi' : 'CPC');
 const dscDow = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const dscDate = d => `${DSC_DOW_LONG[dscDow(d)]}, ${+d.slice(8, 10)} ${DSC_MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -209,7 +209,7 @@ function dscEventSrc() {
 }
 
 /* ---------- drawing ---------- */
-const dscPick = () => DSC.brand || DPX.brand;
+const dscPick = () => staPickMay(DSC.brand || DPX.brand);
 // The days on show: the real TREND, or the demo's own made-up days (ads/daypart-demo.js) — TREND is never written here.
 const dscData = () => DSC.demoT || TREND;
 function dscModelNow() {
@@ -226,7 +226,7 @@ function dscPaint() {
   const brand = dscPick(), m = DSC.metric, today = sdToday();
   const seg = (attr, list, cur) => `<div class="seg" role="group">${list.map(([k, t]) => `<button class="segbtn${String(cur) === String(k) ? ' on' : ''}" type="button" ${attr}="${k}" aria-pressed="${String(cur) === String(k)}">${t}</button>`).join('')}</div>`;
   const head = '<div class="sta-thead"><div class="tt"><b>Sales calendar · Amazon</b><small>Daily Amazon sales by weekday: the day-level pattern next to the hourly one above.</small></div></div>'
-    + `<div class="dsc-ctl"><div class="sta-fld"><span class="sta-lab">Brand</span>${seg('data-dscb', [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']], brand)}</div>`
+    + `<div class="dsc-ctl"><div class="sta-fld"><span class="sta-lab">Brand</span>${seg('data-dscb', [['SP', 'Ridhi'], ['CPC', 'CPC'], ['ALL', 'Both']].filter(([k]) => staPickMay(k) === k), brand)}</div>`
     + `<div class="sta-fld"><span class="sta-lab">Metric</span>${seg('data-dscm', DSC_METRICS, m)}</div>`
     + `<div class="sta-fld"><span class="sta-lab">Range</span>${seg('data-dscw', DSC_WEEKS.map(n => [n, n + ' weeks']), DSC.weeks)}</div>`
     + '<button type="button" class="ghost dsc-csv" data-dsccsv="1" title="Every day on show, with each figure, as a CSV">Export</button></div>';
@@ -267,7 +267,7 @@ function dscStripHtml(M, brand) {
   const line = (b, s) => (!s ? `<span><b>${dscBrandTxt(b)}</b> no data</span>`
     : `<span><b>${dscBrandTxt(b)}</b> ${sdcMoney(s.sales)} · ${SDC_NF.format(s.units)} units · ${SDC_NF.format(s.orders)} orders${s.units > 0 ? ` · avg price $${(s.sales / s.units).toFixed(2)}` : ''}`
       + `${s.spend != null ? ` · ad spend ${sdcMoney(s.spend)} · ad sales ${sdcMoney(s.adSales)} · TACoS ${s.sales > 0 ? (s.spend / s.sales * 100).toFixed(1) + '%' : '—'}` : ' · no ad figures'}</span>`);
-  const per = ['SP', 'CPC'].map(b => line(b, x.future ? null : dscBrandDay(dscData(), b, x.d, dscSpan(dscData(), b))));
+  const per = staMyBrands().map(b => line(b, x.future ? null : dscBrandDay(dscData(), b, x.d, dscSpan(dscData(), b))));
   return `<div class="dp-strip dsc-strip" role="status"><b>${dscDate(x.d)}</b>${per.join('')}${x.event ? `<span>Event: ${dpEsc(x.event.join('; '))}</span>` : ''}</div>`;
 }
 // Export: the days on show.
