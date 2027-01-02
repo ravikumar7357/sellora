@@ -4,8 +4,8 @@
  * view pills (ageViewParent, ageViewChild), the brand picker (ageBrandView: Ridhi, CPC or both), the search box
  * (ageFilter), Export (ageCsv) and Refresh both brands (ageGo); ageMsg is its message line. Below it: five number boxes
  * that also set the table's focus (ageKpis), the age mix bars (ageMix), and the table card — its title (ageTitle,
- * ageSub), the focus pills (ageFocusSeg: all / aged 181+ / over a year / healthy) and the table (ageTable), whose parent
- * rows open to their SKUs.
+ * ageSub), the focus pills (ageFocusSeg: all / aged 181+ / over a year / healthy) and the table (ageTable, 25 rows a page:
+ * ageTablePg), whose parent rows open to their SKUs.
  * Does: keeps the last ageing snapshot per brand in Firestore (age/SP, age/CPC) so the tab opens already populated
  * (loadAgeCache, saveAgeCache). Refresh asks the backend (baCall, in sales/brand-analytics.js) to create Amazon's
  * FBA inventory age report for each brand, polls until it is ready, caches it and redraws. The report's overlapping
@@ -227,7 +227,8 @@ $('ageGo').onclick = async () => {
 };
 
 // Toolbar events: typing in the filter or changing the brand redraws; the two view buttons switch the view.
-$('ageFilter').addEventListener('input', renderAge);
+// (the search waits until the typing stops: the whole page was drawn again at every key)
+{ let t = 0; $('ageFilter').addEventListener('input', () => { clearTimeout(t); t = setTimeout(renderAge, 200); }); }
 $('ageBrandView').addEventListener('change', renderAge);
 $('ageViewParent').onclick = () => { AGE_VIEW = 'parent'; renderAge(); };
 $('ageViewChild').onclick = () => { AGE_VIEW = 'child'; renderAge(); };
@@ -308,6 +309,7 @@ function renderAge() {
     $('ageTitle').textContent = '';
     $('ageSub').textContent = '';
     $('ageTable').innerHTML = '';
+    $('ageTablePg').innerHTML = '';
     return;
   }
 
@@ -413,6 +415,9 @@ function renderAge() {
   shown.sort(cmp);
 
   AGE_RENDER = { rows: shown, defs, val };                       // remembered for the CSV export
+  // 25 rows a page, as on the Advertising pages (ads/ads-numbers.js); another view, brand, search, focus or sort starts at page 1. The boxes, the TOTAL row,
+  // the tints and the export count every row, on whatever page it is.
+  const page = adsPage('ageTable', shown.length, [AGE_VIEW, pick, q, AGE_FOCUS, sd.k, AGE_SORT.dir]);
 
   // --- boxes and age mix ---
   $('ageResult').classList.remove('hide');
@@ -503,7 +508,7 @@ function renderAge() {
   }).join('') + '</tr></thead>';
 
   // --- build table: body (an opened parent is followed by its SKUs, largest aged first) ---
-  const body = shown.map(r => {
+  const body = shown.slice(page.from, page.to).map(r => {
     if (AGE_VIEW !== 'parent') return '<tr>' + defs.map(d => cell(r, d, false)).join('') + '</tr>';
     const open = AGE_OPEN.has(r.key);
     let h = `<tr class="ag-prow${open ? ' is-open' : ''}" data-key="${ageEsc(r.key)}" tabindex="0" aria-expanded="${open}">`
@@ -525,7 +530,7 @@ function renderAge() {
   });
   stamp(all);
   const foot = shown.length ? '<tfoot><tr>' + defs.map((d, i) => {
-    if (i === 0) return '<td class="frz">TOTAL</td>';
+    if (i === 0) return `<td class="frz">TOTAL${page.on ? `<small class="ag-allrows">all ${ageNf(shown.length)} ${unit}</small>` : ''}</td>`;
     if (d.mix) return `<td class="ag-mixc">${mini(all)}</td>`;
     if (d.k === '_t') return `<td class="num">${tot(all)}</td>`;
     if (!d.num) return '<td></td>';
@@ -538,6 +543,7 @@ function renderAge() {
       ? `No ${unit} match${q ? ` “${ageEsc(q)}”` : ''}${AGE_FOCUS !== 'all' ? ' in this focus — pick “All stock” above' : ''}.`
       : `No ${unit} in this snapshot.`) + '</td></tr>';
   $('ageTable').innerHTML = head + '<tbody>' + (body || empty) + '</tbody>' + foot;
+  adsPager('ageTable', shown.length, unit, renderAge);
 
   // --- events: click a header to sort by it (a second click flips it); click a parent row to open its SKUs ---
   $('ageTable').querySelectorAll('thead th[data-k]').forEach(th => {
